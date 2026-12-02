@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAPRI // Browser Companion</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brandmark">C</div>
+    <div class="brandtext"><h1>CAPRI <span>//</span> NETRUNNER</h1><p>BROWSER COMPANION · BUILD 02</p></div>
+    <div class="online"><i></i> READY</div>
+  </header>
+
+  <section class="current panel">
+    <div class="eyebrow">ACTIVE BROWSER TAB</div>
+    <div id="tabTitle" class="tabtitle">Checking active tab…</div>
+    <div id="tabUrl" class="taburl">—</div>
+    <button id="refreshTab" class="minor full">REFRESH CONNECTION</button>
+  </section>
+
+  <section class="panel chatpanel">
+    <div class="sectionhead"><span>COMMAND CHANNEL</span><span id="brainLabel" class="subtle">LOCAL COMMANDS</span></div>
+    <div id="messages" class="messages" aria-live="polite">
+      <div class="bubble capri"><b>CAPRI / ONLINE</b>Hey, netrunner. I can open sites, inspect the active tab, take a screenshot, and send basic controls to compatible browser games. Type <strong>help</strong> to see commands.</div>
+    </div>
+    <form id="commandForm" class="composer">
+      <button type="button" id="micBtn" class="minor mic" title="Voice input">MIC</button>
+      <input id="commandInput" autocomplete="off" placeholder="Try: open scratch or press space…" aria-label="Message Capri">
+      <button class="send" type="submit">SEND ↗</button>
+    </form>
+  </section>
+
+  <section class="panel tools">
+    <div class="sectionhead"><span>GAME LINK // CONTROLS</span><span class="subtle">ACTIVE TAB ONLY</span></div>
+    <p class="hint">Click inside the game first. These buttons send simple keyboard events to the active browser tab.</p>
+    <div class="keygrid">
+      <button data-key="ArrowUp">↑</button>
+      <button data-key="ArrowLeft">←</button>
+      <button data-key="Space">SPACE</button>
+      <button data-key="ArrowRight">→</button>
+      <button data-key="ArrowDown">↓</button>
+      <button data-key="E">E</button>
+      <button data-key="F">F</button>
+      <button data-key="Enter">ENTER</button>
+    </div>
+    <div class="macrobox">
+      <div class="macrotitle">REPEAT-KEY ASSIST <span class="chip">BASIC MACRO</span></div>
+      <div class="macrofields">
+        <label>KEY<select id="macroKey"><option value="Space">SPACE</option><option value="ArrowUp">↑ UP</option><option value="ArrowDown">↓ DOWN</option><option value="ArrowLeft">← LEFT</option><option value="ArrowRight">→ RIGHT</option><option value="W">W</option><option value="A">A</option><option value="S">S</option><option value="D">D</option><option value="E">E</option><option value="F">F</option></select></label>
+        <label>INTERVAL<select id="macroInterval"><option value="250">250 ms</option><option value="400" selected>400 ms</option><option value="650">650 ms</option><option value="900">900 ms</option><option value="1200">1200 ms</option></select></label>
+      </div>
+      <p class="hint">Repeats one chosen key for up to 30 seconds. It is not intelligent game AI and may not work with every game.</p>
+      <div class="macroactions"><button id="startMacro" class="send">START 30s ASSIST</button><button id="stopMacro" class="minor" disabled>STOP</button></div>
+      <div id="macroStatus" class="macrostatus">ASSIST OFF</div>
+    </div>
+  </section>
+
+  <section class="panel vision">
+    <div class="sectionhead"><span>VISUAL LINK</span><span class="subtle">USER-REQUESTED CAPTURE</span></div>
+    <div class="visionactions"><button id="captureBtn" class="minor">CAPTURE SCREEN</button><button id="pageInfoBtn" class="minor">CHECK PAGE</button></div>
+    <img id="screenPreview" alt="Screenshot of the current browser tab" hidden>
+    <pre id="pageInfo" class="pageinfo">No page inspection yet.</pre>
+    <p class="hint">The screenshot stays inside this extension panel. Capri does not upload it anywhere.</p>
+  </section>
+
+  <section class="panel portals">
+    <div class="sectionhead"><span>QUICK PORTALS</span><span class="subtle">OPEN IN NEW TAB</span></div>
+    <div class="portalgrid">
+      <button data-url="https://www.youtube.com">▶ YouTube</button>
+      <button data-url="https://www.google.com">⌕ Google</button>
+      <button data-url="https://scratch.mit.edu">▣ Scratch</button>
+      <button data-url="https://poki.com">✦ Poki</button>
+      <button data-url="https://itch.io/games">◇ itch.io</button>
+      <button data-url="https://www.roblox.com">⬡ Roblox</button>
+    </div>
+  </section>
+
+  <footer>CAPRI // Runs locally in Chrome · No API key · No remote server</footer>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
