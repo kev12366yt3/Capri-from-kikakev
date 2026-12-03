@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAPRI // NEON RUNNER</title>
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="brand"><span class="logo">C</span><div><small>CAPRI AUTONOMOUS PLAYGROUND</small><h1>NEON RUNNER <b>//</b></h1></div></div>
+    <div class="live"><i></i> GAME WINDOW ACTIVE</div>
+  </header>
+  <main>
+    <div class="hud">
+      <div class="metric"><small>SCORE</small><strong id="score">000000</strong></div>
+      <div class="metric"><small>BEST THIS SESSION</small><strong id="best">000000</strong></div>
+      <div class="metric"><small>MODE</small><strong id="mode">AUTOPILOT</strong></div>
+      <div class="ai-state"><span class="pulse"></span><span id="aiState">AI DRIVER ONLINE</span></div>
+    </div>
+    <div class="game-frame">
+      <canvas id="game" width="960" height="520" aria-label="Neon Runner game"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="overlay-card"><div class="eyebrow">CAPRI SIMULATION 001</div><h2 id="overlayTitle">NEON RUNNER</h2><p id="overlayText">Capri can play this built-in game automatically. Or take control yourself.</p><button id="startButton">START AUTOPILOT <span>↗</span></button></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="toggle active" id="autopilotButton"><span>✦</span> AUTOPILOT <b>ON</b></button>
+      <button id="pauseButton">Ⅱ PAUSE</button>
+      <button id="restartButton">↻ RESTART</button>
+      <div class="keyboard-help">MANUAL: <kbd>SPACE</kbd> / <kbd>↑</kbd> TO JUMP</div>
+    </div>
+    <section class="lower">
+      <div class="panel"><div class="panel-title">CAPRI STATUS <span>LIVE</span></div><p id="log">Neural driver initialised. Waiting for start command.</p></div>
+      <div class="panel"><div class="panel-title">HOW IT WORKS</div><p>Autopilot reads obstacle distance in this game and jumps at the right moment. It only plays this built-in game; it does not control every website or installed PC game.</p></div>
+    </section>
+  </main>
+  <footer>CAPRI WINDOW COMPANION <span>LOCAL GAME · NO API KEY REQUIRED</span></footer>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

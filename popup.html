@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CAPRI</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brandmark">C</div>
+      <div>
+        <div class="eyebrow">PERSONAL BROWSER COMPANION</div>
+        <h1>CAPRI<span>//</span></h1>
+      </div>
+      <div class="online"><i></i> ONLINE</div>
+    </header>
+
+    <section class="hero">
+      <div class="orb"><div class="orb-core">C</div></div>
+      <div class="hero-copy">
+        <div class="eyebrow">SYSTEM READY</div>
+        <h2>What are we<br><em>playing</em> today?</h2>
+        <p>Open a dedicated game window or launch a website.</p>
+      </div>
+    </section>
+
+    <button id="openGame" class="primary-button"><span>▶</span> OPEN CAPRI GAME WINDOW <b>↗</b></button>
+
+    <section class="section">
+      <div class="section-heading"><span>QUICK LAUNCH</span><small>OPEN IN NEW TAB</small></div>
+      <div class="launch-grid">
+        <button data-url="https://www.google.com" class="launch-card"><span class="launch-icon">G</span><span>Google</span></button>
+        <button data-url="https://www.youtube.com" class="launch-card"><span class="launch-icon red">▶</span><span>YouTube</span></button>
+        <button data-url="https://www.roblox.com" class="launch-card"><span class="launch-icon white">◇</span><span>Roblox</span></button>
+        <button data-url="https://www.coolmathgames.com" class="launch-card"><span class="launch-icon yellow">✦</span><span>Coolmath</span></button>
+      </div>
+      <form id="urlForm" class="url-form">
+        <input id="urlInput" type="text" placeholder="https://example.com" autocomplete="url" spellcheck="false">
+        <button type="submit" aria-label="Open website">OPEN ↗</button>
+      </form>
+    </section>
+
+    <section class="section controls-section">
+      <div class="section-heading"><span>WEB GAME CONTROLS</span><small>ACTIVE TAB</small></div>
+      <p class="hint">These send simple keyboard taps to the current tab. They work only with games that accept browser keyboard events.</p>
+      <div class="key-grid">
+        <button data-key="ArrowUp">↑<small>JUMP</small></button>
+        <button data-key="ArrowLeft">←<small>LEFT</small></button>
+        <button data-key="ArrowDown">↓<small>DOWN</small></button>
+        <button data-key="ArrowRight">→<small>RIGHT</small></button>
+        <button data-key=" ">SPACE<small>ACTION</small></button>
+      </div>
+      <div id="status" class="status" role="status">READY — choose an action.</div>
+    </section>
+
+    <footer>CAPRI // LOCAL BROWSER COMPANION <span>v1.0</span></footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

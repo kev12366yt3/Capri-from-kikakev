@@ -1,17 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "CAPRI // Browser Companion",
+  "name": "CAPRI Window Companion",
   "version": "1.0.0",
-  "description": "A cyberpunk browser companion for opening websites, viewing the active tab, and sending basic controls to compatible web games.",
-  "minimum_chrome_version": "114",
-  "permissions": ["activeTab", "scripting", "tabs", "sidePanel", "storage"],
+  "description": "A cyberpunk browser companion that opens a separate game window and assists compatible web games.",
+  "permissions": ["activeTab", "scripting", "tabs", "windows"],
+  "action": {
+    "default_title": "Open CAPRI",
+    "default_popup": "popup.html"
+  },
   "background": {
     "service_worker": "background.js"
   },
-  "action": {
-    "default_title": "Open CAPRI"
-  },
-  "side_panel": {
-    "default_path": "sidepanel.html"
+  "icons": {
+    "128": "icon128.png"
   }
 }
