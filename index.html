@@ -1,0 +1,2030 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<title>Skyport – Sky Battle</title>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700;800&amp;display=swap" rel="stylesheet"/>
+<style>
+:root{color-scheme:dark;--bg:#0a0e1f;--panel:#131a33;--panel2:#1b2444;--grey:#2b3250;--text:#e8ebf5;--muted:#8a93ad;--pink:#ff2d95;--pink2:#ff5cae;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:'Lexend',system-ui,'Segoe UI',sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+:focus-visible{outline:2px solid var(--pink2);outline-offset:2px}
+
+/* Skyport coin wallet */
+#walletSlot{display:flex;align-items:center;flex:none}
+.wallet-pill{display:flex;align-items:center;gap:8px;padding:5px 7px 5px 11px;border-radius:12px;border:1px solid rgba(255,205,86,.35);background:linear-gradient(135deg,#282a48,#171d36);box-shadow:inset 0 1px rgba(255,255,255,.04)}
+.wallet-icon{font-size:17px;color:#ffd66b;text-shadow:0 0 10px rgba(255,207,83,.6)}
+.wallet-balance{font-weight:900;font-size:14px;font-variant-numeric:tabular-nums;min-width:18px}
+.wallet-label{font-size:10px;color:#aab3ca;letter-spacing:.04em;text-transform:uppercase}
+.wallet-add{width:27px;height:27px;border-radius:8px;background:linear-gradient(135deg,#ffca58,#ff9c37);color:#211707;font-size:20px;line-height:1;font-weight:900;box-shadow:0 2px 10px rgba(255,170,56,.24)}
+.wallet-add:hover{filter:brightness(1.12);transform:translateY(-1px)}
+.coin-overlay{position:fixed;inset:0;z-index:60;background:rgba(5,8,18,.8);display:grid;place-items:center;padding:16px}
+.coin-box{position:relative;width:min(430px,100%);background:linear-gradient(145deg,#1b2444,#11182e);border:1px solid rgba(255,193,72,.4);border-radius:16px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.coin-box h2{margin:0 0 8px}.coin-box p{color:var(--muted);line-height:1.5;margin:0 0 16px;font-size:13px}
+.coin-box label{display:block;color:var(--muted);font-size:13px;margin:12px 0 5px}
+.coin-box input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}
+.coin-box .btn{width:100%;margin-top:8px;padding:12px}
+.coin-close{position:absolute;right:13px;top:10px;background:none;color:var(--muted);font-size:24px}
+.coin-admin{margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}
+.coin-request{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:12px;margin:10px 0;border-radius:12px;border:1px solid rgba(255,193,72,.25);background:rgba(8,13,30,.45)}
+.coin-request .coin-request-meta{color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.coin-request .coin-request-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.coin-request input{width:110px;max-width:100%;padding:8px;border-radius:8px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}
+.coin-empty{color:var(--muted);font-size:13px}
+@media(max-width:700px){.top{gap:7px}#walletSlot{margin-left:auto}.wallet-label{display:none}.wallet-pill{gap:5px;padding-left:8px}.wallet-add{width:25px;height:25px}.logo{font-size:17px}#authSlot .chip{font-size:12px}#authSlot .ava{width:28px;height:28px}}
+
+/* enter screen */
+#enter{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#1b2650 0%,var(--bg) 70%);overflow:hidden}
+#enter .blk{position:absolute;width:56px;height:56px;border-radius:10px;background:var(--grey);opacity:.35;animation:fl 7s ease-in-out infinite}
+#enter .blk.p{background:var(--pink);opacity:.5}
+@keyframes fl{50%{transform:translateY(-18px) rotate(6deg)}}
+.reduce-motion *,html.reduce-motion *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+#enter h1{margin:0;font-size:clamp(40px,9vw,84px);font-weight:800;letter-spacing:.04em}
+#enter p{margin:0 0 18px;color:var(--muted);font-size:17px}
+#enterBtn{position:relative;padding:20px 76px;font-size:28px;font-weight:800;letter-spacing:.12em;background:var(--pink);border-radius:16px;box-shadow:0 0 0 4px rgba(255,45,149,.25),0 10px 40px rgba(255,45,149,.5);transition:transform .15s,background .15s}
+#enterBtn:hover{background:var(--pink2);transform:scale(1.05)}
+/* top bar */
+.top{height:60px;display:flex;align-items:center;gap:14px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--grey)}
+#authSlot{display:flex;align-items:center;gap:8px;flex:none}
+.btn{padding:9px 16px;border-radius:10px;font-weight:700;font-size:14px;background:var(--grey);transition:background .15s}
+.btn:hover{background:#3a4366}
+.btn.pink{background:var(--pink)}.btn.pink:hover{background:var(--pink2)}
+.admin-tag{display:inline-flex;align-items:center;justify-content:center;margin-left:7px;padding:3px 7px;border-radius:999px;background:linear-gradient(110deg,#f8c84c,#ff9d35);color:#211707;font-size:10px;font-weight:900;letter-spacing:.08em;vertical-align:middle;box-shadow:0 0 12px rgba(255,190,55,.3);white-space:nowrap}.owner-tag{display:inline-flex;align-items:center;justify-content:center;margin-left:7px;padding:3px 8px;border-radius:999px;background:linear-gradient(110deg,#c4b5fd,#8b5cf6);color:#1e1146;font-size:10px;font-weight:900;letter-spacing:.1em;vertical-align:middle;box-shadow:0 0 14px rgba(167,139,250,.42);white-space:nowrap}
+.admin-panel{max-width:640px;padding:22px;border:1px solid rgba(255,193,72,.42);border-radius:16px;background:linear-gradient(145deg,#1b2444,#141b32);box-shadow:0 16px 38px rgba(0,0,0,.22)}
+.admin-panel p{color:var(--muted);line-height:1.6}
+.admin-form{display:grid;gap:10px;max-width:400px;margin-top:18px}
+.admin-form label{font-size:13px;color:var(--muted)}
+.admin-form input{padding:12px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}
+.logo{font-weight:800;font-size:20px;letter-spacing:.05em;flex:none}
+.search{flex:1;max-width:420px;margin-left:auto;margin-right:auto}
+.search input{width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit;font-size:14px}
+.chip{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.ava{width:34px;height:34px;border-radius:50%;background:var(--pink);display:grid;place-items:center;font-weight:800}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.body{flex:1;display:flex;min-height:0}
+.side{width:200px;flex:none;background:var(--panel);border-right:1px solid var(--grey);padding:14px 10px;display:flex;flex-direction:column;gap:4px}
+.side button{text-align:left;padding:11px 14px;border-radius:10px;background:none;font-weight:500;color:var(--muted)}
+.side button.on{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--pink)}
+main{flex:1;overflow:auto;padding:28px}
+main h2{margin:0 0 6px;font-size:26px}
+main .sub{margin:0 0 28px;color:var(--muted)}
+main h3{margin:0 0 14px;font-size:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,220px));gap:16px}
+.card{background:var(--panel);border-radius:14px;overflow:hidden;text-align:left;border:1px solid var(--grey);transition:transform .15s,border-color .15s;padding:0}
+.card:hover{transform:translateY(-4px);border-color:var(--pink)}
+.card svg{display:block;width:100%;aspect-ratio:1;height:auto}
+.card .t{padding:12px 12px 4px;font-weight:700;font-size:15px}
+.card .m{padding:0 12px 12px;color:var(--muted);font-size:13px}
+.empty{color:var(--muted)}
+.home-tools{display:flex;justify-content:flex-end;margin:-10px 0 20px}
+.settings-home-btn{display:inline-flex;align-items:center;gap:9px;padding:10px 15px;border:1px solid rgba(255,45,149,.38);border-radius:12px;background:linear-gradient(135deg,#242d52,#171f3d);color:var(--text);font-weight:800;box-shadow:0 5px 18px rgba(0,0,0,.18);transition:transform .15s,border-color .15s,background .15s}
+.settings-home-btn:hover{transform:translateY(-2px);border-color:var(--pink);background:#222b4c}
+.settings-home-btn .gear{font-size:18px;color:var(--pink2)}
+.settings-page{max-width:760px}
+.settings-top{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.settings-top h2{margin:0}
+.settings-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 18px;margin:12px 0;background:var(--panel);border:1px solid var(--grey);border-radius:14px}
+.settings-card h3{margin:0 0 5px;font-size:15px}
+.settings-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+.settings-control{flex:none;min-width:104px;padding:9px 13px;border-radius:10px;background:var(--grey);font-weight:800}
+.settings-control.on{background:#174f43;color:#b8ffe8}
+.settings-note{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.6}
+.password-page{max-width:560px}.password-form{display:grid;gap:12px;background:var(--panel);border:1px solid var(--grey);border-radius:14px;padding:18px}.password-form label{display:grid;gap:6px;color:var(--text);font-weight:700;font-size:13px}.password-form input{width:100%;padding:12px;border-radius:9px;border:1px solid var(--grey);background:#0e152b;color:var(--text);font:inherit}.password-form button{justify-self:start}.password-message{min-height:22px;font-size:13px;color:var(--muted)}.password-message.ok{color:#8df1c9}.password-message.error{color:#ff9f9f}
+.key-page{max-width:560px}.key-form{display:grid;gap:12px;background:var(--panel);border:1px solid var(--grey);border-radius:14px;padding:20px}.key-form label{display:grid;gap:7px;font-size:13px;font-weight:800}.key-form input{width:100%;padding:15px;border-radius:11px;border:1px solid var(--grey);background:#0e152b;color:var(--text);font:900 26px ui-monospace,monospace;letter-spacing:.35em;text-align:center}.key-status{min-height:22px;font-size:13px;color:var(--muted)}.key-status.error{color:#ff9f9f}.key-status.ok{color:#8df1c9}
+.social-window{position:fixed;inset:0;z-index:110;background:radial-gradient(ellipse at top right,#37225c,#10132b 55%,#080d1e);display:flex;flex-direction:column;color:var(--text)}.social-window[hidden]{display:none!important}.social-window-head{height:64px;display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid rgba(255,255,255,.12);background:rgba(7,10,25,.88);flex:none}.social-brand{font-weight:900;font-size:19px;letter-spacing:.08em;background:linear-gradient(90deg,#fff,#f6d6ff,#a7f3ff);color:transparent;background-clip:text;-webkit-background-clip:text}.social-window-head .social-user{margin-left:auto;color:var(--muted);font-size:12px}.social-window-body{padding:18px;overflow:auto;min-height:0;flex:1}.social-window-body>h2{margin-top:0}.social-window-body .pc{min-height:calc(100% - 20px);height:auto}.social-safety{font-size:11px;color:var(--muted);margin:10px 2px 0;line-height:1.5}.video-call-view{position:fixed;inset:0;z-index:140;background:rgba(3,6,17,.96);display:flex;flex-direction:column;padding:14px;gap:12px}.video-call-view[hidden]{display:none!important}.video-call-head{display:flex;align-items:center;gap:12px}.video-call-head b{flex:1}.video-call-stage{position:relative;flex:1;min-height:220px;display:grid;place-items:center;background:#050812;border:1px solid #48506d;border-radius:18px;overflow:hidden}.video-call-stage video#remoteVideo{width:100%;height:100%;max-height:calc(100dvh - 110px);object-fit:contain;background:#050812}.video-call-stage video#localVideo{position:absolute;right:14px;bottom:14px;width:min(25vw,190px);max-height:24vh;aspect-ratio:4/3;object-fit:cover;border:2px solid #fff;border-radius:12px;background:#111;box-shadow:0 5px 22px #0009}.video-call-stage .video-wait{color:#b9c2d9;text-align:center;padding:16px}.social-call-actions{display:flex;gap:8px;flex-wrap:wrap}@media(max-width:700px){.social-window-head{height:56px;padding:8px 10px}.social-window-body{padding:10px}.social-window-body .pc{min-height:0}.video-call-stage video#localVideo{width:32vw;right:8px;bottom:8px}.video-call-stage video#remoteVideo{max-height:calc(100dvh - 100px)}}
+@media(max-width:700px){.home-tools{justify-content:flex-start;margin:0 0 16px}.settings-card{align-items:flex-start;flex-direction:column}.settings-control{width:100%}}
+
+.addf{display:flex;gap:8px;max-width:420px}.addf input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}.addf input:focus{border-color:var(--pink);outline:0}
+.frow{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--panel);border:1px solid var(--grey);border-radius:12px;max-width:520px;margin-bottom:8px}.frow .fn{flex:1;font-weight:700}.frow small{display:block;color:var(--muted);font-weight:400}
+main h3.fs{margin:26px 0 10px}
+.pc{display:grid;grid-template-columns:290px 1fr;gap:16px;height:100%;min-height:440px}
+.pside,.pchat{background:var(--panel);border:1px solid var(--grey);border-radius:14px;padding:14px;min-height:0;display:flex;flex-direction:column;gap:8px}
+.pside{overflow:auto}.pside h3{margin:0}.pside .frow{max-width:none;margin:0}
+.psub{margin:0;color:var(--muted);font-size:13px}
+.pf{width:100%;text-align:left;color:var(--text)}.pf.on{border-color:var(--pink);background:var(--panel2)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--grey);flex:none}.dot.on{background:#38d69a}
+.phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.phead b{flex:1}
+.pmsgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:6px 2px}
+.bub{max-width:75%;padding:9px 12px;border-radius:14px;background:var(--panel2);align-self:flex-start;overflow-wrap:anywhere}.bub.mine{align-self:flex-end;background:var(--pink)}
+.bub small{display:block;opacity:.7;font-size:11px;margin-top:3px}.bub .btn{margin-top:6px}
+.cin{display:flex;gap:8px}.cin input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}.cin input:focus{border-color:var(--pink);outline:0}
+@media(max-width:700px){.pc{grid-template-columns:1fr;height:auto}.pchat{min-height:380px}}
+#invitePanel{position:absolute;top:52px;right:10px;z-index:20;width:min(340px,calc(100% - 20px));max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--pink);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+#invitePanel .frow{max-width:none;margin:0}.rc{flex:1;min-width:0;padding:9px;border-radius:8px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit;letter-spacing:2px;user-select:text;-webkit-user-select:text}
+#callBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:8px;width:min(460px,calc(100% - 20px))}
+.cbr{display:flex;align-items:center;gap:10px;background:var(--panel);border:2px solid var(--pink);border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.55)}.cbr b{flex:1}
+.cbr.ring{animation:rg 1s infinite}@keyframes rg{50%{transform:scale(1.03)}}
+/* game page */
+.gp{display:flex;gap:28px;flex-wrap:wrap;margin-top:6px}
+.gp svg{width:min(100%,420px);border-radius:14px;border:1px solid var(--grey)}
+.gp .info{flex:1;min-width:260px;max-width:560px}
+.gp .info h2{font-size:30px}
+.gp .playbig{margin:16px 0;padding:16px 56px;font-size:22px;font-weight:800;background:var(--pink);border-radius:12px;box-shadow:0 6px 24px rgba(255,45,149,.4)}
+.gp .playbig:hover{background:var(--pink2)}
+.gp p{color:var(--muted);line-height:1.6;margin:0 0 10px}
+/* game view */
+#gameView{position:fixed;inset:0;display:flex;flex-direction:column;background:#000;padding-top:env(safe-area-inset-top,0px)}
+#gameView .bar{height:48px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border-bottom:2px solid var(--pink);flex:none}
+#gameView .bar b{flex:1}
+#frame{flex:1;width:100%;border:0;background:#000}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(5,8,18,.78);display:grid;place-items:center;padding:16px;z-index:50}
+.box{width:min(380px,100%);background:var(--panel);border:1px solid var(--grey);border-radius:16px;padding:26px}
+.box h2{margin:0 0 4px;font-size:24px}
+.box .note{margin:0 0 16px;color:var(--muted);font-size:14px}
+.box label{display:block;margin:12px 0 5px;font-size:13px;color:var(--muted)}
+.box input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}
+.box input:focus{border-color:var(--pink);outline:0}
+.err{min-height:20px;margin:12px 0 0;color:#ff7aa8;font-size:13px}
+.box .go{width:100%;margin-top:6px;padding:13px;font-size:16px}
+.sw{margin:16px 0 0;text-align:center;font-size:14px;color:var(--muted)}
+.sw button{background:none;color:var(--pink2);font-weight:700;padding:0}
+.x{float:right;background:none;font-size:22px;color:var(--muted)}
+@media(max-width:700px){.side{display:none}main{padding:18px}.search{display:none}#enterBtn{padding:18px 56px}.top{gap:8px;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Skyport visual refresh */
+.cards{gap:20px}
+.card{background:linear-gradient(145deg,#182444,#0e152c);border:1px solid rgba(125,170,255,.24);box-shadow:0 12px 30px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.045)}
+.card:hover{transform:translateY(-5px) scale(1.012);border-color:#71d5ff;box-shadow:0 18px 42px rgba(20,130,255,.18),0 0 0 1px rgba(113,213,255,.12)}
+.card svg{filter:saturate(1.16) contrast(1.06)}
+.logo{text-shadow:0 0 18px rgba(70,160,255,.28)}
+.btn{box-shadow:inset 0 1px rgba(255,255,255,.055)}
+.btn.pink{box-shadow:0 5px 18px rgba(255,45,149,.18),inset 0 1px rgba(255,255,255,.16)}
+
+
+.daily-reward-btn{margin-left:8px;white-space:nowrap;border:1px solid rgba(255,204,92,.35);background:linear-gradient(135deg,#594019,#2b2140);color:#ffe5a1;font-weight:800}
+.daily-reward-btn:hover{border-color:#ffdb78;filter:brightness(1.12)}
+.daily-reward-box{width:min(460px,100%)}
+.daily-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.daily-stat{padding:14px;border-radius:12px;background:#111b32;border:1px solid rgba(137,170,230,.22)}
+.daily-stat small{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+.daily-stat strong{font-size:22px;color:#ffe08b}
+.daily-actions{display:grid;gap:9px;margin-top:14px}
+.daily-actions button{width:100%;padding:12px}
+#dailyRewardMessage{min-height:38px;font-size:13px;line-height:1.45;color:var(--muted);margin:8px 0}
+.daily-note{font-size:12px;color:var(--muted);line-height:1.45}
+@media(max-width:700px){.daily-reward-btn{margin-left:4px;padding:8px 9px;font-size:12px}.daily-stat strong{font-size:18px}}
+
+
+/* Mobile Friendly mode */
+html.mobile-friendly,html.mobile-friendly body{min-height:100%;overscroll-behavior:none}
+html.mobile-friendly button,html.mobile-friendly input,html.mobile-friendly select{touch-action:manipulation}
+@media(max-width:900px){
+  html.mobile-friendly .top{height:auto;min-height:58px;flex-wrap:wrap;gap:7px;padding:8px 10px}
+  html.mobile-friendly .logo{font-size:17px}
+  html.mobile-friendly #authSlot .chip{font-size:12px}
+  html.mobile-friendly .body{flex-direction:column;min-height:0}
+  html.mobile-friendly .side{display:flex;width:100%;max-height:54px;min-height:48px;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:5px 7px;border-right:0;border-bottom:1px solid var(--grey);gap:5px;scrollbar-width:thin}
+  html.mobile-friendly .side button{flex:none;white-space:nowrap;padding:9px 12px;font-size:12px}
+  html.mobile-friendly .side button.on{box-shadow:inset 0 -3px 0 var(--pink)}
+  html.mobile-friendly main{width:100%;min-width:0;min-height:0;padding:14px;overflow:auto}
+  html.mobile-friendly main h2{font-size:22px}
+  html.mobile-friendly .cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:11px}
+  html.mobile-friendly .card .t{font-size:14px;padding:9px 9px 3px}
+  html.mobile-friendly .card .m{font-size:12px;padding:0 9px 10px}
+  html.mobile-friendly .gp{gap:14px}
+  html.mobile-friendly .gp .info{min-width:0;width:100%}
+  html.mobile-friendly .gp .info h2{font-size:24px}
+  html.mobile-friendly .gp .playbig{width:100%;padding:14px 20px;font-size:19px}
+  html.mobile-friendly .settings-page{width:100%}
+  html.mobile-friendly .settings-card{gap:10px;padding:14px}
+  html.mobile-friendly .settings-control{min-height:44px}
+  html.mobile-friendly #gameView .bar{height:auto;min-height:48px;flex-wrap:wrap;gap:6px;padding:7px 9px}
+  html.mobile-friendly #gameView .bar b{min-width:100%;order:-1;font-size:13px}
+  html.mobile-friendly #gameView .bar .btn{padding:8px 10px;font-size:12px}
+  html.mobile-friendly #frame{min-height:0;height:auto;flex:1}
+  html.mobile-friendly .pc{grid-template-columns:1fr;height:auto}
+}
+@media(max-width:420px){
+  html.mobile-friendly .wallet-pill{padding:4px 6px}
+  html.mobile-friendly .wallet-balance{font-size:12px}
+  html.mobile-friendly #muteBtn{padding:7px 8px;font-size:11px}
+  html.mobile-friendly .top{gap:5px}
+  html.mobile-friendly main{padding:11px}
+}
+
+
+/* Skyport universal unlimited upgrade hall */
+.upgrade-page{max-width:1120px;margin:0 auto;padding:8px 0 30px}.upgrade-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}.upgrade-page-head h2{margin:0}.upgrade-balance{background:#10223b;border:1px solid #2d557d;border-radius:12px;padding:12px 16px;color:#ffd768;font-weight:800}.upgrade-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:13px}.upgrade-card{background:linear-gradient(145deg,#142641,#0c1729);border:1px solid #2a496b;border-radius:14px;padding:17px;display:flex;flex-direction:column;gap:8px;min-height:210px}.upgrade-card h3{margin:0;font-size:17px}.upgrade-card p{margin:0;color:#a9bdd3;font-size:13px;line-height:1.45}.upgrade-level{color:#70e9ff;font-weight:800}.upgrade-value{font-size:21px;font-weight:900;color:#fff}.upgrade-buy{margin-top:auto;width:100%}.upgrade-source{color:#91a7c0;font-size:12px}.upgrade-error{color:#ffaaaa;min-height:20px;margin-top:10px}.upgrade-overlay{position:fixed;inset:0;z-index:10020;background:#030914dd;display:flex;align-items:center;justify-content:center;padding:16px}.upgrade-overlay[hidden]{display:none}.upgrade-overlay-box{width:min(940px,96vw);max-height:90vh;overflow:auto;background:#0b1729;border:1px solid #3e83b5;border-radius:16px;padding:18px;box-shadow:0 20px 70px #000b}.upgrade-overlay-top{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:-18px;background:#0b1729;padding:5px 0 12px;z-index:2}.upgrade-overlay-top h2{margin:0}.upgrade-close{font-size:24px;line-height:1;padding:6px 12px}.bar #gameUpgradesBtn,.bar #gameLeaderboardBtn{white-space:nowrap}
+.lb-overlay{position:fixed;inset:0;z-index:10030;background:#020817dd;display:flex;align-items:center;justify-content:center;padding:16px}
+.lb-overlay[hidden]{display:none}.lb-box{width:min(640px,96vw);max-height:88vh;overflow:auto;background:linear-gradient(145deg,#111d35,#081221);border:1px solid #6c8dce;border-radius:18px;padding:20px;box-shadow:0 20px 80px #000b}
+.lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.lb-head h2{margin:0}.lb-caption{color:#a9bbd7;font-size:13px;margin:8px 0 14px}
+.lb-row{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:center;padding:11px 9px;border-bottom:1px solid #ffffff14}.lb-rank{font-weight:900;color:#f8ca67}.lb-name{font-weight:750;overflow-wrap:anywhere}.lb-score{font-variant-numeric:tabular-nums;color:#80f0df;font-weight:900}.lb-empty{padding:22px;text-align:center;color:#a9bbd7}.lb-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+@media(max-width:640px){#gameView .bar{gap:6px;padding:0 8px}#gameView .bar button{font-size:10px;padding:7px 8px}#gameView .bar b{font-size:12px;min-width:60px}.lb-box{padding:14px}}
+.bar #gameUpgradesBtn{white-space:nowrap}
+@media(max-width:640px){.upgrade-overlay{padding:8px}.upgrade-overlay-box{padding:12px;max-height:94vh}.upgrade-grid{grid-template-columns:1fr}.upgrade-card{min-height:0}.bar #gameUpgradesBtn{font-size:11px;padding:8px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style id="skyport-global-motion">
+@keyframes skyportAppIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+#gameView:not([hidden]){animation:skyportAppIn .22s ease-out both}
+.game-card,.card{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+.game-card:hover{transform:translateY(-3px)}
+button{transition:transform .14s ease,filter .18s ease}
+button:active{transform:translateY(1px) scale(.98)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="enter">
+<i class="blk" style="left:10%;top:18%"></i><i class="blk p" style="left:82%;top:24%;animation-delay:-2s"></i>
+<i class="blk p" style="left:18%;top:72%;animation-delay:-4s;width:40px;height:40px"></i><i class="blk" style="left:76%;top:70%;animation-delay:-1s"></i>
+<h1>SKYPORT</h1>
+<p>Jump into Sky Battle.</p>
+<button id="enterBtn">ENTER</button>
+</div>
+<div hidden="" id="app">
+<header class="top">
+<div id="authSlot"></div>
+<div class="logo">SKYPORT</div>
+<div aria-live="polite" id="walletSlot"></div>
+<div class="search"><input aria-label="Search games" id="q" placeholder="Search games" type="search"/></div>
+<button aria-label="Toggle music" class="btn" id="muteBtn">Music: on</button>
+</header>
+<div class="body">
+<nav class="side">
+<button class="on" data-go="home">Home</button>
+<button data-go="friends">Friends</button>
+<button data-go="admin">Admin</button>
+</nav>
+<main id="main"></main>
+</div>
+</div>
+<div hidden="" id="gameView">
+<div class="bar"><button class="btn" id="back">Back to home</button><b id="gameTitle">Sky Battle: Voxel CTF</b><button class="btn" id="gameUpgradesBtn" type="button">⚡ Upgrades</button><button class="btn" id="gameLeaderboardBtn" type="button">🏆 Leaderboard</button><button aria-label="Toggle music" class="btn" id="muteBtn2">Music: on</button><button class="btn pink" hidden="" id="inviteBtn">Invite friend</button><span class="chip" id="gameUser"></span></div>
+<div hidden="" id="invitePanel"></div>
+<iframe allow="fullscreen; pointer-lock; autoplay; microphone; camera; clipboard-write" id="frame" title="Sky Battle"></iframe>
+</div>
+<div hidden="" id="callBar"></div>
+<div class="social-window" hidden="" id="socialApp">
+  <div class="social-window-head"><span aria-hidden="true">👻</span><span class="social-brand">SKYCHAT</span><span class="social-user" id="socialWindowUser"></span><button class="btn" id="closeSocialWindow" type="button">Close ✕</button></div>
+  <div class="social-window-body" id="socialBody"></div>
+</div>
+<div class="video-call-view" hidden="" id="videoCallView">
+  <div class="video-call-head"><b id="videoCallTitle">Video call</b><button class="btn pink" id="videoHangup" type="button">End call</button></div>
+  <div class="video-call-stage"><div class="video-wait" id="videoWait">Waiting for the other camera…</div><video autoplay="" id="remoteVideo" playsinline=""></video><video autoplay="" id="localVideo" muted="" playsinline=""></video></div>
+</div>
+<div hidden="" id="modal"><div aria-labelledby="mt" aria-modal="true" class="box" role="dialog">
+<button aria-label="Close" class="x" id="mx">×</button>
+<h2 id="mt"></h2><p class="note" id="mn"></p>
+<form autocomplete="on" id="af" novalidate="">
+<label for="fu">Username</label><input autocomplete="username" id="fu" maxlength="16"/>
+<label for="fp">Password</label><input autocomplete="current-password" id="fp" type="password"/>
+<div id="cw"><label for="fc">Confirm password</label><input autocomplete="new-password" id="fc" type="password"/></div>
+<div class="err" id="er" role="alert"></div>
+<button class="btn pink go" id="sub" type="submit"></button>
+</form>
+<p class="sw" id="swp"></p>
+</div></div>
+<div class="coin-overlay" hidden="" id="coinModal">
+<form class="coin-box" id="coinForm" novalidate="">
+<button aria-label="Close" class="coin-close" id="coinClose" type="button">×</button>
+<h2>Request Skyport Coins</h2>
+<p>Ask an admin for extra coins. Your request will appear in the Admin Panel.</p>
+<label for="coinAmount">Amount requested</label>
+<input id="coinAmount" max="100000" min="1" required="" step="1" type="number" value="250"/>
+<label for="coinReason">Why do you need them? (optional)</label>
+<input id="coinReason" maxlength="100" placeholder="A short reason" type="text"/>
+<div class="err" id="coinError" role="alert"></div>
+<button class="btn pink" type="submit">Send Request</button>
+</form>
+</div>
+<div class="coin-overlay" hidden="" id="dailyRewardModal">
+<div aria-labelledby="dailyRewardTitle" aria-modal="true" class="coin-box daily-reward-box" role="dialog">
+<button aria-label="Close daily rewards" class="coin-close" id="dailyRewardClose" type="button">×</button>
+<h2 id="dailyRewardTitle">🎁 Daily Login Rewards</h2>
+<p>Claim coins every day to build your streak. Every 7 consecutive days, your daily reward becomes 10× bigger until it reaches the 100,000,000,000-coin maximum.</p>
+<div class="daily-stats">
+<div class="daily-stat"><small>Current streak</small><strong id="dailyStreakValue">0 days</strong></div>
+<div class="daily-stat"><small>Next reward</small><strong id="dailyRewardValue">10 ✦</strong></div>
+</div>
+<div class="daily-stat"><small>Reward tier</small><strong id="dailyTierValue">Week 1 · 1×</strong></div>
+<div id="dailyRewardMessage" role="status" aria-live="polite">Loading your daily reward…</div>
+<div class="daily-actions">
+<button class="btn pink" id="dailyClaimButton" type="button" disabled>Claim daily reward</button>
+<button class="btn" id="dailyRestoreButton" type="button" hidden>Restore streak</button>
+</div>
+<p class="daily-note">Rewards start at 10 coins, then multiply by 10 every 7 consecutive days until they reach 100,000,000,000 coins. The reward stays at 100 billion for every later week. If you miss a day, restart at day 1 or pay coins to restore your streak. The restore fee is also capped at 100 billion coins.</p>
+</div>
+</div>
+<audio autoplay="" id="pAudio"></audio>
+
+
+
+
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+/* ---------- storage (falls back to memory if blocked) ---------- */
+var mem={};
+function sget(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}}
+function sset(k,v){try{localStorage.setItem(k,v)}catch(e){mem[k]=v}}
+function sdel(k){try{localStorage.removeItem(k)}catch(e){delete mem[k]}}
+document.documentElement.classList.toggle('mobile-friendly',sget('skyport_mobile_friendly')==='on');
+function users(){try{return JSON.parse(sget('skyport_users')||'{}')}catch(e){return{}}}
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return('0'+b.toString(16)).slice(-2)}).join('')}
+async function hashPw(pw,saltHex){
+  var salt=new Uint8Array(saltHex.match(/../g).map(function(h){return parseInt(h,16)}));
+  var key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:salt,iterations:120000,hash:'SHA-256'},key,256));
+}
+async function signup(name,pw){
+  var u=users(),k=name.toLowerCase();
+  if(u[k])throw new Error('That username is taken. Pick another one.');
+  var salt=hex(crypto.getRandomValues(new Uint8Array(16)));
+  u[k]={name:name,salt:salt,hash:await hashPw(pw,salt)};
+  sset('skyport_users',JSON.stringify(u));
+  sset('skyport_session',k);
+}
+async function login(name,pw){
+  var u=users(),r=u[name.toLowerCase()];
+  if(!r||await hashPw(pw,r.salt)!==r.hash)throw new Error('Username or password is wrong.');
+  sset('skyport_session',name.toLowerCase());
+}
+function me(){var k=sget('skyport_session'),r=k&&users()[k];return r?r.name:null}
+var ADMIN_PASSWORD='mikaisthebest';
+var OWNER_USERNAME='mika';
+function isOwner(){var n=me();return !!n&&n.toLowerCase()===OWNER_USERNAME&&sget('skyport_admin_user')===n.toLowerCase()}
+function isAdmin(){var n=me();return !!n&&sget('skyport_admin_user')===n.toLowerCase()}
+function makeAdminBadge(){var b=document.createElement('span');b.className='admin-tag';b.textContent='ADMIN';return b}
+function makeOwnerBadge(){var b=document.createElement('span');b.className='owner-tag';b.textContent='OWNER';return b}
+
+/* ---------- weekly coin wallet (shared DB + reliable local fallback) ---------- */
+var walletBalance=0,walletState='waiting',walletUnsub=null,walletBusy=false;
+var coinRequests=[],coinRequestsState='loading';
+var WEEK_MS=7*24*60*60*1000;
+var LOCAL_WALLET_PREFIX='skyport_wallet_local_v1_';
+var LOCAL_REQUESTS_KEY='skyport_coin_requests_local_v1';
+function walletLocalKey(name){return LOCAL_WALLET_PREFIX+String(name||'').toLowerCase()}
+function readLocalWallet(name){try{var x=JSON.parse(sget(walletLocalKey(name))||'null');if(x&&typeof x==='object')return x}catch(e){}return null}
+function saveLocalWallet(name,data){var d=Object.assign({},data,{name:name,updatedAt:Date.now()});sset(walletLocalKey(name),JSON.stringify(d));return d}
+function readLocalCoinRequests(){try{var a=JSON.parse(sget(LOCAL_REQUESTS_KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return []}}
+function writeLocalCoinRequests(list){sset(LOCAL_REQUESTS_KEY,JSON.stringify(list));var map={};coinRequests.forEach(function(r){if(r&&r.id)map[r.id]=r});list.forEach(function(r){if(r&&r.id)map[r.id]=Object.assign({},map[r.id]||{},r)});coinRequests=Object.keys(map).map(function(k){return map[k]});coinRequestsState='ready';if(view==='admin')refresh()}
+function upsertLocalCoinRequest(item){var list=readLocalCoinRequests(),i=list.findIndex(function(x){return x.id===item.id});if(i<0)list.push(item);else list[i]=Object.assign({},list[i],item);writeLocalCoinRequests(list)}
+function mergeCoinRequestLists(remote){var map={};readLocalCoinRequests().forEach(function(r){if(r&&r.id)map[r.id]=r});(remote||[]).forEach(function(r){if(r&&r.id)map[r.id]=Object.assign({},map[r.id]||{},r)});coinRequests=Object.keys(map).map(function(k){return map[k]});coinRequestsState='ready'}
+
+function dailyLocalDateKey(){var d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000)}
+var DAILY_LOGIN_REWARD_CAP=100000000000;
+function dailyRewardForStreak(streak){var week=Math.floor(Math.max(0,Number(streak||1)-1)/7),v=10*Math.pow(10,week);return Math.floor(Math.min(DAILY_LOGIN_REWARD_CAP,Number.isFinite(v)?v:DAILY_LOGIN_REWARD_CAP))}
+function dailyRestoreFeeForStreak(streak,missedDays){var week=Math.floor(Math.max(0,Number(streak||1)-1)/7),v=100*Math.pow(10,week)*Math.max(1,Number(missedDays)||1);return Math.floor(Math.min(DAILY_LOGIN_REWARD_CAP,Number.isFinite(v)?v:DAILY_LOGIN_REWARD_CAP))}
+function dailyRewardStateFrom(data){data=data||{};var today=dailyLocalDateKey(),last=Math.floor(Number(data.dailyLastClaimDay)||0),streak=Math.max(0,Math.floor(Number(data.dailyLoginStreak)||0)),gap=last?today-last:999999;
+ if(last>=today&&last>0){var tomorrowStreak=Math.max(1,streak+1);return {status:'claimed',today:today,lastDay:last,streak:streak,reward:dailyRewardForStreak(tomorrowStreak),week:Math.floor(Math.max(0,tomorrowStreak-1)/7)+1,balance:Math.max(0,Math.floor(Number(data.coins)||0))};}
+ if(!last||streak<1)return {status:'ready',today:today,lastDay:last,streak:0,nextStreak:1,reward:10,week:1,restoreFee:0,missedDays:0,balance:Math.max(0,Math.floor(Number(data.coins)||0))};
+ if(gap===1)return {status:'ready',today:today,lastDay:last,streak:streak,nextStreak:streak+1,reward:dailyRewardForStreak(streak+1),week:Math.floor(streak/7)+1,restoreFee:0,missedDays:0,balance:Math.max(0,Math.floor(Number(data.coins)||0))};
+ var missed=Math.max(1,gap-1),keepStreak=streak+1,fee=dailyRestoreFeeForStreak(streak,missed);
+ return {status:'broken',today:today,lastDay:last,streak:streak,nextStreak:1,reward:10,restoreStreak:keepStreak,restoreReward:dailyRewardForStreak(keepStreak),week:Math.floor(Math.max(0,streak-1)/7)+1,restoreFee:fee,missedDays:missed,balance:Math.max(0,Math.floor(Number(data.coins)||0))};
+}
+function openDailyRewardModal(){if(!me()){openModal('login','Log in to collect your daily Skyport reward.');return}var modal=$('dailyRewardModal');if(!modal)return;modal.hidden=false;refreshDailyRewardModal()}
+function closeDailyRewardModal(){$('dailyRewardModal').hidden=true}
+async function refreshDailyRewardModal(message){var claimBtn=$('dailyClaimButton'),restoreBtn=$('dailyRestoreButton'),msg=$('dailyRewardMessage');claimBtn.disabled=true;restoreBtn.hidden=true;claimBtn.textContent='Loading reward…';msg.textContent='Loading your saved streak…';
+ try{var state=await window.SkyportAuraFarmBridge.getDailyLoginRewardState();$('dailyStreakValue').textContent=state.streak.toLocaleString()+' day'+(state.streak===1?'':'s');$('dailyRewardValue').textContent=(state.status==='broken'?state.restoreReward:state.reward).toLocaleString()+' ✦';$('dailyTierValue').textContent='Week '+state.week+' · '+(state.week>=12?'MAX · 100B cap':(Math.pow(10,Math.max(0,(state.week||1)-1))).toLocaleString()+'×');
+  if(state.status==='claimed'){claimBtn.textContent='ALREADY CLAIMED TODAY';claimBtn.disabled=true;msg.textContent='You have collected today’s reward. Tomorrow’s reward will be '+state.reward.toLocaleString()+' coins. Come back tomorrow to keep your streak going.';}
+  else if(state.status==='broken'){claimBtn.textContent='RESTART STREAK · CLAIM 10 ✦';claimBtn.disabled=false;restoreBtn.hidden=false;restoreBtn.textContent='RESTORE '+state.restoreStreak.toLocaleString()+'-DAY STREAK · '+state.restoreFee.toLocaleString()+' ✦';restoreBtn.disabled=state.balance<state.restoreFee;msg.textContent='You missed '+state.missedDays+' day'+(state.missedDays===1?'':'s')+'. Restart at day 1 for 10 coins, or pay the restore fee to keep your '+state.streak+'-day streak and claim '+state.restoreReward.toLocaleString()+' coins.'+(state.balance<state.restoreFee?' You need '+(state.restoreFee-state.balance).toLocaleString()+' more coins to restore.':'');}
+  else{claimBtn.textContent='CLAIM '+state.reward.toLocaleString()+' ✦';claimBtn.disabled=false;msg.textContent='Keep your streak going! Every 7 consecutive days raises your daily reward by 10×.';}
+  if(message)msg.textContent=message+' '+msg.textContent;
+ }catch(e){claimBtn.textContent='TRY AGAIN';claimBtn.disabled=false;msg.textContent=e&&e.message?e.message:'Could not load your daily reward.';}}
+async function claimDailyRewardFromUI(){var b=$('dailyClaimButton'),m=$('dailyRewardMessage');b.disabled=true;b.textContent='CLAIMING…';try{var r=await window.SkyportAuraFarmBridge.claimDailyLoginReward();renderWallet();await refreshDailyRewardModal('Collected '+r.reward.toLocaleString()+' coins! Your streak is now '+r.streak+' days.');}catch(e){m.textContent=e&&e.message?e.message:'Could not claim your daily reward.';b.disabled=false;b.textContent='TRY AGAIN';}}
+async function restoreDailyRewardFromUI(){var b=$('dailyRestoreButton'),m=$('dailyRewardMessage');b.disabled=true;b.textContent='RESTORING…';try{var r=await window.SkyportAuraFarmBridge.restoreDailyLoginStreak();renderWallet();await refreshDailyRewardModal('Streak restored! Paid '+r.fee.toLocaleString()+' coins and collected '+r.reward.toLocaleString()+' coins.');}catch(e){m.textContent=e&&e.message?e.message:'Could not restore your streak.';b.disabled=false;b.textContent='TRY AGAIN';}}
+
+function renderWallet(){
+  var slot=$('walletSlot');if(!slot)return;slot.textContent='';
+  var wrap=el('div','wallet-pill'),ico=el('span','wallet-icon','✦'),nums=el('span','wallet-balance',Number(walletBalance||0).toLocaleString()),label=el('span','wallet-label','Coins'),plus=el('button','wallet-add','+');
+  wrap.title='Skyport coin balance';
+  plus.type='button';plus.title='Request more coins from an admin';plus.setAttribute('aria-label','Request more coins');
+  plus.onclick=openCoinRequest;wrap.append(ico,nums,label,plus);slot.append(wrap);
+  if(me()){var daily=el('button','btn daily-reward-btn','🎁 Daily');daily.type='button';daily.title='Claim your daily login reward';daily.onclick=openDailyRewardModal;slot.append(daily)}
+}
+function stopWalletWatch(){if(walletUnsub){try{walletUnsub()}catch(e){}walletUnsub=null}}
+function syncLocalWallet(name){
+  var d=readLocalWallet(name)||{name:name,coins:0,lastWeeklyClaim:0};
+  var now=Date.now(),last=Number(d.lastWeeklyClaim)||0,coins=Math.max(0,Math.floor(Number(d.coins)||0));
+  if(!last||now-last>=WEEK_MS){coins+=100;last=now;}
+  d=saveLocalWallet(name,Object.assign({},d,{coins:coins,lastWeeklyClaim:last,auraMeditationLevel:Math.max(0,Math.floor(Number(d.auraMeditationLevel)||0)),auraSkins:Array.isArray(d.auraSkins)?d.auraSkins:[],equippedAuraId:String(d.equippedAuraId||'')}));
+  walletBalance=coins;walletState='local';renderWallet();
+}
+async function syncWallet(){
+  var n=me();if(!n){stopWalletWatch();walletBalance=0;walletState='signed-out';renderWallet();return}
+  if(walletBusy)return;walletBusy=true;stopWalletWatch();
+  if(!db||dbState!=='on'){
+    syncLocalWallet(n);walletBusy=false;return;
+  }
+  try{
+    var key=n.toLowerCase(),ref=db.doc('wallets/'+key),snap=await ref.get(),data=snap.exists?(snap.data()||{}):(readLocalWallet(n)||{});
+    var now=Date.now(),last=Number(data.lastWeeklyClaim)||0,coins=Math.max(0,Math.floor(Number(data.coins)||0));
+    if(!last||now-last>=WEEK_MS){coins+=100;last=now;}
+    var saved=Object.assign({},data,{name:n,coins:coins,lastWeeklyClaim:last,auraMeditationLevel:Math.max(0,Math.floor(Number(data.auraMeditationLevel)||0)),auraSkins:Array.isArray(data.auraSkins)?data.auraSkins:[],equippedAuraId:String(data.equippedAuraId||'')});
+    await ref.set(saved);saveLocalWallet(n,saved);
+    walletBalance=coins;walletState='ready';renderWallet();
+    if(typeof ref.onSnapshot==='function')walletUnsub=ref.onSnapshot(function(ss){if(!ss||!ss.exists)return;var d=ss.data()||{};walletBalance=Math.max(0,Math.floor(Number(d.coins)||0));walletState='ready';saveLocalWallet(n,Object.assign({},d,{coins:walletBalance,lastWeeklyClaim:Number(d.lastWeeklyClaim)||last,auraMeditationLevel:Math.max(0,Math.floor(Number(d.auraMeditationLevel)||0)),auraSkins:Array.isArray(d.auraSkins)?d.auraSkins:[],equippedAuraId:String(d.equippedAuraId||'')}));renderWallet()},function(){syncLocalWallet(n)});
+  }catch(e){syncLocalWallet(n)}
+  walletBusy=false;
+}
+function openCoinRequest(){
+  if(!me()){openModal('login','Log in to request Skyport Coins.');return}
+  $('coinError').textContent='';
+  $('coinAmount').value='250';$('coinReason').value='';$('coinModal').hidden=false;$('coinAmount').focus();
+}
+function closeCoinRequest(){$('coinModal').hidden=true}
+$('coinClose').onclick=closeCoinRequest;
+$('coinModal').onclick=function(e){if(e.target===$('coinModal'))closeCoinRequest()};
+$('coinForm').onsubmit=async function(e){
+  e.preventDefault();var n=me(),mk=n&&n.toLowerCase(),amount=Math.floor(Number($('coinAmount').value)),reason=$('coinReason').value.trim(),er=$('coinError');
+  er.textContent='';if(!n)return er.textContent='Log in first.';
+  if(!Number.isFinite(amount)||amount<1||amount>100000)return er.textContent='Enter an amount from 1 to 100,000.';
+  if(coinRequests.some(function(r){return r.from===mk&&r.status==='pending'})||readLocalCoinRequests().some(function(r){return r.from===mk&&r.status==='pending'}))return er.textContent='You already have a pending request. Wait for an admin to review it.';
+  var b=$('coinForm').querySelector('button[type="submit"]');b.disabled=true;
+  var item={id:mk+'_'+Date.now(),from:mk,fromName:n,requestedAmount:amount,reason:reason,status:'pending',requestedAt:Date.now()};
+  if(db&&dbState==='on'){
+    try{
+      await db.doc('coinRequests/'+item.id).set(item);
+      upsertLocalCoinRequest(item);
+      er.textContent='Request sent to the shared Skyport admin inbox.';
+      er.style.color='#83e6a3';
+      setTimeout(function(){closeCoinRequest();er.style.color=''},900);
+    }catch(x){
+      er.textContent='Could not send the request to admins. The shared database rejected the save. Please try again later.';
+      console.error('Skyport coin request send failed:',x);
+    }
+  }else{
+    upsertLocalCoinRequest(item);
+    er.textContent='Could not reach the Skyport admin inbox. Check your connection and try again.';
+    er.style.color='#ffcc75';
+  }
+  b.disabled=false;
+};
+async function grantAdminTokens(amount,button,status){
+  if(!isAdmin())return;
+  amount=Math.floor(Number(amount));
+  if(!Number.isFinite(amount)||amount<1){status.textContent='Enter a finite whole number greater than zero.';return}
+  if(button)button.disabled=true;
+  status.textContent='Adding coins...';status.style.color='var(--muted)';
+  var n=me(),key=n.toLowerCase(),local=readLocalWallet(n)||{name:n,coins:walletBalance||0,lastWeeklyClaim:0};
+  try{
+    var data=local;
+    if(db&&dbState==='on'){
+      var ref=db.doc('wallets/'+key),snap=await ref.get();
+      data=snap.exists?(snap.data()||{}):local;
+    }
+    var current=Math.max(0,Math.floor(Number(data.coins)||0));
+    if(!Number.isFinite(current+amount))throw new Error('That amount exceeds the browser wallet number capacity. Try a smaller amount.');
+    var saved=Object.assign({},data,{name:n,coins:current+amount,lastWeeklyClaim:Number(data.lastWeeklyClaim||local.lastWeeklyClaim||0),auraMeditationLevel:Math.max(0,Math.floor(Number(data.auraMeditationLevel)||0)),auraSkins:Array.isArray(data.auraSkins)?data.auraSkins:[],equippedAuraId:String(data.equippedAuraId||'')});
+    if(db&&dbState==='on')await db.doc('wallets/'+key).set(saved);
+    saveLocalWallet(n,saved);walletBalance=saved.coins;walletState=(db&&dbState==='on')?'ready':'local';renderWallet();
+    status.textContent='Added '+amount.toLocaleString()+' coins to your wallet. New balance: '+saved.coins.toLocaleString()+'.';status.style.color='#83e6a3';
+  }catch(e){
+    status.textContent='Could not update your balance. '+(e&&e.message?e.message:'Check the database connection.');status.style.color='#ff9b9b';
+    console.error('Skyport admin self-grant failed:',e);
+  }
+  if(button)button.disabled=false;
+}
+async function sendCoinRequest(r,amount,button){
+  if(!isAdmin())return;
+  amount=Math.floor(Number(amount));if(!Number.isSafeInteger(amount)||amount<1){alert('Enter a whole number greater than zero.');return}
+  if(button)button.disabled=true;
+  var targetName=r.fromName||r.from,local=readLocalWallet(targetName)||{name:targetName,coins:0,lastWeeklyClaim:0};
+  var sent={id:r.id,from:r.from,fromName:targetName,requestedAmount:r.requestedAmount,reason:r.reason||'',status:'sent',sentAmount:amount,requestedAt:r.requestedAt||Date.now(),sentAt:Date.now(),sentBy:me()};
+  if(db&&dbState==='on'){
+    try{
+      var walletRef=db.doc('wallets/'+r.from),ws=await walletRef.get(),wd=ws.exists?(ws.data()||{}):local;
+      var balance=Math.max(0,Math.floor(Number(wd.coins)||0));
+      if(!Number.isSafeInteger(balance+amount))throw new Error('The resulting balance is too large.');
+      var updatedWallet=Object.assign({},wd,{name:targetName,coins:balance+amount,lastWeeklyClaim:Number(wd.lastWeeklyClaim||local.lastWeeklyClaim||0),auraMeditationLevel:Math.max(0,Math.floor(Number(wd.auraMeditationLevel)||0))});
+      await walletRef.set(updatedWallet);
+      await db.doc('coinRequests/'+r.id).set(sent);
+      saveLocalWallet(targetName,Object.assign({},wd,{coins:balance+amount,lastWeeklyClaim:Number(wd.lastWeeklyClaim||local.lastWeeklyClaim||0),auraMeditationLevel:Math.max(0,Math.floor(Number(wd.auraMeditationLevel)||0)),auraSkins:Array.isArray(wd.auraSkins)?wd.auraSkins:[],equippedAuraId:String(wd.equippedAuraId||'')}));
+      upsertLocalCoinRequest(sent);
+      if(r.from===String(me()||'').toLowerCase())await syncWallet();
+      if(view==='admin')refresh();
+    }catch(e){
+      console.error('Skyport admin coin send failed:',e);
+      alert('The coins were NOT marked as sent. The shared database rejected the grant. Keep the request pending and try again later.');
+      if(button)button.disabled=false;
+      return;
+    }
+  }else{
+    var current=Math.max(0,Math.floor(Number(local.coins)||0));
+    if(!Number.isSafeInteger(current+amount)){alert('The resulting balance is too large.');if(button)button.disabled=false;return}
+    saveLocalWallet(targetName,Object.assign({},local,{coins:current+amount,lastWeeklyClaim:Number(local.lastWeeklyClaim)||0,auraMeditationLevel:Math.max(0,Math.floor(Number(local.auraMeditationLevel)||0)),auraSkins:Array.isArray(local.auraSkins)?local.auraSkins:[],equippedAuraId:String(local.equippedAuraId||'')}));
+    upsertLocalCoinRequest(sent);
+    if(r.from===String(me()||'').toLowerCase())syncLocalWallet(me());
+    if(view==='admin')refresh();
+    alert('Coins added to the player wallet.');
+  }
+  if(button)button.disabled=false;
+}
+async function declineCoinRequest(r,button){
+  if(!isAdmin())return;if(button)button.disabled=true;
+  var declined={id:r.id,from:r.from,fromName:r.fromName||r.from,requestedAmount:r.requestedAmount,reason:r.reason||'',status:'declined',requestedAt:r.requestedAt||Date.now(),reviewedAt:Date.now(),reviewedBy:me()};
+  if(db&&dbState==='on'){
+    try{await db.doc('coinRequests/'+r.id).set(declined)}catch(e){console.error('Coin request decline failed:',e);alert('The request could not be declined because the shared database is unavailable.');if(button)button.disabled=false;return}
+  }
+  upsertLocalCoinRequest(declined);if(view==='admin')refresh();if(button)button.disabled=false;
+}
+function renderCoinAdmin(panel){
+  var box=el('section','coin-admin');box.append(el('h3','','Coin Requests'));
+  if(!coinRequestsState||coinRequestsState==='loading'){box.append(el('p','coin-empty','Loading coin requests...'));panel.append(box);return}
+  var pending=coinRequests.filter(function(r){return r.status==='pending'}).sort(function(a,b){return (a.requestedAt||0)-(b.requestedAt||0)});
+  if(!pending.length)box.append(el('p','coin-empty','No pending requests right now.'));
+  pending.forEach(function(r){
+    var card=el('div','coin-request'),left=el('div'),name=el('b','',r.fromName||r.from),meta=el('div','coin-request-meta','Requested '+Number(r.requestedAmount||0).toLocaleString()+' coins'+(r.reason?' · '+r.reason:''));left.append(name,meta);
+    var actions=el('div','coin-request-actions'),inp=document.createElement('input');inp.type='number';inp.min='1';inp.max='1000000';inp.step='1';inp.value=String(Math.max(1,Math.floor(Number(r.requestedAmount)||100)));inp.setAttribute('aria-label','Amount to grant');
+    var send=el('button','btn pink','Send');send.onclick=function(){sendCoinRequest(r,inp.value,send)};
+    var no=el('button','btn','Decline');no.onclick=function(){declineCoinRequest(r,no)};
+    actions.append(inp,send,no);card.append(left,actions);box.append(card);
+  });
+  panel.append(box);
+}
+window.addEventListener('storage',function(e){
+  if(e.key===LOCAL_REQUESTS_KEY){mergeCoinRequestLists([]);if(view==='admin')refresh()}
+  var n=me();if(n&&e.key===walletLocalKey(n)){var d=readLocalWallet(n);if(d){walletBalance=Math.max(0,Math.floor(Number(d.coins)||0));renderWallet()}}
+});
+/* ---------- views ---------- */
+var thumb='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1536"/><stop offset=".6" stop-color="#3a2a6b"/><stop offset="1" stop-color="#ff2d95"/></linearGradient></defs><rect width="200" height="200" fill="url(#sk)"/><circle cx="150" cy="45" r="18" fill="#e8ebf5" opacity=".85"/><g fill="#2b3250"><rect x="20" y="120" width="80" height="22"/><rect x="30" y="142" width="60" height="14"/><rect x="42" y="156" width="36" height="10"/></g><rect x="20" y="112" width="80" height="8" fill="#ff5cae"/><g fill="#1b2444"><rect x="120" y="92" width="64" height="18"/><rect x="128" y="110" width="48" height="12"/></g><rect x="120" y="86" width="64" height="6" fill="#ff2d95"/><rect x="60" y="70" width="3" height="42" fill="#e8ebf5"/><path d="M63 70h22l-6 8 6 8H63z" fill="#ff2d95"/></svg>';
+var thumb2='<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#0d1410"/><g fill="#1f2e22"><rect width="200" height="14"/><rect y="186" width="200" height="14"/><rect width="14" height="200"/><rect x="186" width="14" height="200"/><rect x="40" y="40" width="70" height="12"/><rect x="40" y="40" width="12" height="70"/><rect x="80" y="80" width="12" height="80"/><rect x="130" y="60" width="12" height="90"/><rect x="92" y="148" width="50" height="12"/></g><rect x="168" y="168" width="18" height="18" fill="#39e66b"/><ellipse cx="110" cy="120" rx="26" ry="32" fill="#c79b7e"/><ellipse cx="100" cy="112" rx="6" ry="5" fill="#fff"/><ellipse cx="120" cy="112" rx="6" ry="5" fill="#fff"/><circle cx="100" cy="112" r="2.5" fill="#111"/><circle cx="120" cy="112" r="2.5" fill="#111"/><path d="M98 132q12 12 24 0z" fill="#240808"/><rect x="26" y="26" width="10" height="10" fill="#ff2d95"/></svg>';
+function gameOfCode(v){v=String(v).trim().toUpperCase();return /^AURA[A-Z0-9]{6}$/.test(v)?'aurafarm':/^[A-Za-z0-9]{5}$/.test(v)?'nextbot':/^[A-Za-z0-9]{6}$/.test(v)?'bike':v.length>=12?'dragonfall':'sky'}
+var thumb3='<svg viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="#5b8fe8"/><rect y="112" width="200" height="88" fill="#4c9a2f"/><polygon points="14,176 108,176 108,132" fill="#8b8b8b"/><rect x="116" y="150" width="62" height="10" fill="#e11d1d"/><rect x="124" y="160" width="18" height="18" fill="#222"/><rect x="158" y="160" width="18" height="18" fill="#222"/><rect x="134" y="130" width="22" height="20" fill="#2b9be6"/><rect x="148" y="118" width="10" height="12" fill="#fcee4b"/><rect x="30" y="30" width="36" height="12" fill="#fff" opacity=".8"/><rect x="132" y="48" width="44" height="12" fill="#fff" opacity=".8"/></svg>';
+var thumb4='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="gj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="200" height="200" fill="url(#gj)"/><rect x="20" y="170" width="160" height="6" fill="#a78bfa"/><circle cx="62" cy="120" r="22" fill="#38bdf8" opacity=".35"/><rect x="50" y="98" width="24" height="60" rx="6" fill="#38bdf8"/><circle cx="138" cy="120" r="22" fill="#ef4444" opacity=".35"/><rect x="126" y="98" width="24" height="60" rx="6" fill="#ef4444"/><polygon points="92,60 108,60 100,84" fill="#fef08a"/><text x="100" y="40" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="22" fill="#e8ebf5">VS</text></svg>';
+var thumb5='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="df" x2="0" y2="1"><stop stop-color="#1a315d"/><stop offset=".58" stop-color="#5a263c"/><stop offset="1" stop-color="#080d1d"/></linearGradient></defs><rect width="200" height="200" fill="url(#df)"/><circle cx="152" cy="38" r="22" fill="#e8d9e4" opacity=".8"/><path d="M0 150L40 100 70 145 110 92 150 144 200 85V200H0Z" fill="#222a38"/><path d="M120 40Q165 5 190 52Q166 46 150 75Q137 56 120 40Z" fill="#a91e38" stroke="#ff6672" stroke-width="3"/><path d="M94 75L105 120 92 139 75 123 84 90Z" fill="#141a29" stroke="#ff4cae" stroke-width="3"/><path d="M91 105L137 145" stroke="#5feaff" stroke-width="7" stroke-linecap="round"/><path d="M20 170H180" stroke="#ff4c65" stroke-width="4"/></svg>';
+var thumbJupiter='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="ju" x2="0" y2="1"><stop stop-color="#263e58"/><stop offset="1" stop-color="#9f684e"/></linearGradient></defs><rect width="200" height="200" fill="url(#ju)"/><circle cx="142" cy="65" r="70" fill="#d4a37e"/><path d="M75 18Q140 3 199 26M77 42Q140 58 199 42M74 78Q140 93 200 76M75 108Q140 121 199 105" stroke="#8d5d50" stroke-width="9" fill="none" opacity=".8"/><ellipse cx="150" cy="91" rx="20" ry="9" fill="#a94e3f"/><path d="M0 151Q50 130 100 150T200 148V200H0Z" fill="#d3b08c"/><path d="M55 135L82 118 109 135 82 148Z" fill="#d9e2e2" stroke="#425563" stroke-width="3"/><path d="M65 139L82 112 99 139" fill="#f5c47c" stroke="#425563" stroke-width="3"/><path d="M82 147V165" stroke="#ffb55c" stroke-width="5"/><path d="M12 181H188" stroke="#fff0d7" stroke-width="3"/></svg>'; 
+var thumbAura='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="ag"><stop stop-color="#fff"/><stop offset=".22" stop-color="#55ffb0"/><stop offset=".66" stop-color="#13a9e9"/><stop offset="1" stop-color="#06112d"/></radialGradient><linearGradient id="af" x2="1" y2="1"><stop stop-color="#193d63"/><stop offset="1" stop-color="#070d20"/></linearGradient></defs><rect width="200" height="200" fill="url(#af)"/><circle cx="100" cy="101" r="74" fill="none" stroke="#55ffd0" stroke-width="5" opacity=".36"/><circle cx="100" cy="101" r="55" fill="none" stroke="#6abfff" stroke-width="3" opacity=".6"/><path d="M100 35C80 58 78 79 100 91c22-12 20-33 0-56Z" fill="#5affb9" opacity=".7"/><path d="M100 48C60 70 57 112 100 150c43-38 40-80 0-102Z" fill="url(#ag)"/><rect x="86" y="104" width="28" height="42" rx="6" fill="#dffaff"/><rect x="91" y="82" width="18" height="21" rx="6" fill="#f3fcff"/><path d="M70 159 57 172m73-13 13 13M49 83l-15-8m117 8 15-8" stroke="#95faff" stroke-width="4" stroke-linecap="round"/><circle cx="43" cy="47" r="4" fill="#fff"/><circle cx="160" cy="45" r="3" fill="#fff"/><circle cx="35" cy="143" r="3" fill="#89ffe3"/><circle cx="167" cy="145" r="4" fill="#89ffe3"/><text x="100" y="190" text-anchor="middle" font-size="13" font-weight="900" fill="#dffaff">AURA FARM</text></svg>';
+var thumbTerritorial='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="tcSea" x2="0" y2="1"><stop stop-color="#123b63"/><stop offset="1" stop-color="#071326"/></linearGradient><linearGradient id="tcLand" x2="1" y2="1"><stop stop-color="#83f0b2"/><stop offset="1" stop-color="#1f9b73"/></linearGradient><filter id="tcGlow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="200" height="200" fill="url(#tcSea)"/><path d="M0 40Q35 22 66 40T130 35T200 42M0 150Q45 132 80 150T150 145T200 151" fill="none" stroke="#3ca8c5" stroke-width="2" opacity=".4"/><path d="M18 60l14-19 28-5 16 13-7 20-19 8-22-5Zm75 50 12-28 25-12 22 15-4 24-20 14-27 3Zm-68 45 8-16 24-7 15 14-9 17-25 5Z" fill="url(#tcLand)" stroke="#c7ffe1" stroke-width="2" filter="url(#tcGlow)"/><path d="M34 58l13-9 17 5m43 60 17-14 20 4M39 153l18-8" stroke="#f7dc83" stroke-width="3" stroke-linecap="round"/><circle cx="49" cy="60" r="5" fill="#fff"/><circle cx="124" cy="111" r="5" fill="#fff"/><circle cx="58" cy="153" r="4" fill="#fff"/><path d="M148 34l7-12 7 12-7 12Zm-111 3 5-9 5 9-5 9Z" fill="#fbbf24"/><text x="100" y="190" text-anchor="middle" font-size="12" font-weight="900" letter-spacing="1" fill="#e7fbff">TERRITORIAL</text></svg>';
+var thumbCandy='<svg viewBox="0 0 200 200" aria-hidden="true"><defs><radialGradient id="candybg"><stop stop-color="#ffb6d9"/><stop offset="1" stop-color="#7133a6"/></radialGradient></defs><rect width="200" height="200" rx="20" fill="url(#candybg)"/><g transform="translate(100 100)"><g fill="#fff" stroke="#ec4899" stroke-width="5"><circle cx="0" cy="0" r="43"/><path d="M-36-18L-67-41-58-5-75 21-38 18M36-18L67-41 58-5 75 21 38 18"/></g><path d="M-22-8q22-27 44 0M-20 16q20 18 40 0" fill="none" stroke="#fb4f9b" stroke-width="8" stroke-linecap="round"/><circle cx="-15" cy="-3" r="5" fill="#7133a6"/><circle cx="15" cy="-3" r="5" fill="#7133a6"/></g><text x="100" y="184" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">CANDY CLICKER</text></svg>';
+var GAMES={
+  sky:{id:'sky',title:'Sky Battle: Voxel CTF',blurb:'Capture the flag, 3 teams',thumb:thumb,src:'games/sky-battle.html',desc:'Capture the flag on floating islands. Pick a team, cross the bridges, hold waypoints and recruit villagers before the timer runs out.',keys:'WASD move, Space jump, Left click shoot, Hold E to scope in (scroll wheel changes zoom), Q shield wall, Right click place a block.'},
+  aurafarm:{id:'aurafarm',title:'Aura Farm 3D',blurb:'R6 avatars · 10× aura levels · spectacular animated effects',thumb:thumbAura,src:'games/aura-farm.html',desc:'Inspired by aura simulator gameplay: explore a plain grey baseplate under a blue sky as a classic blocky R6 avatar, collect crystals, unlock animated aura phases and build a permanent multiplier through rebirths. Each aura level multiplies production by 10×; Green Aura begins at 100 and Blue Aura unlocks at 2,000 with a doubled aura size. Create a room and invite accepted Skyport friends for synced movement, aura stats and preset chat.',keys:'Click the arena to lock the mouse; WASD move, mouse move to look, Space jump, Shift sprint, ESC unlock, G meditate, Q aura pulse. Collect floating crystals for +25 aura. Player levels are infinite; rebirth at levels 25, 50, 100, 200, 400 and onwards for a permanent multiplier. The grey baseplate has visible studs for navigation. Multiplayer rooms sync with online accepted Skyport friends only; no Roblox account connection.'},
+  nextbot:{id:'nextbot',title:'Nextbot Maze Chase',blurb:'Up to 100 Nextbots and 100 AI survivor runners',thumb:thumb2,src:'games/nextbot-maze.html',desc:'Escape a mossy ruined maze while up to 100 AI survivor runners flee from your selected army of up to 100 Nextbots. Choose the chaser count and survivor count separately. Play solo, split-screen on one keyboard, or on separate devices with a room code. If you are caught you can spectate your friend.',keys:'Choose the separate counts for Nextbot chasers and AI survivor runners. The runners move through the maze, seek the exit, and get chased by the Nextbots. Solo: mouse to look, WASD to move, Shift to sprint. For a separate-device game choose 2 Players, then Separately, and send the room code to your friend. Online rooms only connect in a downloaded or self-hosted copy of this page.'},
+  bike:{id:'bike',title:'Motorbike Tag',blurb:'2 players + up to 100 AI bots, split-screen or online',thumb:thumb3,src:'games/motorbike-tag.html',desc:'A blocky stunt arena where the rider who is IT gets a speed boost. Choose 0–100 AI riders for local races; bots chase, escape, boost and try to tag other riders. Play with two humans on one keyboard or on separate devices with a room code.',keys:'Choose 0–100 AI riders before a local match. P1: WASD drive, V boost, C camera. P2: arrows drive, Right Shift boost, M camera. Online: choose Separately, create a room, and share the 6-letter code; online rooms remain two-player.'},
+  dragonfall:{id:'dragonfall',title:'Mika: Dragonfall',blurb:'100x larger streamed anime fantasy war',thumb:thumb5,src:'games/dragonfall.html',desc:'Explore a 100x-larger streamed battlefield with endlessly generated terrain, animated forests and no fixed map border or tank/soldier summon caps. Choose Mika, the golden healer, azure aura fighter or moonlit archer; companions fight independently. Each hero has a special Q ability, with team healing, fire arrows, a team-wide double-damage golden sword or aura minions. Includes room codes, Skyport friend invites, room chat and optional voice.',keys:'First-person: W forward, A left, S back, D right, mouse look almost 360° vertically, click attack, F fly, Space rise, Shift descend, T tank, G soldier, H squad, Q hero ability, Tab controls. Create a room to generate a code; Skyport can send it to online friends with Join Game. Voice requires microphone permission.'},
+  jupiter:{id:'jupiter',title:'Jupiter 2011: The Keys',blurb:'Two-chapter Jupiter sci-fi survival · crew combat · cinematic co-op',thumb:thumbJupiter,src:'games/jupiter-2011.html',desc:'Two-chapter cinematic co-op Jupiter survival with a shuttle breach, a trapped crew fight, the Golden Blade last stand and a five-month nest epilogue across the Alanto-12 world. Four Dragonfall-style crew heroes have independent role-specific task AIs: Mika repairs bridge and engineering systems, Amina restores medical and scan systems, Ezra recovers crew records and aligns relays, and Kairo handles cargo and maintenance. They travel to their assigned rooms, operate consoles, trigger task cinematics, and fight the Keys with golden sword, team healing, burning arrows and aura minions. Uncover a missing technician mystery and reach the safety airlock. Room codes, Skyport invites, voice and video remain available.',keys:'WASD move, mouse look, Shift sprint, Space hop, Left click resonance bolt, Q area pulse, E interact, M station map, 1 golden sword, 2 mass heal, 3 burning arrows, 4 aura minions, Tab field manual, Esc pause. Explore 10 rooms with four AI crew heroes. Create/join a room for up to 4 explorers; mic and camera are optional.'},
+  territorial:{id:'territorial',title:'Territorial Conquest: Ultimate',blurb:'Co-op multiplayer · 1–10 AI teammates · bot battles · stages',thumb:thumbTerritorial,src:'games/territorial-conquest.html',desc:'Play solo Bot Battles, climb an increasingly difficult Stage campaign, or create a real-time co-op room with a six-character code. Choose 1–10 AI teammates who help expand and attack, then invite Skyport friends to command the same shared empire. The host synchronizes the map and orders. Custom maps, terrain themes, unlimited shared Skyport Coin upgrades, and +100 Sky Coins per victory are included.',keys:'Multiplayer: create a room and share the six-character code, or join a room hosted by a friend. Friends can also join from Skyport Invite Friend panel. All commanders share the same alliance and can click land to place the capital or attack. AI teammate squads launch extra attacks. Bot Battles and Stages remain available for solo play. WASD/arrow keys pan; mouse wheel zooms.'},
+  goku:{id:'goku',title:'Goku vs Jiren',blurb:'Aura upgrades · endless stages · local VS',thumb:thumb4,src:'games/goku-vs-jiren.html',desc:'Fast 2D Dragon Ball fighter with a Skyport Coins upgrade hall for power, speed and consecutive punches. Fight Jiren through endless stages, or choose 2 Players (Local VS) to battle a friend on one keyboard.',keys:'P1 Goku: A/D move, W jump, J melee, K ki blast, L beam, H rush, U blue power-up. P2 Jiren: Left/Right move, Up jump, 1/2/3 attacks, Right Shift dodge, 0 rush.'},
+  candy:{id:'candy',title:'Candy Clicker',blurb:'Tap candies · infinite upgrades · global leaderboard',thumb:thumbCandy,src:'games/candy-clicker.html',desc:'An original, colourful clicker game. Tap the giant candy to earn sweets, buy endlessly scaling click, auto-candy and lucky-burst upgrades, and compete for a place on the Skyport leaderboard. Candy progress saves to your Skyport account and its Upgrade Hall uses shared Sky Coins.',keys:'Click or tap the big candy to earn sweets. Buy upgrades with sweets for permanent click power, automatic candy and lucky bursts. Use the Skyport Upgrade Hall for additional shared Sky Coins boosts.'},
+};
+var view='home';
+
+var activeGameId='';
+function formatSkyCoins(v){v=Number(v)||0;return v>=1e15?v.toExponential(2):Math.floor(v).toLocaleString();}
+function makeSkyportUpgradePurchaseHandler(gid,grid,balance,status,live){
+  async function purchase(item,btn){
+    btn.disabled=true;status.textContent='Purchasing '+item.name+'…';
+    try{var next=await window.SkyportAuraFarmBridge.buySkyportGameUpgrade(gid,item.id);balance.textContent='✦ '+formatSkyCoins(next.balance)+' Sky Coins';appendUpgradeCards(grid,next,purchase);status.textContent='Purchased '+item.name+'! Level '+next.items.find(function(x){return x.id===item.id}).level+'.';if(live||activeGameId===gid)syncActiveGameUpgradeConfig(next);}
+    catch(e){status.textContent=e&&e.message||'Purchase failed.';btn.disabled=false;}
+  }
+  return purchase;
+}
+function appendUpgradeCards(container,state,onBuy){
+  container.textContent='';
+  state.items.forEach(function(item){
+    var card=el('article','upgrade-card'),title=el('h3','',item.name),desc=el('p','',item.description),level=el('div','upgrade-level','LEVEL '+item.level.toLocaleString()+' · NO LEVEL CAP'),value=el('div','upgrade-value',formatSkyCoins(item.value)+'× effect'),buy=el('button','btn pink upgrade-buy','Upgrade · '+formatSkyCoins(item.cost)+' ✦');
+    buy.type='button';buy.onclick=function(){onBuy(item,buy)};
+    card.append(title,desc,level,value,buy);container.append(card);
+  });
+}
+async function renderGameUpgradePage(m,gid){
+  var G=GAMES[gid];if(!G){view='home';render();return;}
+  m.innerHTML='';var page=el('section','upgrade-page'),top=el('div','upgrade-page-head'),heading=el('h2','',G.title+' · Upgrade Hall'),back=el('button','btn','← Back to game');back.type='button';back.onclick=function(){view='game:'+gid;render()};top.append(heading,back);page.append(top);
+  var balance=el('div','upgrade-balance','Loading Sky Coins…'),note=el('p','upgrade-source','Unlimited upgrade levels · prices increase after every purchase · shared Skyport wallet.'),grid=el('div','upgrade-grid'),status=el('div','upgrade-error','');page.append(balance,note,grid,status);m.append(page);
+  try{var api=window.SkyportAuraFarmBridge,state=await api.getSkyportGameUpgradeState(gid);if(view!=='upgrades:'+gid)return;balance.textContent='✦ '+formatSkyCoins(state.balance)+' Sky Coins';note.textContent='Wallet: '+state.source+' · unlimited levels · purchases save to your account.';
+    appendUpgradeCards(grid,state,makeSkyportUpgradePurchaseHandler(gid,grid,balance,status,false));
+  }catch(e){status.textContent=e&&e.message||'Could not load the Skyport wallet. Sign in and try again.';}
+}
+function ensureLiveUpgradeOverlay(){
+  var old=document.getElementById('skyportUpgradeOverlay');if(old)return old;
+  var overlay=el('div','upgrade-overlay');overlay.id='skyportUpgradeOverlay';overlay.hidden=true;
+  var box=el('div','upgrade-overlay-box'),top=el('div','upgrade-overlay-top'),title=el('h2','','⚡ Game Upgrade Hall'),close=el('button','btn upgrade-close','×');close.type='button';close.onclick=function(){overlay.hidden=true};top.append(title,close);
+  var balance=el('div','upgrade-balance','Loading Sky Coins…');balance.id='skyportUpgradeBalance';var note=el('p','upgrade-source','Unlimited levels · shared Skyport wallet');note.id='skyportUpgradeSource';var grid=el('div','upgrade-grid');grid.id='skyportUpgradeGrid';var status=el('div','upgrade-error','');status.id='skyportUpgradeStatus';box.append(top,balance,note,grid,status);overlay.append(box);overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.hidden=true});document.body.append(overlay);return overlay;
+}
+async function openLiveGameUpgradePanel(){
+  if(!activeGameId||!window.SkyportAuraFarmBridge)return;var overlay=ensureLiveUpgradeOverlay();overlay.hidden=false;
+  var balance=document.getElementById('skyportUpgradeBalance'),note=document.getElementById('skyportUpgradeSource'),grid=document.getElementById('skyportUpgradeGrid'),status=document.getElementById('skyportUpgradeStatus');
+  balance.textContent='Loading Sky Coins…';grid.textContent='';status.textContent='';
+  try{var state=await window.SkyportAuraFarmBridge.getSkyportGameUpgradeState(activeGameId);balance.textContent='✦ '+formatSkyCoins(state.balance)+' Sky Coins';note.textContent=GAMES[activeGameId].title+' · '+state.source+' wallet · no level caps.';
+    appendUpgradeCards(grid,state,makeSkyportUpgradePurchaseHandler(activeGameId,grid,balance,status,true));
+  }catch(e){status.textContent=e&&e.message||'Could not load Skyport Coins. Sign in and try again.';}
+}
+function syncActiveGameUpgradeConfig(state){
+  try{var f=document.getElementById('frame');if(!f||!f.contentWindow)return;var cfg={gameId:state.gameId,levels:state.levels,effects:state.effects};f.contentWindow.__SKYPORT_GAME_UPGRADES=cfg;f.contentWindow.dispatchEvent(new f.contentWindow.CustomEvent('skyport-upgrades-updated',{detail:cfg}));}catch(e){}
+}
+
+function render(){
+  var n=me(),q=$('q').value.trim().toLowerCase(),m=$('main');
+  document.querySelectorAll('.side button').forEach(function(b){b.classList.toggle('on',b.dataset.go===view)});
+  if(view==='social'){$('app').hidden=true;$('socialApp').hidden=false;renderSocialWindow();return}
+  $('socialApp').hidden=true;$('app').hidden=false;
+  if(view==='friends'){renderFriends(m);return}
+  if(view==='settings'){renderSettings(m);return}
+  if(view==='social-key'){renderSocialKeyGate(m);return}
+  if(view==='password'){renderPassword(m);return}
+  if(view==='admin'){renderAdmin(m);return}
+  if(view.indexOf('upgrades:')===0){renderGameUpgradePage(m,view.slice(9));return}
+  if(view.indexOf('leaderboard:')===0){renderGameLeaderboardPage(m,view.slice(12));return}
+  if(view.indexOf('game:')===0){var G=GAMES[view.slice(5)]||GAMES.sky;
+    m.innerHTML='<div class="gp">'+G.thumb+'<div class="info"><h2>'+G.title+'</h2><p>'+G.desc+'</p><button class="playbig" id="pb">Play</button> <button class="btn pink" id="openGameUpgrades">⚡ Upgrade Hall</button> <button class="btn" id="openGameLeaderboard">🏆 Leaderboard</button><p>'+G.keys+'</p></div></div>';
+    $('pb').onclick=function(){play(G.id)};$('openGameUpgrades').onclick=function(){view='upgrades:'+G.id;render()};$('openGameLeaderboard').onclick=function(){view='leaderboard:'+G.id;render()};return;
+  }
+  var list=Object.keys(GAMES).map(function(k){return GAMES[k]}).filter(function(g){return !q||g.title.toLowerCase().indexOf(q)>-1});
+  m.innerHTML='<h2>'+(n?'Welcome back, <span id="nm"></span>':'Welcome to Skyport')+'</h2><p class="sub">'+(n?'Your game is ready.':'Sign up or log in to play.')+'</p><div class="home-tools"><button class="settings-home-btn" id="homeSettings" type="button"><span class="gear">⚙</span> Settings <span aria-hidden="true">›</span></button></div><h3>Games</h3>'+
+    (list.length?'<div class="cards">'+list.map(function(g){return '<button class="card" data-g="'+g.id+'">'+g.thumb+'<div class="t">'+g.title+'</div><div class="m">'+g.blurb+'</div></button>'}).join('')+'</div>':'<p class="empty">No games match that search.</p>');
+  if(n){$('nm').textContent=n;if(isOwner())$('nm').after(makeOwnerBadge());else if(isAdmin())$('nm').after(makeAdminBadge())}
+  var homeSettings=$('homeSettings');if(homeSettings)homeSettings.onclick=function(){view='settings';render()};
+  document.querySelectorAll('.card[data-g]').forEach(function(c){c.onclick=function(){view='game:'+c.dataset.g;render()}});
+}
+function renderSettings(m){
+  m.textContent='';
+  var page=el('section','settings-page');
+  var top=el('div','settings-top');
+  var heading=el('h2','','Settings');
+  var back=el('button','btn','← Back to Home');
+  back.type='button';back.onclick=function(){view='home';render()};
+  top.append(heading,back);page.append(top);
+  page.append(el('p','sub','Personalise how Skyport looks and sounds on this device.'));
+
+  var musicOn=sget('skyport_music')!=='off';
+  var music=el('div','settings-card'),musicText=el('div');
+  musicText.append(el('h3','','Background music'),el('p','','Turn Skyport’s built-in background music on or off.'));
+  var musicBtn=el('button','settings-control'+(musicOn?' on':''),musicOn?'ON':'OFF');
+  musicBtn.type='button';musicBtn.setAttribute('aria-pressed',musicOn?'true':'false');
+  musicBtn.onclick=function(){var mute=$('muteBtn');if(mute)mute.click();renderSettings(m)};
+  music.append(musicText,musicBtn);page.append(music);
+
+  var reduce=sget('skyport_reduce_motion')==='on';
+  var motion=el('div','settings-card'),motionText=el('div');
+  motionText.append(el('h3','','Reduced animations'),el('p','','Reduce decorative movement and transitions to make the interface calmer and lighter.'));
+  var motionBtn=el('button','settings-control'+(reduce?' on':''),reduce?'ON':'OFF');
+  motionBtn.type='button';motionBtn.setAttribute('aria-pressed',reduce?'true':'false');
+  motionBtn.onclick=function(){reduce=!reduce;sset('skyport_reduce_motion',reduce?'on':'off');document.documentElement.classList.toggle('reduce-motion',reduce);renderSettings(m)};
+  motion.append(motionText,motionBtn);page.append(motion);
+
+  var mobileOn=sget('skyport_mobile_friendly')==='on';
+  var mobile=el('div','settings-card'),mobileText=el('div');
+  mobileText.append(el('h3','','Mobile friendly'),el('p','','Make every Skyport game easier to play on phones and tablets with responsive layouts, larger touch targets and on-screen controls. Applies when you open a game.'));
+  var mobileBtn=el('button','settings-control'+(mobileOn?' on':''),mobileOn?'ON':'OFF');
+  mobileBtn.type='button';mobileBtn.setAttribute('aria-pressed',mobileOn?'true':'false');
+  mobileBtn.onclick=function(){mobileOn=!mobileOn;sset('skyport_mobile_friendly',mobileOn?'on':'off');document.documentElement.classList.toggle('mobile-friendly',mobileOn);renderSettings(m)};
+  mobile.append(mobileText,mobileBtn);page.append(mobile);
+
+  var keyCard=el('div','settings-card'),keyText=el('div');
+  keyText.append(el('h3','','🔑 Key'),el('p','','Enter the six-digit access code provided by a Skyport admin to open the separate SkyChat window for messages, voice calls and video calls.'));
+  var keyBtn=el('button','settings-control','🔑 Key');
+  keyBtn.type='button';keyBtn.onclick=function(){view='social-key';render()};
+  keyCard.append(keyText,keyBtn);page.append(keyCard);
+
+  var reset=el('div','settings-card'),resetText=el('div');
+  resetText.append(el('h3','','Reset display preferences'),el('p','','Restore music, animation and mobile-friendly settings to their default state. This does not delete your account, games or Sky Coins.'));
+  var resetBtn=el('button','settings-control','Reset settings');
+  resetBtn.type='button';resetBtn.onclick=function(){sset('skyport_music','on');sdel('skyport_reduce_motion');sdel('skyport_mobile_friendly');document.documentElement.classList.remove('reduce-motion','mobile-friendly');if($('muteBtn'))$('muteBtn').click();renderSettings(m)};
+  reset.append(resetText,resetBtn);page.append(reset);
+  page.append(el('p','settings-note','Settings are stored in this browser on this device. Mobile friendly is applied to every game when it opens. Your account, Skyport Coins, game progress and saved maps are not changed by these display settings.'));
+  m.append(page);
+}
+
+var SOCIAL_ACCESS_LOCAL_KEY='skyport_social_access_key_v1';
+var SKYCHAT_ACCESS_KEY='mikaisthebestintheworldbutjesusisevenbetter';
+var socialUnlockedUser='';
+var socialKeyAttempts=[];
+function readSocialAccessLocal(){try{return JSON.parse(sget(SOCIAL_ACCESS_LOCAL_KEY)||'null')}catch(e){return null}}
+async function readSocialAccessRecord(){
+  if(db&&dbState==='on'){
+    var snap=await db.doc('settings/skyportSocialAccess').get();
+    if(snap&&snap.exists)return Object.assign({},snap.data()||{},{_shared:true});
+  }
+  var local=readSocialAccessLocal();return local?Object.assign({},local,{_shared:false}):null;
+}
+async function saveSocialAccessRecord(record){
+  if(db&&dbState==='on'){
+    await db.doc('settings/skyportSocialAccess').set(record);
+    sset(SOCIAL_ACCESS_LOCAL_KEY,JSON.stringify(record));
+    return 'shared';
+  }
+  sset(SOCIAL_ACCESS_LOCAL_KEY,JSON.stringify(record));
+  return 'local';
+}
+function renderSocialKeyAdmin(panel){
+  var box=el('section','coin-admin'),title=el('h3','','SkyChat access key');
+  box.append(title,el('p','coin-empty','This is the separate SkyChat access phrase. It opens messaging and calls only; it does not grant admin or owner permissions. Share it only with people you trust.'));
+  var row=el('div','coin-request'),codeField=document.createElement('input');
+  codeField.type='text';codeField.readOnly=true;codeField.maxLength=80;codeField.value=SKYCHAT_ACCESS_KEY;codeField.setAttribute('aria-label','SkyChat access phrase');
+  var copy=el('button','btn','Copy key');copy.type='button';copy.onclick=function(){copyText(codeField.value,copy)};
+  row.append(codeField,copy);box.append(row);
+  box.append(el('p','coin-request-meta','The key is a phrase, not a six-digit number. It is an app-level gate, not strong account security, because this is a downloadable client-side HTML app.'));
+  panel.append(box);
+}
+function renderSocialKeyGate(m){
+  m.textContent='';var page=el('section','key-page'),top=el('div','settings-top');
+  top.append(el('h2','','🔑 SkyChat Key'));
+  var back=el('button','btn','← Back to Settings');back.type='button';back.onclick=function(){view='settings';render()};top.append(back);page.append(top);
+  if(!me()){
+    page.append(el('p','sub','Log in to Skyport before opening SkyChat.'));
+    var loginBtn=el('button','btn pink','Log in');loginBtn.onclick=function(){openModal('login')};page.append(loginBtn);m.append(page);return;
+  }
+  page.append(el('p','sub','Enter the SkyChat access phrase shared by the owner. This opens a separate social window and does not change your account role.'));
+  var form=el('form','key-form'),lab=el('label','','SkyChat access phrase'),input=document.createElement('input');
+  input.type='password';input.inputMode='text';input.autocomplete='off';input.maxLength=80;input.placeholder='Enter access phrase';input.required=true;input.setAttribute('aria-label','SkyChat access phrase');
+  lab.append(input);var status=el('p','key-status','');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+  var submit=el('button','btn pink','Open SkyChat');submit.type='submit';form.append(lab,status,submit);
+  form.onsubmit=async function(e){
+    e.preventDefault();if(submit.disabled)return;
+    var now=Date.now();socialKeyAttempts=socialKeyAttempts.filter(function(t){return now-t<60000});
+    if(socialKeyAttempts.length>=5){status.className='key-status error';status.textContent='Too many attempts. Wait one minute and try again.';return}
+    var code=input.value.trim();if(!code||code.length>80){status.className='key-status error';status.textContent='Enter the complete access phrase.';input.focus();return}
+    submit.disabled=true;status.className='key-status';status.textContent='Checking access phrase…';
+    try{
+      var valid=code===SKYCHAT_ACCESS_KEY;
+      if(!valid){socialKeyAttempts.push(now);throw new Error('That access phrase is not correct. Ask the owner for the current key.')}
+      socialUnlockedUser=me().toLowerCase();socialKeyAttempts=[];
+      if(P.state==='off'||P.state==='fail')syncPeer();
+      view='social';render();
+    }catch(err){status.className='key-status error';status.textContent=err&&err.message?err.message:'Could not check the access phrase.';input.value='';input.focus()}
+    submit.disabled=false;
+  };
+  page.append(form,el('p','settings-note','SkyChat uses your Skyport friend list. Only chat with people you know. Voice and video calls require microphone/camera permission and a secure browser connection.'));
+  m.append(page);input.focus();
+}
+function renderSocialWindow(){
+  var win=$('socialApp'),body=$('socialBody');if(!win||!body)return;
+  if(!me()||socialUnlockedUser!==String(me()||'').toLowerCase()){
+    win.hidden=true;$('app').hidden=false;view='social-key';render();return;
+  }
+  win.hidden=false;var userTag=$('socialWindowUser');if(userTag)userTag.textContent=me();body.textContent='';
+  var mount=el('div');body.append(mount);
+  renderFriends(mount);
+  var note=el('p','social-safety','Safety tip: chat only with people you know. Never share passwords, home addresses or private information. You can close this window at any time.');body.append(note);
+}
+
+function renderPassword(m){
+  m.textContent='';
+  var page=el('section','password-page');
+  var top=el('div','settings-top');
+  top.append(el('h2','','Change Password'));
+  var back=el('button','btn','← Back to Settings');back.type='button';back.onclick=function(){view='settings';render()};
+  top.append(back);page.append(top);
+  var name=me();
+  if(!name){
+    page.append(el('p','sub','Log in to your Skyport account before changing its password.'));
+    var loginBtn=el('button','btn pink','Log in');loginBtn.type='button';loginBtn.onclick=function(){openModal('login')};
+    page.append(loginBtn);m.append(page);return;
+  }
+  page.append(el('p','sub','Changing the password for '+name+'. Enter your current password, then choose a new one.'));
+  var form=el('form','password-form');
+  function field(labelText,id,autocomplete){
+    var wrap=el('label');wrap.append(document.createTextNode(labelText));
+    var input=document.createElement('input');input.id=id;input.type='password';input.autocomplete=autocomplete;input.required=true;input.minLength=6;input.maxLength=128;wrap.append(input);form.append(wrap);return input;
+  }
+  var current=field('Current password','currentPassword','current-password');
+  var next=field('New password','newPassword','new-password');
+  var confirm=field('Confirm new password','confirmNewPassword','new-password');
+  var message=el('p','password-message');message.setAttribute('role','status');message.setAttribute('aria-live','polite');
+  var save=el('button','btn pink','Save New Password');save.type='submit';
+  form.append(message,save);
+  form.onsubmit=async function(e){
+    e.preventDefault();if(save.disabled)return;
+    message.className='password-message';message.textContent='';
+    var activeName=me();if(!activeName){message.classList.add('error');message.textContent='Your session has expired. Please log in again.';return;}
+    if(next.value.length<6){message.classList.add('error');message.textContent='New password must be at least 6 characters.';return;}
+    if(next.value!==confirm.value){message.classList.add('error');message.textContent='The new passwords do not match.';confirm.focus();return;}
+    if(next.value===current.value){message.classList.add('error');message.textContent='Choose a password different from your current one.';next.focus();return;}
+    if(!(window.crypto&&crypto.subtle)){message.classList.add('error');message.textContent='Secure password updates need a browser with Web Crypto support. Open Skyport in Chrome over HTTPS.';return;}
+    save.disabled=true;save.textContent='SAVING…';
+    try{
+      var key=activeName.toLowerCase(),records=users(),record=records[key];
+      if(!record||!record.salt||!record.hash)throw new Error('This account password record could not be found on this device.');
+      var oldHash=await hashPw(current.value,record.salt);
+      if(oldHash!==record.hash)throw new Error('Your current password is incorrect.');
+      var newSalt=hex(crypto.getRandomValues(new Uint8Array(16)));
+      var newHash=await hashPw(next.value,newSalt);
+      record.salt=newSalt;record.hash=newHash;records[key]=record;
+      sset('skyport_users',JSON.stringify(records));
+      form.reset();message.className='password-message ok';message.textContent='Password changed successfully. Your Skyport session is still active.';
+    }catch(err){message.className='password-message error';message.textContent=err&&err.message?err.message:'Could not update the password.';}
+    save.disabled=false;save.textContent='Save New Password';
+  };
+  page.append(form,el('p','settings-note','Password changes are stored in this browser’s Skyport account record. Use the same browser profile when signing in to this local HTML edition.'));
+  m.append(page);
+}
+
+var gameModerationUnsub=null,gameModerationWatchUser='',gameModerationLocalPrefix='skyport_game_moderation_v1_',kickSeenPrefix='skyport_game_kick_seen_v1_';
+function moderationDocId(username){return String(username||'').toLowerCase().replace(/[^a-z0-9_]/g,'')}
+function readLocalGameModeration(username){try{return JSON.parse(sget(gameModerationLocalPrefix+moderationDocId(username))||'{}')||{}}catch(e){return {}}}
+async function loadGameModeration(username){
+  var id=moderationDocId(username);if(!id)return {};
+  if(db&&dbState==='on'){var snap=await db.doc('gameModeration/'+id).get();return snap&&snap.exists?(snap.data()||{}):readLocalGameModeration(username)}
+  return readLocalGameModeration(username);
+}
+async function saveGameModeration(username,data){
+  if(!isOwner())throw new Error('Owner access required.');
+  var id=moderationDocId(username);if(!/^[a-z0-9_]{3,16}$/.test(id))throw new Error('Enter a valid Skyport username.');
+  var updated=Object.assign({},data,{username:id,updatedAt:Date.now(),updatedBy:me()});
+  if(db&&dbState==='on'){
+    await db.doc('gameModeration/'+id).set(updated);
+    sset(gameModerationLocalPrefix+id,JSON.stringify(updated));
+    return 'shared';
+  }
+  sset(gameModerationLocalPrefix+id,JSON.stringify(updated));
+  return 'local';
+}
+function showModerationKick(data){
+  var n=me();if(!n||!activeGameId)return;
+  var game=data&&data.kickGame||'*';if(game!=='*'&&game!==activeGameId)return;
+  var seenKey=kickSeenPrefix+n.toLowerCase(),seen=Number(sget(seenKey)||0),stamp=Number(data&&data.kickAt)||0;
+  if(!stamp||stamp<=seen)return;
+  sset(seenKey,String(stamp));
+  var title=GAMES[activeGameId]?GAMES[activeGameId].title:'this game',reason=String(data.kickReason||'No reason provided.');
+  try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}
+  activeGameId='';var up=document.getElementById('skyportUpgradeOverlay');if(up)up.hidden=true;
+  room=null;$('inviteBtn').hidden=true;$('invitePanel').hidden=true;$('frame').name='';$('frame').src='about:blank';
+  $('gameView').hidden=true;$('app').hidden=false;Music.set('chill');render();
+  window.alert('You were kicked from '+title+'. Reason: '+reason);
+}
+function watchCurrentPlayerModeration(){
+  var n=me();if(!n){if(gameModerationUnsub){try{gameModerationUnsub()}catch(e){}}gameModerationUnsub=null;gameModerationWatchUser='';return}
+  var id=moderationDocId(n);if(id===gameModerationWatchUser&&(gameModerationUnsub||!(db&&dbState==='on')))return;
+  if(gameModerationUnsub){try{gameModerationUnsub()}catch(e){}}
+  gameModerationUnsub=null;gameModerationWatchUser=id;
+  if(db&&dbState==='on'){
+    try{gameModerationUnsub=db.doc('gameModeration/'+id).onSnapshot(function(snap){if(snap&&snap.exists)showModerationKick(snap.data()||{})},function(err){console.warn('Game moderation listener unavailable:',err)})}catch(e){console.warn('Game moderation listener could not start:',e)}
+  }
+}
+function renderOwnerModeration(panel){
+  if(!isOwner())return;
+  var box=el('section','coin-admin');box.append(el('h3','','🛡️ Owner Game Moderation'));
+  box.append(el('p','coin-empty','Ban a player from one game or all games, remove a ban, or kick them from an active game. Shared enforcement requires the Skyport database connection on both devices.'));
+  var userLabel=el('label','','Player username'),userInput=document.createElement('input');userInput.type='text';userInput.maxLength=16;userInput.placeholder='Username';userInput.autocomplete='off';userInput.setAttribute('aria-label','Player username');userLabel.append(userInput);box.append(userLabel);
+  var gameLabel=el('label','','Game'),gameSelect=document.createElement('select');gameSelect.style.cssText='display:block;width:100%;max-width:100%;margin:7px 0 12px;padding:10px;border-radius:9px;background:#0a0e1f;color:#e8ebf5;border:1px solid #2b3250';
+  var all=document.createElement('option');all.value='*';all.textContent='All games';gameSelect.append(all);
+  Object.keys(GAMES).forEach(function(id){var o=document.createElement('option');o.value=id;o.textContent=GAMES[id].title;gameSelect.append(o)});
+  gameLabel.append(gameSelect);box.append(gameLabel);
+  var reasonLabel=el('label','','Reason (optional)'),reasonInput=document.createElement('input');reasonInput.type='text';reasonInput.maxLength=120;reasonInput.placeholder='Reason for moderation';reasonInput.style.cssText='display:block;width:100%;margin:7px 0 12px;padding:10px;border-radius:9px;background:#0a0e1f;color:#e8ebf5;border:1px solid #2b3250';reasonLabel.append(reasonInput);box.append(reasonLabel);
+  var actions=el('div','coin-request-actions'),ban=el('button','btn pink','Ban'),unban=el('button','btn','Unban'),kick=el('button','btn','Kick now');ban.type=unban.type=kick.type='button';actions.append(ban,unban,kick);box.append(actions);
+  var status=el('p','coin-request-meta','Owner tools are active for the Mika account.');status.setAttribute('role','status');box.append(status);
+  function target(){var t=userInput.value.trim();if(!/^[A-Za-z0-9_]{3,16}$/.test(t))throw new Error('Enter a valid username (3–16 letters, numbers or underscores).');if(t.toLowerCase()===String(me()||'').toLowerCase())throw new Error('You cannot moderate your own owner account.');return t.toLowerCase()}
+  async function act(which,button){button.disabled=true;status.style.color='';try{
+    if(!isOwner())throw new Error('Owner access required.');var id=target(),game=gameSelect.value,old=await loadGameModeration(id),bans=Array.isArray(old.bannedGames)?old.bannedGames.slice():[],reason=reasonInput.value.trim()||'Skyport owner moderation';
+    var payload=Object.assign({},old,{bannedGames:bans});
+    if(which==='ban'){
+      if(game==='*')payload.bannedGames=['*'];else if(payload.bannedGames.indexOf('*')<0&&payload.bannedGames.indexOf(game)<0)payload.bannedGames.push(game);
+      payload.banReason=reason;payload.bannedBy=me();payload.bannedAt=Date.now();payload.kickGame=game;payload.kickAt=Date.now();payload.kickReason='Ban applied: '+reason;
+    }else if(which==='unban'){
+      payload.bannedGames=game==='*'?[]:payload.bannedGames.filter(function(x){return x!==game});
+      payload.unbannedAt=Date.now();payload.unbannedBy=me();
+    }else{
+      payload.kickGame=game;payload.kickAt=Date.now();payload.kickBy=me();payload.kickReason=reason;
+    }
+    var mode=await saveGameModeration(id,payload),scope=game==='*'?'all games':GAMES[game].title;
+    status.textContent=(which==='ban'?'Banned ':which==='unban'?'Removed ban for ':'Kicked ')+id+(which==='unban'?' from ': ' from ')+scope+'. '+(mode==='shared'?'Saved to shared Skyport database.':'Saved on this device only; remote players will not receive it until the shared database is available.');status.style.color=mode==='shared'?'#83e6a3':'#ffcc75';
+  }catch(e){status.textContent=e&&e.message?e.message:'Moderation action failed.';status.style.color='#ff9b9b'}finally{button.disabled=false}}
+  ban.onclick=function(){act('ban',ban)};unban.onclick=function(){act('unban',unban)};kick.onclick=function(){act('kick',kick)};
+  box.append(el('p','coin-empty','Important: this static client applies bans before a game loads and listens for live kick notices. For tamper-proof enforcement, the database security rules must also restrict writes to the owner account.'));
+  panel.append(box);
+}
+
+function renderAdmin(m){
+  m.textContent='';
+  m.append(el('h2','','Admin Panel'));
+  var n=me(),panel=el('section','admin-panel');
+  if(!n){
+    panel.append(el('h3','','Admin access'));
+    panel.append(el('p','','Log in to your Skyport account before entering the admin password.'));
+    var loginBtn=el('button','btn pink','Log in');loginBtn.onclick=function(){openModal('login')};panel.append(loginBtn);
+  }else if(isAdmin()){
+    panel.append(el('h3','',isOwner()?'👑 Owner Access':'Access granted'));
+    var who=el('p','',isOwner()?'You are signed in as '+n+'. Your OWNER tag is shown beside your name.':'You are signed in as '+n+'. Your ADMIN tag is now shown beside your name.');panel.append(who);
+    panel.append(el('p','','This is a local admin role for this copy of Skyport. Players receive 100 coins every 7 days. Review requests below and choose the amount to send.'));
+    var selfBox=el('section','coin-admin');selfBox.append(el('h3','','Give Yourself Tokens'));
+    selfBox.append(el('p','coin-empty','No preset grant cap. Enter any whole-number amount supported by the Skyport wallet number format.'));
+    var selfRow=el('div','coin-request'),selfInput=document.createElement('input');
+    selfInput.type='number';selfInput.min='1';selfInput.step='1';selfInput.value='1000';selfInput.setAttribute('aria-label','Amount of tokens to give yourself');selfInput.setAttribute('placeholder','Enter coin amount (no preset cap)');
+    var selfBtn=el('button','btn pink','Give Me Tokens');selfBtn.type='button';
+    var selfStatus=el('div','coin-request-meta','');selfBtn.onclick=function(){grantAdminTokens(selfInput.value,selfBtn,selfStatus)};
+    selfRow.append(selfInput,selfBtn);selfBox.append(selfRow,selfStatus);panel.append(selfBox);
+    var clearBox=el('section','coin-admin');clearBox.append(el('h3','','Delete My Sky Coins'));
+    clearBox.append(el('p','coin-empty','Clear your own Skyport Coin balance to zero. This does not delete other players’ coins or remove your admin role.'));
+    var clearBtn=el('button','btn','Delete My Coins');clearBtn.type='button';
+    var clearStatus=el('div','coin-request-meta','');
+    clearBtn.onclick=async function(){if(!isAdmin())return;if(!window.confirm('Delete your entire Skyport Coin balance? This cannot be undone.'))return;clearBtn.disabled=true;clearStatus.textContent='Clearing your Sky Coins…';try{var result=await window.SkyportAuraFarmBridge.clearAdminOwnSkyCoins();clearStatus.textContent='Your balance is now 0 Sky Coins. Previous balance: '+result.previousBalance.toLocaleString()+'.';clearStatus.style.color='#83e6a3';}catch(e){clearStatus.textContent=e&&e.message?e.message:'Could not clear your balance.';clearStatus.style.color='#ff9b9b';}finally{clearBtn.disabled=false;}};
+    clearBox.append(clearBtn,clearStatus);panel.append(clearBox);
+    renderSocialKeyAdmin(panel);
+    if(isOwner())renderOwnerModeration(panel);
+    renderCoinAdmin(panel);
+    if(!isOwner()){var off=el('button','btn','Remove admin tag');off.onclick=function(){sdel('skyport_admin_user');renderAuth();render()};panel.append(off);}
+  }else{
+    panel.append(el('h3','','Unlock administrator role'));
+    panel.append(el('p','','Enter the admin password to add the ADMIN tag to your signed-in profile.'));
+    var form=el('form','admin-form'),lab=el('label','','Admin password'),field=document.createElement('input');
+    field.type='password';field.autocomplete='off';field.placeholder='Enter admin password';field.setAttribute('aria-label','Admin password');
+    var err=el('div','err');var go=el('button','btn pink','Unlock Admin');go.type='submit';form.append(lab,field,go,err);
+    form.onsubmit=function(e){e.preventDefault();if(field.value===ADMIN_PASSWORD){sset('skyport_admin_user',n.toLowerCase());renderAuth();render()}else{err.textContent='Incorrect password. Try again.';field.value='';field.focus()}};
+    panel.append(form);
+  }
+  m.append(panel);
+}
+function renderAuth(){
+  var n=me(),s=$('authSlot');s.innerHTML='';renderWallet();watchCurrentPlayerModeration();
+  if(n){
+    var c=document.createElement('span');c.className='chip';
+    var a=document.createElement('span');a.className='ava';a.textContent=n[0].toUpperCase();
+    var t=document.createElement('span');t.textContent=n;c.append(a,t);if(isOwner())c.append(makeOwnerBadge());else if(isAdmin())c.append(makeAdminBadge());
+    var o=document.createElement('button');o.className='btn';o.textContent='Log out';
+    o.onclick=function(){socialUnlockedUser='';$('socialApp').hidden=true;$('app').hidden=false;sdel('skyport_session');sdel('skyport_admin_user');stopPeer();stopWalletWatch();walletBalance=0;renderAuth();render()};
+    s.append(c,o);
+  }else{
+    var l=document.createElement('button');l.className='btn';l.textContent='Log in';l.onclick=function(){openModal('login')};
+    var g=document.createElement('button');g.className='btn pink';g.textContent='Sign up';g.onclick=function(){openModal('signup')};
+    s.append(l,g);
+  }
+}
+
+/* ---------- auth modal ---------- */
+var mode='login',busy=false;
+function openModal(md,note){
+  mode=md;var su=md==='signup';
+  $('mt').textContent=su?'Create your account':'Log in';
+  $('mn').textContent=note||(su?'Pick a username and password.':'Welcome back.');
+  $('cw').hidden=!su;$('sub').textContent=su?'Sign up':'Log in';
+  $('fp').autocomplete=su?'new-password':'current-password';
+  $('swp').innerHTML='';
+  var b=document.createElement('button');b.textContent=su?'Log in':'Sign up';
+  b.onclick=function(){openModal(su?'login':'signup')};
+  $('swp').append(su?'Have an account? ':'New here? ',b);
+  $('er').textContent='';$('af').reset();$('modal').hidden=false;$('fu').focus();
+}
+function closeModal(){$('modal').hidden=true}
+$('mx').onclick=closeModal;
+$('modal').onclick=function(e){if(e.target===$('modal'))closeModal()};
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('modal').hidden)closeModal()});
+$('closeSocialWindow').onclick=function(){view='settings';$('socialApp').hidden=true;$('app').hidden=false;render()};
+$('videoHangup').onclick=hangUp;
+$('af').onsubmit=async function(e){
+  e.preventDefault();if(busy)return;
+  var u=$('fu').value.trim(),p=$('fp').value,er=$('er');
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(u))return er.textContent='Username must be 3 to 16 letters, numbers or underscores.';
+  if(p.length<6)return er.textContent='Password must be at least 6 characters.';
+  if(mode==='signup'&&p!==$('fc').value)return er.textContent='Passwords do not match.';
+  if(!(window.crypto&&crypto.subtle))return er.textContent='This browser cannot secure passwords. Open the page over https.';
+  busy=true;$('sub').disabled=true;
+  try{
+    var tk=false;
+    if(mode==='signup'&&db){try{tk=(await db.doc('names/'+u.toLowerCase()).get()).exists}catch(e){}}
+    if(tk)throw new Error('That username is taken. Pick another one.');
+    await(mode==='signup'?signup(u,p):login(u,p));claim();syncPeer();syncWallet();
+    closeModal();renderAuth();render();
+    if(pendingPlay){var pa=pendingPlay;pendingPlay=false;play(pa[0],pa[1])}
+  }catch(x){er.textContent=x.message}
+  busy=false;$('sub').disabled=false;
+};
+
+/* ---------- shared mobile-friendly game layer ---------- */
+function installMobileFriendlyGame(frame,gid){
+  var w=frame.contentWindow,d=frame.contentDocument;
+  if(!w||!d||d.getElementById('spMobileFriendlyLayer'))return;
+  var vp=d.querySelector('meta[name="viewport"]');
+  if(!vp){vp=d.createElement('meta');vp.name='viewport';(d.head||d.documentElement).appendChild(vp)}
+  vp.content='width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover';
+  d.documentElement.classList.add('sp-mobile-friendly');
+  var style=d.createElement('style');style.id='spMobileFriendlyLayer';
+  style.textContent='html,body{width:100%;min-width:0;max-width:100%;min-height:100%;overscroll-behavior:none}*{box-sizing:border-box}button,input,select,textarea{touch-action:manipulation}button{min-height:40px}input,select,textarea{font-size:16px!important;max-width:100%}canvas{max-width:100vw;touch-action:none}img,video,svg{max-width:100%}#overlay,#how,#startOverlay,#startScreen{max-height:100dvh;overflow:auto;overscroll-behavior:contain;padding-bottom:max(24px,env(safe-area-inset-bottom))}@media(max-width:850px){body{overflow:hidden}#hud,.hud,.top,.toolbar,.header{max-width:100vw}button{min-height:42px}#leaderboard{max-width:42vw;max-height:24vh;overflow:auto}#minimap-box{max-width:34vw;max-height:22vh}#controls{max-width:calc(100vw - 16px);flex-wrap:wrap}#navHint{max-width:48vw;font-size:10px}#gameCanvas{max-width:100vw} .setup-grid{grid-template-columns:1fr!important;max-width:100%!important}#overlay h1{font-size:clamp(22px,6vw,32px)} }';
+  (d.head||d.documentElement).appendChild(style);
+
+  var toggle=d.createElement('button');toggle.type='button';toggle.id='spMobileToggleBtn';toggle.textContent='☷ Touch controls';toggle.setAttribute('aria-expanded','false');
+  var dock=d.createElement('div');dock.id='spMobileDock';dock.hidden=true;
+  var pad=d.createElement('div');pad.className='sp-pad';pad.setAttribute('aria-label','Movement controls');
+  var actions=d.createElement('div');actions.className='sp-actions';actions.setAttribute('aria-label','Game actions');
+  var dockStyle=d.createElement('style');dockStyle.textContent='#spMobileToggleBtn{position:fixed;z-index:2147483646;top:max(9px,env(safe-area-inset-top));right:9px;padding:8px 11px;border:1px solid #7dd3fc;border-radius:12px;background:rgba(8,20,40,.88);color:#effaff;font:700 12px system-ui;box-shadow:0 4px 18px #0008;touch-action:manipulation}#spMobileDock{position:fixed;z-index:2147483645;left:8px;right:8px;bottom:max(9px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:8px;pointer-events:none;font-family:system-ui}#spMobileDock[hidden]{display:none!important}#spMobileDock .sp-pad{display:grid;grid-template-columns:repeat(3,clamp(38px,11vw,54px));grid-template-rows:repeat(2,clamp(38px,11vw,54px));gap:4px;padding:7px;border:1px solid #93c5fd66;border-radius:18px;background:#071326b8;backdrop-filter:blur(5px);pointer-events:auto}#spMobileDock .sp-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;gap:6px;max-width:min(58vw,340px);pointer-events:auto}#spMobileDock .sp-key{width:clamp(42px,12vw,58px);height:clamp(40px,11vw,54px);padding:4px;border:1px solid #9ccfff88;border-radius:13px;background:linear-gradient(145deg,#20395d,#101c35);color:#fff;font:800 12px system-ui;box-shadow:0 4px 10px #0008;touch-action:none;user-select:none;-webkit-user-select:none}#spMobileDock .sp-key:active,#spMobileDock .sp-key.is-down{background:#14658a;transform:scale(.96)}#spMobileDock .sp-pad .sp-key{width:100%;height:100%;font-size:17px}#spLookPad{position:fixed;z-index:2147483644;right:3vw;top:26%;width:31vw;height:30vh;max-width:210px;max-height:230px;min-width:100px;min-height:100px;border:1px dashed #b6d8ff70;border-radius:22px;background:#0a1b3030;color:#ffffffb8;display:grid;place-items:center;font:700 11px system-ui;letter-spacing:.08em;touch-action:none;user-select:none;pointer-events:auto}#spLookPad[hidden]{display:none!important}@media(min-width:851px) and (pointer:fine){#spMobileDock{max-width:580px;left:16px;right:16px}#spLookPad{top:30%;right:20px}}@media(max-height:500px){#spMobileDock .sp-pad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,38px)}#spMobileDock .sp-key{height:38px;width:42px;font-size:10px}#spLookPad{height:22vh;top:28%}}';
+  (d.head||d.documentElement).appendChild(dockStyle);
+
+  function addKeyButton(parent,label,code,key,gridPos){
+    var b=d.createElement('button');b.type='button';b.className='sp-key';b.textContent=label;b.setAttribute('aria-label',label);b.dataset.code=code;b.dataset.key=key;
+    if(gridPos){b.style.gridColumn=String(gridPos[0]);b.style.gridRow=String(gridPos[1])}
+    var held=false;
+    function down(e){e.preventDefault();if(held)return;held=true;b.classList.add('is-down');try{b.setPointerCapture(e.pointerId)}catch(_){};var ev=new w.KeyboardEvent('keydown',{key:key,code:code,bubbles:true,cancelable:true});d.dispatchEvent(ev)}
+    function up(e){if(e)e.preventDefault();if(!held)return;held=false;b.classList.remove('is-down');var ev=new w.KeyboardEvent('keyup',{key:key,code:code,bubbles:true,cancelable:true});d.dispatchEvent(ev)}
+    b.addEventListener('pointerdown',down);['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(function(t){b.addEventListener(t,up)});b.addEventListener('contextmenu',function(e){e.preventDefault()});
+    parent.appendChild(b);return b;
+  }
+  addKeyButton(pad,'▲','KeyW','w',[2,1]);
+  addKeyButton(pad,'◀','KeyA','a',[1,2]);
+  addKeyButton(pad,'▼','KeyS','s',[2,2]);
+  addKeyButton(pad,'▶','KeyD','d',[3,2]);
+
+  var configs={
+    sky:[['JUMP','Space',' '],['SHIELD','KeyQ','q'],['FIRE','MOUSE0','click']],
+    nextbot:[['JUMP','Space',' '],['SPRINT','ShiftLeft','Shift']],
+    bike:[['BOOST','KeyV','v'],['CAM','KeyC','c'],['BRAKE','Space',' ']],
+    dragonfall:[['FLY','KeyF','f'],['RISE','Space',' '],['DESCEND','ShiftLeft','Shift'],['SKILL','KeyQ','q']],
+    jupiter:[['SPRINT','ShiftLeft','Shift'],['JUMP','Space',' '],['PULSE','KeyQ','q'],['USE','KeyE','e']],
+    aurafarm:[['JUMP','Space',' '],['SPRINT','ShiftLeft','Shift'],['MEDITATE','KeyG','g'],['PULSE','KeyQ','q']],
+    territorial:[['PAUSE','Space',' ']],
+    goku:[['PUNCH','KeyJ','j'],['KI','KeyK','k'],['BEAM','KeyL','l'],['RUSH','KeyH','h'],['POWER','KeyU','u']]
+  };
+  (configs[gid]||configs.sky).forEach(function(c){
+    if(c[1]==='MOUSE0'){
+      var b=d.createElement('button');b.type='button';b.className='sp-key';b.textContent=c[0];b.setAttribute('aria-label',c[0]);
+      var held=false;function md(e){e.preventDefault();if(held)return;held=true;b.classList.add('is-down');var target=d.querySelector('canvas')||d.body;var r=target.getBoundingClientRect();var x=r.left+r.width/2,y=r.top+r.height/2;var ev=new w.MouseEvent('mousedown',{bubbles:true,cancelable:true,button:0,buttons:1,clientX:x,clientY:y});target.dispatchEvent(ev)}function mu(e){if(e)e.preventDefault();if(!held)return;held=false;b.classList.remove('is-down');var target=d.querySelector('canvas')||d.body;var r=target.getBoundingClientRect();target.dispatchEvent(new w.MouseEvent('mouseup',{bubbles:true,cancelable:true,button:0,buttons:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2}))}
+      b.addEventListener('pointerdown',md);['pointerup','pointercancel','lostpointercapture','pointerleave'].forEach(function(t){b.addEventListener(t,mu)});actions.appendChild(b);
+    }else addKeyButton(actions,c[0],c[1],c[2]);
+  });
+  dock.append(pad,actions);d.body.append(toggle,dock);
+
+  var needsLook=['sky','nextbot','aurafarm','dragonfall','jupiter'].indexOf(gid)>=0;
+  var look=null,mainCanvas=d.querySelector('canvas'),fakeLock=null,realExit=d.exitPointerLock;
+  if(needsLook){
+    var desc=Object.getOwnPropertyDescriptor(w.Document.prototype,'pointerLockElement');
+    try{Object.defineProperty(d,'pointerLockElement',{configurable:true,get:function(){return fakeLock||(desc&&desc.get?desc.get.call(d):null)}})}catch(_){}
+    if(mainCanvas){try{Object.defineProperty(mainCanvas,'requestPointerLock',{configurable:true,value:function(){fakeLock=mainCanvas;d.dispatchEvent(new w.Event('pointerlockchange'));return Promise.resolve()}})}catch(_){}}
+    try{d.exitPointerLock=function(){if(fakeLock){fakeLock=null;d.dispatchEvent(new w.Event('pointerlockchange'))}else if(realExit)realExit.call(d)}}catch(_){}
+    look=d.createElement('div');look.id='spLookPad';look.textContent='DRAG TO LOOK';d.body.appendChild(look);
+    var last=null;
+    look.addEventListener('pointerdown',function(e){e.preventDefault();last={x:e.clientX,y:e.clientY,id:e.pointerId};try{look.setPointerCapture(e.pointerId)}catch(_){}if(mainCanvas&&mainCanvas.requestPointerLock)mainCanvas.requestPointerLock()});
+    look.addEventListener('pointermove',function(e){if(!last||last.id!==e.pointerId)return;e.preventDefault();var dx=e.clientX-last.x,dy=e.clientY-last.y;last={x:e.clientX,y:e.clientY,id:e.pointerId};if(!dx&&!dy)return;var me=new w.MouseEvent('mousemove',{bubbles:true,cancelable:true,clientX:e.clientX,clientY:e.clientY});try{Object.defineProperty(me,'movementX',{value:dx});Object.defineProperty(me,'movementY',{value:dy})}catch(_){}d.dispatchEvent(me);if(w.PointerEvent){var pe=new w.PointerEvent('pointermove',{bubbles:true,cancelable:true,pointerId:e.pointerId,clientX:e.clientX,clientY:e.clientY});try{Object.defineProperty(pe,'movementX',{value:dx});Object.defineProperty(pe,'movementY',{value:dy})}catch(_){}d.dispatchEvent(pe)}});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){look.addEventListener(t,function(){last=null})});
+  }
+  function setOpen(open){dock.hidden=!open;if(look)look.hidden=!open;toggle.setAttribute('aria-expanded',open?'true':'false');toggle.textContent=open?'✕ Hide controls':'☷ Touch controls'}
+  var mobileLike=(w.matchMedia&&w.matchMedia('(pointer:coarse)').matches)||w.innerWidth<=850;
+  setOpen(mobileLike);toggle.addEventListener('click',function(){setOpen(dock.hidden)});
+  w.addEventListener('resize',function(){if(w.innerWidth<=850&&toggle.getAttribute('aria-expanded')==='false')setOpen(true)});
+  w.addEventListener('blur',function(){Array.prototype.forEach.call(dock.querySelectorAll('.sp-key.is-down'),function(b){b.dispatchEvent(new w.Event('pointercancel'))})});
+}
+
+/* ---------- game ---------- */
+var pendingPlay=false;
+async function play(gid,code){
+  gid=GAMES[gid]?gid:'sky';var G=GAMES[gid];var jc=typeof code==='string'?code:'';var n=me();
+  if(!n){pendingPlay=[gid,code];return openModal('login','Log in or sign up to play '+G.title+'.')}
+  try{var moderation=await loadGameModeration(n),bans=Array.isArray(moderation.bannedGames)?moderation.bannedGames:[];if(bans.indexOf('*')>=0||bans.indexOf(gid)>=0){window.alert('You are currently banned from '+G.title+'.'+(moderation.banReason?' Reason: '+moderation.banReason:''));return}}catch(err){console.warn('Could not check game moderation:',err)}
+  activeGameId=gid;
+  var upgradeState={gameId:gid,levels:{},effects:{}};
+  try{upgradeState=await window.SkyportAuraFarmBridge.getSkyportGameUpgradeState(gid)}catch(e){console.warn('Game upgrade state could not load:',e)}
+  var cfg={gameId:gid,levels:upgradeState.levels||{},effects:upgradeState.effects||{}};
+  var startup={sp:'skyport-init',username:n,joinCode:jc,upgrades:cfg,isAdmin:isAdmin(),isOwner:isOwner(),friends:window.SkyportAuraFarmBridge.friends()};
+  var f=$('frame');
+  f.onload=function(){
+    try{f.contentWindow.focus();f.contentWindow.postMessage(startup,'*')}catch(e){}
+    if(sget('skyport_mobile_friendly')==='on'){try{installMobileFriendlyGame(f,gid)}catch(e){console.warn('Mobile friendly controls could not be installed:',e)}}
+  };
+  f.name=JSON.stringify(startup);
+  $('app').hidden=true;$('gameView').hidden=false;f.src=G.src;
+  $('gameUser').textContent='';$('gameUser').append(document.createTextNode(n));if(isOwner())$('gameUser').append(makeOwnerBadge());else if(isAdmin())$('gameUser').append(makeAdminBadge());$('gameTitle').textContent=G.title;
+  Music.set('hard');
+}
+$('gameUpgradesBtn').onclick=openLiveGameUpgradePanel;
+$('back').onclick=function(){
+  if(document.pointerLockElement)document.exitPointerLock();
+  activeGameId='';var up=document.getElementById('skyportUpgradeOverlay');if(up)up.hidden=true;room=null;$('inviteBtn').hidden=true;$('invitePanel').hidden=true;$('frame').name='';$('frame').src='about:blank';
+  $('gameView').hidden=true;$('app').hidden=false;Music.set('chill');render();
+};
+
+/* ---------- per-game leaderboards ---------- */
+var SKYPORT_LEADERBOARD_META={
+  sky:{title:'Sky Battle',metric:'Match captures',unit:'captures'},
+  aurafarm:{title:'Aura Farm 3D',metric:'Lifetime aura',unit:'aura'},
+  nextbot:{title:'Nextbot Maze Chase',metric:'Survival time',unit:'seconds'},
+  bike:{title:'Motorbike Tag',metric:'Stunt points',unit:'points'},
+  dragonfall:{title:'Dragonfall',metric:'Enemies defeated',unit:'enemies'},
+  jupiter:{title:'Jupiter 2011',metric:'Mission progress',unit:'points'},
+  territorial:{title:'Territorial Conquest',metric:'Territory owned',unit:'tiles'},
+  goku:{title:'Goku vs Jiren',metric:'Stages cleared',unit:'stages'},
+  candy:{title:'Candy Clicker',metric:'Lifetime candies',unit:'candies'}
+};
+function leaderboardFormatScore(value,gameId){
+  var n=Number(value);if(!Number.isFinite(n))return String(value||'0');
+  if(n>=1e15)return n.toExponential(2);
+  return Math.floor(n).toLocaleString();
+}
+async function loadGameLeaderboard(gameId){
+  var meta=SKYPORT_LEADERBOARD_META[gameId];if(!meta)throw new Error('Leaderboard not found for this game.');
+  if(gameId==='candy'){
+    var candyRows=await window.SkyportAuraFarmBridge.getCandyClickerLeaderboard();
+    return {rows:(candyRows||[]).map(function(r){return {username:r.username||'Player',scoreValue:Number(r.candiesValue)||Number(r.candies)||0,scoreText:String(r.candies||r.candiesValue||'0')}}),source:db&&dbState==='on'?'global':'this browser'};
+  }
+  if(db&&dbState==='on'){
+    try{
+      var snap=await db.collection('skyportGameLeaderboard_'+gameId).orderBy('scoreValue','desc').limit(10).get();
+      var rows=snap.docs.map(function(doc){return doc.data()||{}}).filter(function(r){return r.username});
+      return {rows:rows,source:'global'};
+    }catch(e){console.warn('Global leaderboard unavailable for '+gameId,e)}
+  }
+  var local=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('skyport_game_lb_'+gameId+'_')===0){var row=JSON.parse(localStorage.getItem(k)||'{}');if(row&&row.username)local.push(row)}}}catch(e){}
+  local.sort(function(a,b){return (Number(b.scoreValue)||0)-(Number(a.scoreValue)||0)});
+  return {rows:local.slice(0,10),source:'this browser'};
+}
+function renderLeaderboardRows(container,rows,gameId){
+  container.textContent='';
+  if(!rows||!rows.length){container.append(el('div','lb-empty','No scores yet. Play a match and set the first record!'));return;}
+  rows.slice(0,10).forEach(function(r,i){var row=el('div','lb-row'),rank=el('span','lb-rank','#'+(i+1)),name=el('span','lb-name',r.username||'Player'),score=el('span','lb-score',leaderboardFormatScore(r.scoreText||r.scoreValue,gameId)+' '+(SKYPORT_LEADERBOARD_META[gameId]||{}).unit);row.append(rank,name,score);container.append(row)});
+}
+async function renderGameLeaderboardPage(m,gameId){
+  var G=GAMES[gameId],meta=SKYPORT_LEADERBOARD_META[gameId];if(!G||!meta){view='home';render();return;}
+  m.textContent='';var page=el('section','upgrade-page'),top=el('div','upgrade-page-head'),heading=el('h2','','🏆 '+G.title+' Leaderboard'),back=el('button','btn','← Back to game');back.type='button';back.onclick=function(){view='game:'+gameId;render()};top.append(heading,back);
+  var note=el('p','upgrade-source','Ranking: '+meta.metric+' · Scores are saved to the shared Skyport database when connected.'),list=el('div','lb-list'),status=el('p','upgrade-source','Loading leaderboard…'),refreshBtn=el('button','btn pink','Refresh leaderboard');refreshBtn.onclick=load;
+  page.append(top,note,list,status,refreshBtn);m.append(page);
+  async function load(){status.textContent='Loading leaderboard…';refreshBtn.disabled=true;try{var result=await loadGameLeaderboard(gameId);renderLeaderboardRows(list,result.rows,gameId);status.textContent='Source: '+result.source+'. Your best score is kept.';}catch(e){status.textContent=e.message||'Leaderboard could not load.';}refreshBtn.disabled=false;}
+  await load();
+}
+function ensureGameLeaderboardOverlay(){
+  var old=document.getElementById('skyportGameLeaderboardOverlay');if(old)return old;
+  var overlay=el('div','lb-overlay');overlay.id='skyportGameLeaderboardOverlay';overlay.hidden=true;
+  var box=el('section','lb-box'),head=el('div','lb-head'),title=el('h2','','🏆 Game Leaderboard'),close=el('button','btn','×');close.type='button';close.onclick=function(){overlay.hidden=true};head.append(title,close);
+  var caption=el('p','lb-caption','Top players'),list=el('div','lb-list'),status=el('p','lb-caption',''),actions=el('div','lb-actions'),refresh=el('button','btn pink','Refresh');refresh.type='button';refresh.onclick=load;actions.append(refresh);
+  box.append(head,caption,list,status,actions);overlay.append(box);overlay.addEventListener('click',function(e){if(e.target===overlay)overlay.hidden=true});document.body.append(overlay);
+  async function load(){var gid=activeGameId,meta=SKYPORT_LEADERBOARD_META[gid];if(!gid||!meta)return;refresh.disabled=true;status.textContent='Loading…';try{var result=await loadGameLeaderboard(gid);renderLeaderboardRows(list,result.rows,gid);status.textContent='Source: '+result.source+'. Ranking: '+meta.metric+'.';}catch(e){status.textContent=e.message||'Could not load leaderboard.';}refresh.disabled=false;}
+  overlay._load=load;return overlay;
+}
+async function openActiveGameLeaderboard(){var overlay=ensureGameLeaderboardOverlay(),meta=SKYPORT_LEADERBOARD_META[activeGameId];if(!meta)return;overlay.querySelector('h2').textContent='🏆 '+meta.title+' Leaderboard';overlay.querySelector('.lb-caption').textContent='Top players · Ranked by '+meta.metric;overlay.hidden=false;await overlay._load();}
+$('gameLeaderboardBtn').onclick=openActiveGameLeaderboard;
+
+/* ---------- friends (shared db) ---------- */
+var db=null,reqs=[],dbState='loading';
+async function initDb(){
+  try{db=await Promise.race([claude.use('db'),new Promise(function(r){setTimeout(function(){r(null)},10000)})])}catch(e){db=null}
+  if(!db){dbState='off';mergeCoinRequestLists([]);if(view==='friends'||view==='admin')refresh();syncWallet();return}
+  dbState='on';
+  watchCurrentPlayerModeration();
+  db.collection('reqs').onSnapshot(function(s){reqs=s.docs.map(function(x){return x.data()});if(view==='friends')refresh()},function(){dbState='off';if(view==='friends')refresh()});
+  db.collection('coinRequests').onSnapshot(function(s){mergeCoinRequestLists(s.docs.map(function(x){var d=x.data()||{};d.id=x.id;return d}));if(view==='admin')refresh()},function(){coinRequestsState='ready';mergeCoinRequestLists([]);if(view==='admin')refresh()});
+  claim();syncWallet();if(view==='friends')refresh();
+}
+async function claim(){
+  var n=me();if(!db||!n)return;
+  try{var r=db.doc('names/'+n.toLowerCase()),s=await r.get();if(!s.exists)await r.set({name:n})}catch(e){}
+}
+function refresh(){
+  var sel=['.addf input','.cin input'],keep=sel.map(function(s){var i=document.querySelector(s);return i?[i.value,document.activeElement===i]:null});
+  render();
+  sel.forEach(function(s,x){var i=document.querySelector(s);if(i&&keep[x]&&keep[x][0]){i.value=keep[x][0];if(keep[x][1])i.focus()}});
+}
+async function addFriend(raw){
+  var n=me(),t=raw.trim(),k=t.toLowerCase(),mk=n.toLowerCase();
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(t))throw new Error('Enter a valid username: 3 to 16 letters, numbers or underscores.');
+  if(k===mk)throw new Error('You cannot add yourself.');
+  var s=await db.doc('names/'+k).get();
+  if(!s.exists)throw new Error('No player named '+t+' yet. They need to sign up and log in here first.');
+  if(reqs.some(function(r){return r.from===mk&&r.to===k}))throw new Error('You already added '+s.data().name+'.');
+  await db.doc('reqs/'+mk+'__'+k).set({from:mk,fromName:n,to:k,toName:s.data().name});
+}
+async function dropFriend(k){
+  var mk=me().toLowerCase();
+  try{await db.doc('reqs/'+mk+'__'+k).delete();await db.doc('reqs/'+k+'__'+mk).delete()}catch(e){}
+}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function renderFriendsDb(m){
+  m.textContent='';var n=me();
+  m.append(el('h2','','Friends'));
+  if(!n){m.append(el('p','sub','Log in to add friends.'));var lb=el('button','btn pink','Log in');lb.onclick=function(){openModal('login')};m.append(lb);return}
+  if(dbState!=='on'){m.append(el('p','sub',dbState==='loading'?'Loading friends...':'Friends could not connect. Check your internet, or open this page while signed in to claude.ai.'));return}
+  m.append(el('p','sub','Type a username to add them. You become friends when they type yours too.'));
+  var f=el('form','addf'),i=el('input');i.placeholder='Username';i.maxLength=16;i.setAttribute('aria-label','Friend username');
+  var ab=el('button','btn pink','Add friend');ab.type='submit';var er=el('div','err');
+  f.append(i,ab);
+  f.onsubmit=async function(e){
+    e.preventDefault();er.textContent='';ab.disabled=true;
+    try{await addFriend(i.value);i.value=''}catch(x){er.textContent=(x&&x.message)||'Could not save. Check that you can edit this page and try again.'}
+    ab.disabled=false;
+  };
+  m.append(f,er);
+  var mk=n.toLowerCase(),out=reqs.filter(function(r){return r.from===mk}),inn=reqs.filter(function(r){return r.to===mk});
+  var fr=out.filter(function(o){return inn.some(function(r){return r.from===o.to})});
+  var sent=out.filter(function(o){return !fr.some(function(x){return x.to===o.to})});
+  var got=inn.filter(function(r){return !out.some(function(o){return o.to===r.from})});
+  function sect(title,list,name,sub,btn,act){
+    m.append(el('h3','fs',title+' ('+list.length+')'));
+    if(!list.length)m.append(el('p','empty','None yet.'));
+    list.forEach(function(r){
+      var row=el('div','frow'),nm=name(r),a=el('span','ava',String(nm||'?')[0].toUpperCase()),t=el('span','fn',nm);
+      if(sub)t.append(el('small','',sub));
+      var b=el('button','btn'+(btn==='Add back'?' pink':''),btn);b.onclick=function(){act(r,b)};
+      row.append(a,t,b);m.append(row);
+    });
+  }
+  sect('Friends',fr,function(r){return r.toName},'',  'Remove',function(r){dropFriend(r.to)});
+  sect('Requests',got,function(r){return r.fromName},'Added you. Add them back to become friends.','Add back',function(r,b){b.disabled=true;addFriend(r.fromName).catch(function(){b.disabled=false})});
+  sect('Sent',sent,function(r){return r.toName},'Waiting for them to add you.','Cancel',function(r){dropFriend(r.to)});
+}
+
+/* ---------- friends (peer-to-peer chat) ---------- */
+var P={peer:null,state:'off',msg:'',err:'',conns:{},tried:{},call:null,stream:null,inCall:null,callSt:'',active:'',codeMode:false,fr:{},out:{},inc:{},chats:{},timer:0,ringOut:null,ringIn:null,miss:[],missNew:null,wantMedia:null,wantMediaMode:'audio',callWith:null,callMode:'audio',callT0:0,callT1:0,callTimer:0},PFX='skyport-';
+function pkey(){var n=me();return n?'skyport_peer_'+n.toLowerCase():null}
+function pload(){var d={};try{d=JSON.parse(sget(pkey())||'{}')}catch(e){}P.fr=d.fr||{};P.out=d.out||{};P.inc=d.inc||{};P.chats=d.chats||{};P.miss=d.miss||[];P.active=''}
+function psave(){var k=pkey();if(k)sset(k,JSON.stringify({fr:P.fr,out:P.out,inc:P.inc,chats:P.chats,miss:P.miss}))}
+function pref(){if(view==='friends'||view==='social')refresh()}
+function stopPeer(){clearInterval(P.timer);clearInterval(P.callTimer);endCall();P.ringOut=null;P.ringIn=null;P.missNew=null;callUI();if(P.peer){try{P.peer.destroy()}catch(e){}}P.peer=null;P.conns={};P.tried={};P.state='off';P.msg=''}
+function syncPeer(){
+  stopPeer();var n=me();if(!n)return;
+  pload();
+  if(typeof Peer==='undefined'){P.state='fail';return}
+  P.state='connecting';
+  var t=setTimeout(function(){if(P.state==='connecting'){P.state='fail';pref()}},8000);
+  var p=new Peer(PFX+n.toLowerCase());P.peer=p;
+  p.on('open',function(){clearTimeout(t);P.state='on';P.msg='';pretry();P.timer=setInterval(pretry,15000);clearInterval(P.callTimer);P.callTimer=setInterval(callTick,1000);pref()});
+  p.on('connection',pwatch);
+  p.on('call',function(c){
+    if(P.wantMedia&&String(c.peer)===PFX+P.wantMedia&&P.stream){P.callMode=P.wantMediaMode||'audio';c.answer(P.stream);P.call=c;P.wantMedia=null;updateVideoCallView();hook(c);pref()}else c.close();
+  });
+  p.on('error',function(e){
+    if(e.type==='peer-unavailable')return;
+    if(e.type==='unavailable-id'){P.state='fail';P.msg='This username is already online in another tab or device. Close the other one and reload.'}
+    else if(P.state!=='on')P.state='fail';
+    pref();
+  });
+}
+function pretry(){Object.keys(P.out).concat(Object.keys(P.fr)).forEach(function(k){pconnect(k)})}
+function pconnect(k){
+  var c=P.conns[k];if(c&&c.open)return c;
+  if(!P.peer||P.state!=='on')return null;
+  if(Date.now()-(P.tried[k]||0)<8000)return c||null;
+  P.tried[k]=Date.now();c=P.peer.connect(PFX+k,{reliable:true});P.conns[k]=c;pwatch(c);return c;
+}
+function pwatch(c){
+  var id=String(c.peer);if(id.indexOf(PFX)!==0){c.close();return}
+  var k=id.slice(PFX.length);
+  c.on('open',function(){P.conns[k]=c;if(P.out[k])c.send({type:'request',name:me()});if(P.fr[k])c.send({type:'accept',name:me()});if(P.ringOut&&P.ringOut.k===k&&P.ringOut.state==='waiting')sendRing(k);pref()});
+  c.on('data',function(m){pdata(k,c,m)});
+  c.on('close',function(){if(P.conns[k]===c)delete P.conns[k];if(P.ringIn&&P.ringIn.k===k)missIn();if(P.ringOut&&P.ringOut.k===k&&P.ringOut.state==='ringing'){P.ringOut.state='waiting';callUI()}pref()});
+  c.on('error',function(){});
+}
+function pmake(k,nm){P.fr[k]=nm;delete P.out[k];delete P.inc[k];if(!P.active)P.active=k;psave();pref()}
+function padd(k,msg){var l=P.chats[k]=P.chats[k]||[];l.push(msg);if(l.length>200)l.shift();psave();pref()}
+function pdata(k,c,m){
+  if(!m||typeof m!=='object')return;
+  var nm=typeof m.name==='string'&&m.name.toLowerCase()===k?m.name:k;
+  if(m.type==='request'){
+    if(P.fr[k]||P.out[k]){pmake(k,P.fr[k]||nm);c.send({type:'accept',name:me()})}
+    else{P.inc[k]=nm;psave();pref()}
+  }else if(m.type==='accept'&&P.out[k]){pmake(k,nm)}
+  else if(P.fr[k]&&m.type==='ring'){
+    if(P.ringOut&&P.ringOut.k===k){if(me().toLowerCase()<k){P.ringOut=null;P.ringIn={k:k,t0:Date.now(),mode:m.mode==='video'?'video':'audio'};callUI();pref()}return}
+    if(P.call||P.callWith||P.ringIn||P.ringOut){c.send({type:'busy'});return}
+    P.ringIn={k:k,t0:Date.now(),mode:m.mode==='video'?'video':'audio'};callUI();pref();
+  }
+  else if(m.type==='cancel'&&P.ringIn&&P.ringIn.k===k)missIn();
+  else if(m.type==='decline'&&P.ringOut&&P.ringOut.k===k){P.ringOut=null;P.err=pname(k)+' declined the call.';callUI();pref()}
+  else if(m.type==='busy'&&P.ringOut&&P.ringOut.k===k){P.ringOut=null;P.err=pname(k)+' is on another call.';callUI();pref()}
+  else if(m.type==='pickup'&&P.ringOut&&P.ringOut.k===k)startMedia(k,P.ringOut.mode||'audio');
+  else if(m.type==='hangup'&&P.callWith===k){endCall();callUI();pref()}
+  else if(P.fr[k]&&(m.type==='chat'||m.type==='invite')){
+    var tx=m.type==='invite'?m.code:m.text;
+    if(typeof tx==='string'&&tx)padd(k,{text:tx.slice(0,300),invite:m.type==='invite',game:GAMES[m.game]?m.game:'sky',mine:false,time:Date.now()});
+  }
+  else if(P.fr[k]&&m.type==='aurafarm'&&m.payload&&typeof m.payload==='object'){
+    auraFarmListeners.slice().forEach(function(fn){try{fn({from:k,name:nm,payload:m.payload})}catch(e){}});
+  }
+}
+function psend(k,obj){var c=P.conns[k];if(!c||!c.open)return false;c.send(obj);return true}
+var auraFarmListeners=[];
+var auraFarmDbRetryPromise=null;
+async function waitForAuraFarmDb(timeoutMs){
+  if(db&&dbState==='on')return db;
+  // Retry once when the Shop opens if the initial database connection timed out.
+  if(dbState==='off'&&!auraFarmDbRetryPromise){
+    dbState='loading';
+    auraFarmDbRetryPromise=initDb().finally(function(){auraFarmDbRetryPromise=null});
+  }
+  var until=Date.now()+(timeoutMs||15000);
+  while(Date.now()<until){
+    if(db&&dbState==='on')return db;
+    if(dbState==='off')break;
+    await new Promise(function(resolve){setTimeout(resolve,120)});
+  }
+  // The top-bar wallet already uses this account's local saved wallet when the
+  // shared DB is unavailable. Return null so Shop operations use that same wallet.
+  return null;
+}
+async function loadAuraFarmWallet(name){
+  var liveDb=await waitForAuraFarmDb(15000),key=String(name||'').toLowerCase();
+  if(liveDb){
+    var ref=liveDb.doc('wallets/'+key),snap=await ref.get();
+    var data=snap&&snap.exists?(snap.data()||{}):(readLocalWallet(name)||{name:name,coins:walletBalance||0,lastWeeklyClaim:0});
+    return {remote:true,ref:ref,data:data};
+  }
+  var local=readLocalWallet(name);
+  if(!local){syncLocalWallet(name);local=readLocalWallet(name)}
+  if(!local)local={name:name,coins:Math.max(0,Math.floor(Number(walletBalance)||0)),lastWeeklyClaim:0,auraMeditationLevel:0,auraSkins:[],equippedAuraId:''};
+  return {remote:false,ref:null,data:local};
+}
+async function saveAuraFarmWallet(name,ctx,updated){
+  // A real DB write must succeed before the purchase is reported as complete.
+  // Offline mode writes to the same local account wallet rendered in Skyport's header.
+  if(ctx.remote)await ctx.ref.set(updated);
+  else saveLocalWallet(name,updated);
+  walletBalance=Math.max(0,Math.floor(Number(updated.coins)||0));
+  walletState=ctx.remote?'ready':'local';
+  saveLocalWallet(name,Object.assign({},updated,{coins:walletBalance}));
+  renderWallet();
+}
+var AURA_FARM_MAX_MEDITATION_MULTIPLIER=Number.MAX_VALUE;
+var AURA_FARM_MAX_MEDITATION_LEVEL=Number.MAX_SAFE_INTEGER-1;
+function auraFarmMeditationMultiplier(level){return Math.min(AURA_FARM_MAX_MEDITATION_MULTIPLIER,2*Math.pow(2,Math.min(AURA_FARM_MAX_MEDITATION_LEVEL,Math.max(0,Math.floor(Number(level)||0)))))}
+var AURA_FARM_SKIN_CATALOG={"mint":{"name":"Mint Glow","price":100,"multiplier":1.2,"scale":1.15,"color":"#66ffb5","effect":"leaf"},"azure":{"name":"Azure Pulse","price":200,"multiplier":1.4,"scale":1.3,"color":"#55bdff","effect":"wave"},"rose":{"name":"Rose Spark","price":400,"multiplier":1.6,"scale":1.5,"color":"#ff78b7","effect":"petal"},"violet":{"name":"Violet Arc","price":800,"multiplier":2,"scale":1.7,"color":"#bb83ff","effect":"lightning"},"crimson":{"name":"Crimson Flame","price":1600,"multiplier":2.5,"scale":1.9,"color":"#ff536e","effect":"flame"},"golden":{"name":"Golden Halo","price":3200,"multiplier":3,"scale":2.1,"color":"#ffd65d","effect":"solar"},"toxic":{"name":"Toxic Surge","price":6400,"multiplier":4,"scale":2.3,"color":"#c5ff42","effect":"toxic"},"glacier":{"name":"Glacier Frost","price":12800,"multiplier":5,"scale":2.5,"color":"#9af5ff","effect":"frost"},"amethyst":{"name":"Amethyst Nova","price":25600,"multiplier":7,"scale":2.7,"color":"#a77bff","effect":"orbit"},"inferno":{"name":"Inferno Core","price":51200,"multiplier":10,"scale":3.0,"color":"#ff7b36","effect":"flame"},"storm":{"name":"Storm Breaker","price":102400,"multiplier":15,"scale":3.3,"color":"#8aaeff","effect":"lightning"},"emerald":{"name":"Emerald Crown","price":204800,"multiplier":20,"scale":3.6,"color":"#00e59a","effect":"leaf"},"celestial":{"name":"Celestial Light","price":409600,"multiplier":30,"scale":4.0,"color":"#fff0a3","effect":"solar"},"phantom":{"name":"Phantom Veil","price":819200,"multiplier":45,"scale":4.5,"color":"#b5a0ff","effect":"void"},"nebula":{"name":"Nebula Drift","price":1638400,"multiplier":65,"scale":5.0,"color":"#d278ff","effect":"cosmic"},"plasma":{"name":"Plasma Nova","price":3276800,"multiplier":100,"scale":5.6,"color":"#ff70d5","effect":"plasma"},"divine":{"name":"Divine Radiance","price":6553600,"multiplier":150,"scale":6.3,"color":"#ffffff","effect":"celestial"},"cosmic":{"name":"Cosmic Rift","price":13107200,"multiplier":250,"scale":7.2,"color":"#6a72ff","effect":"cosmic"},"eclipse":{"name":"Eclipse Overdrive","price":26214400,"multiplier":500,"scale":8.5,"color":"#7f55cb","effect":"eclipse"},"rainbow":{"name":"Rainbow Ascendant","price":52428800,"multiplier":1000,"scale":10.5,"color":"#ff55d8","effect":"rainbow"}};
+
+function gokuUnlimitedCost(base,growth,level){var raw=base*Math.pow(growth,Math.max(0,level));return !Number.isFinite(raw)||raw>=Number.MAX_SAFE_INTEGER?Number.MAX_SAFE_INTEGER:Math.max(1,Math.ceil(raw));}
+function gokuUpgradeSnapshot(data,source){
+ data=data||{};
+ var powerLevel=Math.max(0,Math.floor(Number(data.gokuBasePowerLevel)||0));
+ var speedLevel=Math.max(0,Math.floor(Number(data.gokuSpeedUpgradeLevel)||0));
+ var punchLevel=Math.max(0,Math.floor(Number(data.gokuPunchCooldownUpgradeLevel)||0));
+ powerLevel=Math.min(Number.MAX_SAFE_INTEGER-1,powerLevel);speedLevel=Math.min(Number.MAX_SAFE_INTEGER-1,speedLevel);punchLevel=Math.min(Number.MAX_SAFE_INTEGER-1,punchLevel);
+ var balance=Math.max(0,Math.floor(Number(data.coins)||0));
+ var power=Math.pow(2,powerLevel);if(!Number.isFinite(power))power=Number.MAX_VALUE;
+ var speed=1+speedLevel*.15;
+ var punch=Math.max(1,12*Math.pow(.82,punchLevel));
+ return {balance:balance,source:source,powerLevel:powerLevel,powerMultiplier:power,powerMaxLevel:'∞',powerCost:gokuUnlimitedCost(250,2.1,powerLevel),speedLevel:speedLevel,speedMultiplier:speed,speedMaxLevel:'∞',speedCost:gokuUnlimitedCost(350,1.9,speedLevel),punchLevel:punchLevel,punchCooldownFrames:punch,punchMaxLevel:'∞',punchCost:gokuUnlimitedCost(200,2,punchLevel)};
+}
+
+window.SkyportAuraFarmBridge={
+  clearAdminOwnSkyCoins:async function(){
+    if(!isAdmin())throw new Error('Admin access required.');
+    var n=me();if(!n)throw new Error('Log in to Skyport first.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{};
+    var previous=Math.max(0,Math.floor(Number(data.coins)||0));
+    var updated=Object.assign({},data,{name:n,coins:0,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,previousBalance:previous,balance:0,source:ctx.remote?'shared':'local'};
+  },
+  getTerritorialUpgradeState:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport before using the Territorial Conquest Shop.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{},balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var soldierLevel=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER-1,Math.floor(Number(data.territorialBaseSoldierLevel)||0)));
+    var incomeLevel=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER-1,Math.floor(Number(data.territorialIncomeTickLevel)||0)));
+    var baseSoldiers=10000+soldierLevel*2500,incomeMultiplier=1+incomeLevel*.5;
+    walletBalance=balance;walletState=ctx.remote?'ready':'local';renderWallet();
+    return {balance:balance,soldierLevel:soldierLevel,incomeLevel:incomeLevel,baseSoldiers:baseSoldiers,incomeMultiplier:incomeMultiplier,source:ctx.remote?'shared':'local'};
+  },
+  buyTerritorialUpgrade:async function(type){
+    var n=me();if(!n)throw new Error('Log in to Skyport before buying Territorial Conquest upgrades.');
+    if(type!=='soldiers'&&type!=='income')throw new Error('Unknown Territorial Conquest upgrade.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{},balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var soldierLevel=Math.max(0,Math.floor(Number(data.territorialBaseSoldierLevel)||0)),incomeLevel=Math.max(0,Math.floor(Number(data.territorialIncomeTickLevel)||0));
+    var level=type==='soldiers'?soldierLevel:incomeLevel;if(level>=Number.MAX_SAFE_INTEGER-1)throw new Error('Upgrade level reached wallet numeric precision limit.');
+    var rawCost=(type==='soldiers'?1000:500)*Math.pow(type==='soldiers'?1.55:1.8,level);
+    var cost=!Number.isFinite(rawCost)||rawCost>=Number.MAX_SAFE_INTEGER?Number.MAX_SAFE_INTEGER:Math.max(1,Math.ceil(rawCost));
+    if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(cost)||!Number.isSafeInteger(balance-cost))throw new Error('Your Skyport Coin balance or upgrade price is too large to process safely.');
+    if(balance<cost)throw new Error('You need '+cost.toLocaleString()+' Skyport Coins. Your balance is '+balance.toLocaleString()+'.');
+    var nextSoldier=soldierLevel+(type==='soldiers'?1:0),nextIncome=incomeLevel+(type==='income'?1:0);
+    var updated=Object.assign({},data,{name:n,coins:balance-cost,territorialBaseSoldierLevel:nextSoldier,territorialIncomeTickLevel:nextIncome,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,type:type,cost:cost,balance:updated.coins,soldierLevel:nextSoldier,incomeLevel:nextIncome,baseSoldiers:10000+nextSoldier*2500,incomeMultiplier:1+nextIncome*.5,source:ctx.remote?'shared':'local'};
+  },
+
+  getGokuUpgradeState:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport before using the Goku vs Jiren Upgrade Hall.');
+    var ctx=await loadAuraFarmWallet(n),state=gokuUpgradeSnapshot(ctx.data,ctx.remote?'shared':'local');
+    walletBalance=state.balance;walletState=ctx.remote?'ready':'local';renderWallet();
+    return state;
+  },
+  buyGokuUpgrade:async function(type){
+    var n=me();if(!n)throw new Error('Log in to Skyport before buying Goku upgrades.');
+    if(['power','speed','punch'].indexOf(type)<0)throw new Error('Unknown Goku upgrade.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{},state=gokuUpgradeSnapshot(data,ctx.remote?'shared':'local');
+    var field=type==='power'?'gokuBasePowerLevel':type==='speed'?'gokuSpeedUpgradeLevel':'gokuPunchCooldownUpgradeLevel';
+    var level=type==='power'?state.powerLevel:type==='speed'?state.speedLevel:state.punchLevel;
+    var cost=type==='power'?state.powerCost:type==='speed'?state.speedCost:state.punchCost;
+    if(cost===null)throw new Error(type==='power'?'This Goku upgrade reached the wallet numeric precision limit.':type==='speed'?'This Goku speed upgrade reached the wallet numeric precision limit.':'This Goku punch upgrade reached the wallet numeric precision limit.');
+    var balance=state.balance;
+    if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(cost)||!Number.isSafeInteger(balance-cost))throw new Error('Your Skyport Coin balance or upgrade cost is too large to process safely.');
+    if(balance<cost)throw new Error('You need '+cost.toLocaleString()+' Skyport Coins. Your balance is '+balance.toLocaleString()+'.');
+    var updated=Object.assign({},data,{name:n,coins:balance-cost,updatedAt:Date.now()});
+    updated[field]=level+1;
+    await saveAuraFarmWallet(n,ctx,updated);
+    var fresh=gokuUpgradeSnapshot(updated,ctx.remote?'shared':'local');
+    fresh.ok=true;fresh.type=type;fresh.cost=cost;
+    return fresh;
+  },
+  getMotorbikeState:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport before using the Motorbike Garage.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{};
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var speed=Math.max(0,Math.floor(Number(data.motorbikeNitroSpeedLevel)||0));
+    var fuel=Math.max(0,Math.floor(Number(data.motorbikeNitroFuelLevel)||0));
+    var baseSpeed=Math.max(0,Math.floor(Number(data.motorbikeBaseSpeedLevel)||0));
+    walletBalance=balance;walletState=ctx.remote?'ready':'local';renderWallet();
+    return {balance:balance,speed:speed,fuel:fuel,baseSpeed:baseSpeed,source:ctx.remote?'shared':'local'};
+  },
+  buyMotorbikeUpgrade:async function(type){
+    var n=me();if(!n)throw new Error('Log in to Skyport before buying Motorbike upgrades.');
+    if(type!=='speed'&&type!=='fuel'&&type!=='baseSpeed')throw new Error('Unknown Motorbike upgrade.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{};
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var speed=Math.max(0,Math.floor(Number(data.motorbikeNitroSpeedLevel)||0));
+    var fuel=Math.max(0,Math.floor(Number(data.motorbikeNitroFuelLevel)||0));
+    var baseSpeed=Math.max(0,Math.floor(Number(data.motorbikeBaseSpeedLevel)||0));
+    var field=type==='speed'?'motorbikeNitroSpeedLevel':type==='fuel'?'motorbikeNitroFuelLevel':'motorbikeBaseSpeedLevel';
+    var level=type==='speed'?speed:type==='fuel'?fuel:baseSpeed;
+    if(!Number.isSafeInteger(level)||level>=Number.MAX_SAFE_INTEGER-1)throw new Error('This upgrade level has reached the numeric precision limit of the Skyport wallet.');
+    var baseCost=type==='speed'?250:type==='fuel'?200:300;
+    var rawCost=baseCost*Math.pow(1.65,level);
+    var cost=(!Number.isFinite(rawCost)||rawCost>=Number.MAX_SAFE_INTEGER)?Number.MAX_SAFE_INTEGER:Math.max(1,Math.ceil(rawCost));
+    if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(cost)||!Number.isSafeInteger(balance-cost))throw new Error('Your Skyport Coin balance or upgrade cost is too large to process safely.');
+    if(balance<cost)throw new Error('You need '+cost.toLocaleString()+' Skyport Coins. Your balance is '+balance.toLocaleString()+'.');
+    var updated=Object.assign({},data,{name:n,coins:balance-cost,updatedAt:Date.now()});
+    updated[field]=level+1;
+    await saveAuraFarmWallet(n,ctx,updated);
+    var freshBalance=updated.coins;
+    walletBalance=freshBalance;walletState=ctx.remote?'ready':'local';renderWallet();
+    return {balance:freshBalance,speed:speed+(type==='speed'?1:0),fuel:fuel+(type==='fuel'?1:0),baseSpeed:baseSpeed+(type==='baseSpeed'?1:0),cost:cost,type:type,source:ctx.remote?'shared':'local'};
+  },
+  awardMotorbikeCoins:async function(amount){
+    var n=me();if(!n)throw new Error('Log in to Skyport before collecting Motorbike rewards.');
+    amount=Math.max(0,Math.min(1000000,Math.floor(Number(amount)||0)));
+    if(!amount)throw new Error('Invalid race reward.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data,balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var updated=Object.assign({},data,{name:n,coins:balance+amount,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {balance:updated.coins,awarded:amount,source:ctx.remote?'shared':'local'};
+  },
+  awardTerritorialWin:async function(matchId){
+    var n=me();if(!n)throw new Error('Log in to Skyport before collecting Territorial Conquest rewards.');
+    matchId=String(matchId||'').trim().slice(0,100);
+    if(!matchId)throw new Error('This victory reward is missing its match ID.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data||{};
+    var rewardIds=Array.isArray(data.territorialWinRewardIds)?data.territorialWinRewardIds.map(String):[];
+    if(rewardIds.indexOf(matchId)!==-1){
+      var currentBalance=Math.max(0,Math.floor(Number(data.coins)||0));
+      walletBalance=currentBalance;walletState=ctx.remote?'ready':'local';renderWallet();
+      return {balance:currentBalance,awarded:0,alreadyClaimed:true,source:ctx.remote?'shared':'local'};
+    }
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    if(!Number.isSafeInteger(balance+100))throw new Error('Your Skyport Coin balance is too large to update safely.');
+    rewardIds.push(matchId);
+    // Keep a bounded receipt history while preventing duplicate awards for recent matches.
+    if(rewardIds.length>100)rewardIds=rewardIds.slice(-100);
+    var updated=Object.assign({},data,{name:n,coins:balance+100,territorialWinRewardIds:rewardIds,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {balance:updated.coins,awarded:100,alreadyClaimed:false,source:ctx.remote?'shared':'local'};
+  },
+  user:function(){return me()||'Player'},
+  friends:function(){return Object.keys(P.fr).map(function(k){return {id:k,name:P.fr[k],online:!!(P.conns[k]&&P.conns[k].open)}})},
+  send:function(k,payload){return !!P.fr[k]&&psend(k,{type:'aurafarm',payload:payload})},
+  broadcast:function(payload){var n=0;Object.keys(P.fr).forEach(function(k){if(psend(k,{type:'aurafarm',payload:payload}))n++});return n},
+  invite:function(k,code){if(!P.fr[k])return false;var ok=psend(k,{type:'invite',code:String(code||'').slice(0,60),game:'aurafarm'});if(ok)padd(k,{text:String(code||'').slice(0,60),invite:true,game:'aurafarm',mine:true,time:Date.now()});return ok},
+  subscribe:function(fn){if(typeof fn!=='function')return function(){};auraFarmListeners.push(fn);return function(){auraFarmListeners=auraFarmListeners.filter(function(x){return x!==fn})}},
+  getAuraFarmShopState:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport before using the Aura Farm Shop.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data;
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var rawLevel=Math.max(0,Math.floor(Number(data.auraMeditationLevel)||0));
+    var level=Math.min(AURA_FARM_MAX_MEDITATION_LEVEL,rawLevel);
+    var owned=Array.isArray(data.auraSkins)?data.auraSkins.filter(function(id){return !!AURA_FARM_SKIN_CATALOG[id]}):[];
+    var equipped=owned.indexOf(String(data.equippedAuraId||''))>=0?String(data.equippedAuraId):'';
+    var farmAura=Number(data.auraFarmAura);if(!Number.isFinite(farmAura)){try{farmAura=Number(localStorage.getItem('skyport_aura_'+n.toLowerCase())||0)||0}catch(e){farmAura=0}}var farmRebirths=Number(data.auraFarmRebirths);if(!Number.isFinite(farmRebirths)){try{farmRebirths=Number(localStorage.getItem('skyport_aura_rebirths_'+n.toLowerCase())||0)||0}catch(e){farmRebirths=0}}var baseMultiplier=data.auraFarmBaseMultiplier===undefined||data.auraFarmBaseMultiplier===null?null:Number(data.auraFarmBaseMultiplier);var normalized=Object.assign({},data,{name:n,coins:balance,lastWeeklyClaim:Number(data.lastWeeklyClaim)||0,auraMeditationLevel:level,auraSkins:owned,equippedAuraId:equipped,auraFarmAura:Math.max(0,farmAura),auraFarmRebirths:Math.max(0,Math.floor(farmRebirths)),auraFarmBaseMultiplier:Number.isFinite(baseMultiplier)?Math.max(1,Math.min(Number.MAX_VALUE,baseMultiplier)):null});
+    if(level!==rawLevel||data.auraFarmAura===undefined||data.auraFarmRebirths===undefined||data.auraFarmBaseMultiplier===undefined||(baseMultiplier!==null&&baseMultiplier<1))await saveAuraFarmWallet(n,ctx,normalized);else saveLocalWallet(n,normalized);
+    walletBalance=balance;walletState=ctx.remote?'ready':'local';renderWallet();
+    return {balance:balance,level:level,multiplier:auraFarmMeditationMultiplier(level),cost:level>=AURA_FARM_MAX_MEDITATION_LEVEL?Number.MAX_SAFE_INTEGER:(!Number.isFinite(100*Math.pow(2,level))||100*Math.pow(2,level)>=Number.MAX_SAFE_INTEGER?Number.MAX_SAFE_INTEGER:Math.max(1,Math.ceil(100*Math.pow(2,level)))),maxMultiplier:AURA_FARM_MAX_MEDITATION_MULTIPLIER,ownedAuras:owned,equippedAuraId:equipped,farmAura:normalized.auraFarmAura,farmRebirths:normalized.auraFarmRebirths,baseMultiplier:normalized.auraFarmBaseMultiplier,source:ctx.remote?'shared':'local'};
+  },
+  buyAuraFarmMeditationUpgrade:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport before purchasing upgrades.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data;
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    var rawLevel=Math.max(0,Math.floor(Number(data.auraMeditationLevel)||0));
+    var level=Math.min(AURA_FARM_MAX_MEDITATION_LEVEL,rawLevel);
+    if(level>=AURA_FARM_MAX_MEDITATION_LEVEL)throw new Error('This upgrade reached the wallet numeric precision limit.');
+    var rawCost=100*Math.pow(2,level),cost=(!Number.isFinite(rawCost)||rawCost>=Number.MAX_SAFE_INTEGER)?Number.MAX_SAFE_INTEGER:Math.max(1,Math.ceil(rawCost)),nextLevel=level+1;
+    if(!Number.isSafeInteger(cost)||!Number.isSafeInteger(balance)||!Number.isSafeInteger(balance-cost))throw new Error('This upgrade price is too large to process.');
+    if(balance<cost)throw new Error('You need '+cost.toLocaleString()+' Skyport Coins. Your balance is '+balance.toLocaleString()+'.');
+    var updated=Object.assign({},data,{name:n,coins:balance-cost,lastWeeklyClaim:Number(data.lastWeeklyClaim)||0,auraMeditationLevel:nextLevel,auraSkins:Array.isArray(data.auraSkins)?data.auraSkins:[],equippedAuraId:String(data.equippedAuraId||''),updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,balance:updated.coins,level:updated.auraMeditationLevel,multiplier:auraFarmMeditationMultiplier(updated.auraMeditationLevel),cost:cost,maxMultiplier:AURA_FARM_MAX_MEDITATION_MULTIPLIER,ownedAuras:updated.auraSkins,equippedAuraId:updated.equippedAuraId,source:ctx.remote?'shared':'local'};
+  },
+  buyAuraFarmSkin:async function(id){
+    var n=me();if(!n)throw new Error('Log in to Skyport before buying aura skins.');
+    id=String(id||'');var item=AURA_FARM_SKIN_CATALOG[id];if(!item)throw new Error('That aura skin does not exist.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data;
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0)),owned=Array.isArray(data.auraSkins)?data.auraSkins.filter(function(x){return !!AURA_FARM_SKIN_CATALOG[x]}):[];
+    if(owned.indexOf(id)>=0)throw new Error('You already own '+item.name+'. Find it in your inventory and equip it.');
+    if(balance<item.price)throw new Error('You need '+item.price.toLocaleString()+' Skyport Coins. Your balance is '+balance.toLocaleString()+'.');
+    owned.push(id);
+    var updated=Object.assign({},data,{name:n,coins:balance-item.price,auraSkins:owned,equippedAuraId:String(data.equippedAuraId||''),auraMeditationLevel:Math.max(0,Math.floor(Number(data.auraMeditationLevel)||0)),lastWeeklyClaim:Number(data.lastWeeklyClaim)||0,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,id:id,name:item.name,cost:item.price,balance:updated.coins,ownedAuras:owned,equippedAuraId:updated.equippedAuraId,source:ctx.remote?'shared':'local'};
+  },
+  equipAuraFarmSkin:async function(id){
+    var n=me();if(!n)throw new Error('Log in to Skyport before equipping aura skins.');
+    id=String(id||'');if(id&&!AURA_FARM_SKIN_CATALOG[id])throw new Error('That aura skin does not exist.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data,owned=Array.isArray(data.auraSkins)?data.auraSkins.filter(function(x){return !!AURA_FARM_SKIN_CATALOG[x]}):[];
+    if(id&&owned.indexOf(id)<0)throw new Error('You do not own that aura yet.');
+    var updated=Object.assign({},data,{name:n,auraSkins:owned,equippedAuraId:id,coins:Math.max(0,Math.floor(Number(data.coins)||0)),updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,equippedAuraId:id,ownedAuras:owned,balance:Math.max(0,Math.floor(Number(updated.coins)||0)),source:ctx.remote?'shared':'local'};
+  },
+  isAuraFarmAdmin:function(){return isAdmin()},
+  saveAuraFarmProgress:async function(stats){
+    var n=me();if(!n)throw new Error('Log in to Skyport first.');stats=stats||{};var ctx=await loadAuraFarmWallet(n),data=ctx.data;
+    var aura=Math.max(0,Number(stats.aura)||0),rebirthCount=Math.max(0,Math.floor(Number(stats.rebirths)||0));
+    var patch={name:n,auraFarmAura:aura,auraFarmRebirths:rebirthCount,coins:Math.max(0,Math.floor(Number(data.coins)||0)),updatedAt:Date.now()};if(stats.baseMultiplier!==null&&stats.baseMultiplier!==undefined&&Number.isFinite(Number(stats.baseMultiplier)))patch.auraFarmBaseMultiplier=Math.max(1,Math.min(AURA_FARM_MAX_MEDITATION_MULTIPLIER,Number(stats.baseMultiplier)));var updated=Object.assign({},data,patch);
+    await saveAuraFarmWallet(n,ctx,updated);return {ok:true,aura:aura,rebirths:rebirthCount,source:ctx.remote?'shared':'local'};
+  },
+  setAuraFarmAdminMultiplier:async function(value){
+    if(!isAdmin())throw new Error('Admin access required.');var n=me();if(!n)throw new Error('Log in to Skyport first.');var v=Number(value);
+    if(!Number.isFinite(v)||v<1)throw new Error('Multiplier must be a finite value greater than or equal to 1.');v=Math.max(1,v);
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data;var aura=Number(data.auraFarmAura);if(!Number.isFinite(aura)){try{aura=Number(localStorage.getItem('skyport_aura_'+n.toLowerCase())||0)||0}catch(e){aura=0}}var rb=Number(data.auraFarmRebirths);if(!Number.isFinite(rb)){try{rb=Number(localStorage.getItem('skyport_aura_rebirths_'+n.toLowerCase())||0)||0}catch(e){rb=0}}
+    var updated=Object.assign({},data,{name:n,auraFarmAura:Math.max(0,aura),auraFarmRebirths:Math.max(0,Math.floor(rb)),auraFarmBaseMultiplier:v,coins:Math.max(0,Math.floor(Number(data.coins)||0)),updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);try{localStorage.setItem('skyport_aura_base_multiplier_'+n.toLowerCase(),String(v))}catch(e){}return {ok:true,multiplier:v,source:ctx.remote?'shared':'local'};
+  },
+  resetAuraFarmProgress:async function(){
+    if(!isAdmin())throw new Error('Admin access required.');var n=me();if(!n)throw new Error('Log in to Skyport first.');var ctx=await loadAuraFarmWallet(n),data=ctx.data;
+    var updated=Object.assign({},data,{name:n,auraFarmAura:0,auraFarmRebirths:0,auraFarmBaseMultiplier:1,auraMeditationLevel:0,coins:Math.max(0,Math.floor(Number(data.coins)||0)),auraSkins:Array.isArray(data.auraSkins)?data.auraSkins:[],equippedAuraId:String(data.equippedAuraId||''),updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);try{localStorage.setItem('skyport_aura_'+n.toLowerCase(),'0');localStorage.setItem('skyport_aura_rebirths_'+n.toLowerCase(),'0');localStorage.setItem('skyport_aura_base_multiplier_'+n.toLowerCase(),'1')}catch(e){}return {ok:true,source:ctx.remote?'shared':'local'};
+  },
+  getDailyLoginRewardState:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport to view daily rewards.');
+    var ctx=await loadAuraFarmWallet(n),state=dailyRewardStateFrom(ctx.data);
+    walletBalance=state.balance;walletState=ctx.remote?'ready':'local';renderWallet();
+    state.source=ctx.remote?'shared':'local';return state;
+  },
+  claimDailyLoginReward:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport to claim daily rewards.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data,state=dailyRewardStateFrom(data);
+    if(state.status==='claimed')throw new Error('You have already claimed today’s reward.');
+    var streak=state.status==='broken'?1:Math.max(1,Number(state.nextStreak)||1);
+    var reward=dailyRewardForStreak(streak),balance=Math.max(0,Math.floor(Number(data.coins)||0));
+    if(!Number.isSafeInteger(balance+reward))throw new Error('Your coin balance is too large to update safely.');
+    var updated=Object.assign({},data,{name:n,coins:balance+reward,dailyLastClaimDay:dailyLocalDateKey(),dailyLoginStreak:streak,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,reward:reward,streak:streak,balance:updated.coins,source:ctx.remote?'shared':'local'};
+  },
+  restoreDailyLoginStreak:async function(){
+    var n=me();if(!n)throw new Error('Log in to Skyport to restore your streak.');
+    var ctx=await loadAuraFarmWallet(n),data=ctx.data,state=dailyRewardStateFrom(data);
+    if(state.status!=='broken')throw new Error('Your login streak does not need restoring.');
+    var balance=Math.max(0,Math.floor(Number(data.coins)||0)),fee=Math.min(DAILY_LOGIN_REWARD_CAP,Math.max(0,Math.floor(Number(state.restoreFee)||0)));
+    if(balance<fee)throw new Error('You need '+fee.toLocaleString()+' coins to restore this streak. Your balance is '+balance.toLocaleString()+'.');
+    var streak=Math.max(1,Math.floor(Number(state.restoreStreak)||1)),reward=dailyRewardForStreak(streak),nextBalance=balance-fee+reward;
+    if(!Number.isSafeInteger(nextBalance))throw new Error('Your coin balance is too large to update safely.');
+    var updated=Object.assign({},data,{name:n,coins:nextBalance,dailyLastClaimDay:dailyLocalDateKey(),dailyLoginStreak:streak,updatedAt:Date.now()});
+    await saveAuraFarmWallet(n,ctx,updated);
+    return {ok:true,fee:fee,reward:reward,streak:streak,balance:nextBalance,source:ctx.remote?'shared':'local'};
+  }
+  ,submitGameLeaderboardScore:async function(gameId,scoreValue){
+    var n=me();if(!n)throw new Error('Log in to Skyport to submit a leaderboard score.');
+    gameId=String(gameId||'');if(!SKYPORT_LEADERBOARD_META[gameId])throw new Error('Unknown game leaderboard.');
+    if(activeGameId&&activeGameId!==gameId)throw new Error('This game cannot submit scores to another game leaderboard.');
+    var num=Number(scoreValue);if(!Number.isFinite(num)||num<0)throw new Error('Invalid leaderboard score.');
+    var key=n.toLowerCase(),storageKey='skyport_game_lb_'+gameId+'_'+key,old=null;
+    try{old=JSON.parse(sget(storageKey)||'null')}catch(e){}
+    var row={gameId:gameId,username:n,scoreValue:num,scoreText:String(scoreValue),updatedAt:Date.now()};
+    if(old&&Number(old.scoreValue)>num)row=old;else sset(storageKey,JSON.stringify(row));
+    if(db&&dbState==='on'){
+      try{
+        var ref=db.collection('skyportGameLeaderboard_'+gameId).doc(key),snap=await ref.get(),remote=snap.exists?(snap.data()||{}):null;
+        if(remote&&Number(remote.scoreValue)>num)row=remote;else await ref.set(row);
+        sset(storageKey,JSON.stringify(row));
+        return {ok:true,source:'global',score:row.scoreValue};
+      }catch(e){console.warn('Leaderboard cloud write unavailable:',e)}
+    }
+    return {ok:true,source:'local',score:row.scoreValue};
+  },
+  getGameLeaderboard:async function(gameId){return loadGameLeaderboard(String(gameId||''));}
+
+};
+
+var SKYPORT_GAME_UPGRADE_CATALOG = {"sky":[{"id":"damage","name":"Weapon Power","desc":"Increase damage dealt by your shots.","base":120,"growth":1.48,"effect":"damage","step":0.12},{"id":"movement","name":"Movement Speed","desc":"Move around the islands faster.","base":100,"growth":1.45,"effect":"movementSpeed","step":0.07},{"id":"health","name":"Armour & Health","desc":"Increase your maximum health and reduce incoming damage.","base":160,"growth":1.5,"effect":"health","step":0.12}],"aurafarm":[{"id":"aura","name":"Aura Production","desc":"Earn aura faster over time.","base":100,"growth":1.48,"effect":"auraGain","step":0.2},{"id":"movement","name":"Avatar Speed","desc":"Move around the baseplate faster.","base":120,"growth":1.45,"effect":"movementSpeed","step":0.07},{"id":"crystals","name":"Crystal Value","desc":"Collect more aura from every crystal.","base":180,"growth":1.5,"effect":"crystalBonus","step":0.15}],"nextbot":[{"id":"runner","name":"Runner Speed","desc":"Move faster while escaping Nextbots.","base":180,"growth":1.48,"effect":"runnerSpeed","step":0.08},{"id":"stamina","name":"Stamina Capacity","desc":"Increase your stamina pool.","base":150,"growth":1.46,"effect":"stamina","step":0.12},{"id":"recovery","name":"Stamina Recovery","desc":"Recover stamina faster after sprinting.","base":130,"growth":1.45,"effect":"sprintRecovery","step":0.12}],"bike":[{"id":"base","name":"Base Speed","desc":"Increase normal riding speed and acceleration.","base":300,"growth":1.5,"effect":"bikeBaseSpeed","step":0.06},{"id":"nitro","name":"Nitro Speed","desc":"Increase speed while nitro is active.","base":250,"growth":1.5,"effect":"bikeNitroSpeed","step":0.08},{"id":"fuel","name":"Nitro Fuel Tank","desc":"Increase the size of your nitro tank.","base":220,"growth":1.48,"effect":"bikeFuel","step":0.15}],"dragonfall":[{"id":"damage","name":"Warrior Damage","desc":"Increase damage from your attacks and allies.","base":220,"growth":1.48,"effect":"damage","step":0.12},{"id":"health","name":"Warrior Vitality","desc":"Increase your health and survivability.","base":200,"growth":1.48,"effect":"health","step":0.12},{"id":"movement","name":"Battle Mobility","desc":"Move through the battlefield faster.","base":160,"growth":1.45,"effect":"movementSpeed","step":0.07}],"jupiter":[{"id":"weapon","name":"Weapon Damage","desc":"Increase the strength of attacks against targets.","base":180,"growth":1.48,"effect":"weaponDamage","step":0.12},{"id":"suit","name":"Suit Integrity","desc":"Increase maximum suit health and survivability.","base":200,"growth":1.5,"effect":"suitIntegrity","step":0.12},{"id":"mobility","name":"Suit Mobility","desc":"Move and sprint faster on Jupiter.","base":150,"growth":1.45,"effect":"mobility","step":0.07}],"territorial":[{"id":"army","name":"Starting Army","desc":"Begin each conquest with more soldiers.","base":1000,"growth":1.5,"effect":"startingArmy","step":0.15},{"id":"income","name":"Income Multiplier","desc":"Increase your empire income ticks.","base":500,"growth":1.52,"effect":"incomeMultiplier","step":0.18},{"id":"expansion","name":"Expansion Rate","desc":"Expand your front line more quickly.","base":650,"growth":1.5,"effect":"expansionMultiplier","step":0.12}],"goku":[{"id":"power","name":"Saiyan Power","desc":"Increase Goku’s damage and energy attacks.","base":250,"growth":1.5,"effect":"powerMultiplier","step":0.2},{"id":"speed","name":"Combat Speed","desc":"Increase movement and rush speed.","base":300,"growth":1.48,"effect":"speedMultiplier","step":0.08},{"id":"punch","name":"Punch Rate","desc":"Reduce the time between consecutive punches.","base":200,"growth":1.45,"effect":"punchSpeed","step":0.12}],"candy":[{"id":"clickPower","name":"Candy Tap Power","desc":"Earn more sweets with every tap.","base":100,"growth":1.42,"effect":"clickPower","step":0.18},{"id":"autoCandy","name":"Auto Candy Factory","desc":"Increase passive sweets generated every second.","base":180,"growth":1.46,"effect":"autoCandy","step":0.16},{"id":"goldenChance","name":"Golden Candy Chance","desc":"Increase the chance of a bonus golden-candy burst.","base":250,"growth":1.5,"effect":"goldenChance","step":0.025}]};
+function skyportUpgradeSafeCost(base,growth,level){
+  var raw=Number(base)*Math.pow(Number(growth),Math.max(0,level));
+  if(!Number.isFinite(raw)||raw>=Number.MAX_SAFE_INTEGER)return Number.MAX_SAFE_INTEGER;
+  return Math.max(1,Math.ceil(raw));
+}
+function skyportUpgradeFactor(level,step){
+  var v=1+Math.max(0,Number(level)||0)*Number(step||0);
+  return Number.isFinite(v)?Math.max(1,v):Number.MAX_VALUE;
+}
+function skyportBuildGameUpgradeState(gameId,data,source){
+  var list=SKYPORT_GAME_UPGRADE_CATALOG[gameId];
+  if(!list)throw new Error('Unknown Skyport game upgrade category.');
+  data=data||{};
+  var all=data.skyportGameUpgradeLevels&&typeof data.skyportGameUpgradeLevels==='object'?data.skyportGameUpgradeLevels:{};
+  var levels=all[gameId]&&typeof all[gameId]==='object'?all[gameId]:{};
+  var balance=Math.max(0,Math.floor(Number(data.coins)||0)),effects={},items=[];
+  list.forEach(function(def){
+    var raw=Math.max(0,Math.floor(Number(levels[def.id])||0));
+    var level=Number.isSafeInteger(raw)?raw:Number.MAX_SAFE_INTEGER-1;
+    var cost=skyportUpgradeSafeCost(def.base,def.growth,level);
+    var value=skyportUpgradeFactor(level,def.step);
+    effects[def.effect]=value;
+    items.push({id:def.id,name:def.name,description:def.desc,level:level,cost:cost,value:value,effect:def.effect});
+  });
+  return {gameId:gameId,balance:balance,levels:Object.assign({},levels),effects:effects,items:items,source:source||'local'};
+}
+window.SkyportAuraFarmBridge.getSkyportGameUpgradeState=async function(gameId){
+  var n=me();if(!n)throw new Error('Log in to Skyport to use the Upgrade Hall.');
+  var ctx=await loadAuraFarmWallet(n),state=skyportBuildGameUpgradeState(gameId,ctx.data,ctx.remote?'shared':'local');
+  walletBalance=state.balance;walletState=ctx.remote?'ready':'local';renderWallet();return state;
+};
+window.SkyportAuraFarmBridge.buySkyportGameUpgrade=async function(gameId,upgradeId){
+  var n=me();if(!n)throw new Error('Log in to Skyport to buy upgrades.');
+  var list=SKYPORT_GAME_UPGRADE_CATALOG[gameId],def=list&&list.find(function(x){return x.id===upgradeId;});
+  if(!def)throw new Error('That upgrade is not available for this game.');
+  var ctx=await loadAuraFarmWallet(n),data=ctx.data||{},state=skyportBuildGameUpgradeState(gameId,data,ctx.remote?'shared':'local');
+  var item=state.items.find(function(x){return x.id===upgradeId;}),level=item.level,cost=item.cost,balance=state.balance;
+  if(level>=Number.MAX_SAFE_INTEGER-1)throw new Error('This upgrade reached the numeric precision limit supported by the wallet.');
+  if(!Number.isSafeInteger(balance)||!Number.isSafeInteger(cost)||!Number.isSafeInteger(balance-cost))throw new Error('Your Sky Coins balance or upgrade price is beyond safe whole-number precision.');
+  if(balance<cost)throw new Error('You need '+cost.toLocaleString()+' Sky Coins. Your balance is '+balance.toLocaleString()+'.');
+  var all=Object.assign({},data.skyportGameUpgradeLevels||{}),gameLevels=Object.assign({},all[gameId]||{});
+  gameLevels[upgradeId]=level+1;all[gameId]=gameLevels;
+  var updated=Object.assign({},data,{name:n,coins:balance-cost,skyportGameUpgradeLevels:all,updatedAt:Date.now()});
+  await saveAuraFarmWallet(n,ctx,updated);
+  return Object.assign({ok:true,purchased:def.name,cost:cost},skyportBuildGameUpgradeState(gameId,updated,ctx.remote?'shared':'local'));
+};
+
+window.SkyportAuraFarmBridge.getCandyClickerState=async function(){
+  var n=me();if(!n)throw new Error('Log in to Skyport to play Candy Clicker.');
+  var ctx=await loadAuraFarmWallet(n),data=ctx.data||{};
+  var state={username:n,candies:String(data.candyClickerCandies||'0'),levels:data.candyClickerLevels&&typeof data.candyClickerLevels==='object'?data.candyClickerLevels:{},source:ctx.remote?'shared':'local'};
+  walletBalance=Math.max(0,Math.floor(Number(data.coins)||0));walletState=ctx.remote?'ready':'local';renderWallet();return state;
+};
+window.SkyportAuraFarmBridge.saveCandyClickerProgress=async function(candies,levels){
+  var n=me();if(!n)throw new Error('Log in to Skyport to save Candy Clicker progress.');
+  candies=String(candies==null?'0':candies).replace(/[^0-9]/g,'').slice(0,90)||'0';
+  levels=levels&&typeof levels==='object'?levels:{};
+  var clean={};['click','auto','gold'].forEach(function(k){var v=String(levels[k]==null?'0':levels[k]).replace(/[^0-9]/g,'').slice(0,80)||'0';clean[k]=v;});
+  var ctx=await loadAuraFarmWallet(n),data=ctx.data||{};
+  var updated=Object.assign({},data,{name:n,candyClickerCandies:candies,candyClickerLevels:clean,updatedAt:Date.now()});
+  await saveAuraFarmWallet(n,ctx,updated);
+  var score=Number(candies);if(!Number.isFinite(score))score=Number.MAX_VALUE;
+  var row={username:n,candies:candies,candiesValue:score,updatedAt:Date.now()};
+  sset('skyport_candy_lb_'+n.toLowerCase(),JSON.stringify(row));
+  if(db&&dbState==='on'){try{await db.doc('candyLeaderboard/'+n.toLowerCase()).set(row)}catch(e){console.warn('Candy leaderboard sync unavailable:',e)}}
+  return {ok:true,candies:candies,source:ctx.remote?'shared':'local'};
+};
+window.SkyportAuraFarmBridge.getCandyClickerLeaderboard=async function(){
+  var local=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('skyport_candy_lb_')===0){var r=JSON.parse(localStorage.getItem(k)||'{}');if(r&&r.username)local.push(r)}}}catch(e){}
+  if(db&&dbState==='on'){
+    try{var snap=await db.collection('candyLeaderboard').orderBy('candiesValue','desc').limit(10).get();var rows=snap.docs.map(function(d){return d.data()||{}});if(rows.length)return rows}
+    catch(e){console.warn('Global candy leaderboard unavailable; showing this browser\'s saved scores.',e)}
+  }
+  local.sort(function(a,b){return (Number(b.candiesValue)||0)-(Number(a.candiesValue)||0)});return local.slice(0,10);
+};
+
+function paddFriend(raw){
+  var t=raw.trim(),k=t.toLowerCase(),n=me();
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(t))return 'Enter a valid username: 3 to 16 letters, numbers or underscores.';
+  if(k===n.toLowerCase())return 'You cannot add yourself.';
+  if(P.fr[k])return 'You are already friends with '+P.fr[k]+'.';
+  if(P.out[k])return 'You already added '+P.out[k]+'. Waiting for them to add you.';
+  if(P.inc[k])pmake(k,P.inc[k]);else{P.out[k]=t;psave()}
+  pconnect(k);pref();return '';
+}
+/* ---------- calls: ringtone, ringing for up to 10 minutes, missed calls ---------- */
+var RING_MS=600000,TT=document.title,tt=0;
+var Ring=(function(){
+  var ac,g,timer=0,mode='';
+  function ctx(){if(!ac){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;ac=new AC();g=ac.createGain();g.gain.value=0.6;g.connect(ac.destination)}return ac}
+  function tone(f,t,d,v){var o=ac.createOscillator(),e=ac.createGain();o.type='triangle';o.frequency.value=f;e.gain.setValueAtTime(0.0001,t);e.gain.linearRampToValueAtTime(v,t+0.01);e.gain.setValueAtTime(v,t+d-0.025);e.gain.linearRampToValueAtTime(0.0001,t+d);o.connect(e);e.connect(g);o.start(t);o.stop(t+d+0.05)}
+  function cycle(){
+    if(!ac)return;if(ac.state==='suspended')ac.resume();
+    var t=ac.currentTime+0.05;
+    if(mode==='in'){for(var r=0;r<2;r++)for(var i=0;i<4;i++)tone(i%2?1319:988,t+r*0.7+i*0.15,0.12,0.22)}
+    else tone(425,t,1,0.06);
+  }
+  return{
+    prime:function(){var c=ctx();if(c&&c.state==='suspended')c.resume()},
+    set:function(m){if(m===mode)return;clearInterval(timer);timer=0;mode=m;if(!m||!ctx())return;cycle();timer=setInterval(cycle,m==='in'?2400:3200)}
+  };
+})();
+function pname(k){return P.fr[k]||k}
+function fmtT(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
+function clearVideoElements(){
+  ['remoteVideo','localVideo'].forEach(function(id){var v=$(id);if(v){try{v.pause()}catch(e){}v.srcObject=null}});
+  var wait=$('videoWait');if(wait)wait.hidden=false;
+}
+function updateVideoCallView(){
+  var show=P.callMode==='video'&&!!P.callWith,box=$('videoCallView');if(!box)return;
+  box.hidden=!show;
+  if(show){$('videoCallTitle').textContent=(P.callSt==='Connected'?'Video call with ':'Calling ')+pname(P.callWith);$('videoWait').hidden=!!($('remoteVideo').srcObject);}
+  if(show&&P.stream&&$('localVideo').srcObject!==P.stream){$('localVideo').srcObject=P.stream;$('localVideo').play().catch(function(){})}
+}
+function endCall(){
+  var a=P.call,s=P.stream;P.call=null;P.stream=null;P.callSt='';P.wantMedia=null;P.wantMediaMode='audio';P.callWith=null;P.callT1=0;P.callMode='audio';
+  try{if(a)a.close()}catch(e){}
+  if(s)s.getTracks().forEach(function(t){t.stop()});
+  var au=$('pAudio');if(au)au.srcObject=null;
+  if($('videoCallView'))$('videoCallView').hidden=true;clearVideoElements();
+}
+async function getCallMedia(mode){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))throw new Error((mode==='video'?'Video':'Voice')+' calls need HTTPS and '+(mode==='video'?'camera and microphone':'microphone')+' permission.');
+  var constraints={audio:true,video:mode==='video'?{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:24,max:30}}:false};
+  try{return await navigator.mediaDevices.getUserMedia(constraints)}catch(e){if(mode==='video'&&e&&e.name==='NotAllowedError')throw new Error('Camera or microphone permission was denied. Allow both in Chrome site settings.');if(mode==='video'&&e&&e.name==='NotFoundError')throw new Error('No camera was found on this device.');throw e}
+}
+function hook(c){
+  c.on('stream',function(stream){
+    if(P.callMode==='video'){
+      var v=$('remoteVideo');v.srcObject=stream;v.play().catch(function(){});$('videoWait').hidden=true;updateVideoCallView();
+    }else{var a=$('pAudio');a.srcObject=stream;a.play().catch(function(){})}
+    P.callSt='Connected';P.callT1=Date.now();callUI();pref();
+  });
+  c.on('close',function(){endCall();callUI();pref()});
+  c.on('error',function(err){P.err=err&&err.message?err.message:'Call media connection failed.';endCall();callUI();pref()});
+}
+function sendRing(k){if(P.ringOut&&psend(k,{type:'ring',name:me(),mode:P.ringOut.mode||'audio'})){P.ringOut.state='ringing';callUI();pref();return true}return false}
+function callFriend(k,mode){
+  mode=mode==='video'?'video':'audio';
+  if(P.call||P.callWith||P.ringOut||P.ringIn){P.err='Finish your current call first.';pref();return}
+  P.err='';P.ringOut={k:k,t0:Date.now(),state:'waiting',mode:mode};
+  if(!sendRing(k))pconnect(k);
+  callUI();pref();
+}
+function cancelCall(){var r=P.ringOut;if(!r)return;psend(r.k,{type:'cancel'});P.ringOut=null;callUI();pref()}
+function declineCall(){var r=P.ringIn;if(!r)return;psend(r.k,{type:'decline'});P.ringIn=null;callUI();pref()}
+function hangUp(){var k=P.callWith;endCall();if(k)psend(k,{type:'hangup'});callUI();pref()}
+async function answerCall(){
+  var r=P.ringIn;if(!r)return;var mode=r.mode==='video'?'video':'audio';
+  try{P.err='';P.callMode=mode;P.stream=await getCallMedia(mode);P.ringIn=null;P.wantMedia=r.k;P.wantMediaMode=mode;P.callWith=r.k;P.callT0=Date.now();P.callSt='Connecting...';updateVideoCallView();psend(r.k,{type:'pickup'})}
+  catch(e){P.err=e.message||'Could not access the microphone or camera.';declineCall()}
+  callUI();pref();
+}
+async function startMedia(k,mode){
+  mode=mode==='video'?'video':'audio';P.ringOut=null;P.callWith=k;P.callMode=mode;P.callT0=Date.now();P.callSt='Connecting...';callUI();
+  try{P.err='';P.stream=await getCallMedia(mode);P.call=P.peer.call(PFX+k,P.stream);updateVideoCallView();hook(P.call)}
+  catch(e){P.err=e.message||'Could not start the call.';psend(k,{type:'hangup'});endCall()}
+  callUI();pref();
+}
+function missIn(){
+  var r=P.ringIn;if(!r)return;P.ringIn=null;
+  var nm=pname(r.k);P.miss.unshift({k:r.k,name:nm,t:Date.now()});P.miss=P.miss.slice(0,20);P.missNew={k:r.k,name:nm};
+  padd(r.k,{text:'Missed call',mine:false,time:Date.now()});callUI();
+}
+function callBack(k){P.miss=P.miss.filter(function(m){return m.k!==k});P.missNew=null;psave();P.active=k;callFriend(k,'audio')}
+function callTick(){
+  var now=Date.now();
+  if(P.ringOut&&now-P.ringOut.t0>RING_MS){var k=P.ringOut.k;psend(k,{type:'cancel'});P.ringOut=null;P.err='No answer from '+pname(k)+' after 10 minutes.';callUI();pref()}
+  if(P.ringIn&&now-P.ringIn.t0>RING_MS)missIn();
+  if(P.wantMedia&&!P.call&&now-P.callT0>25000){var w=P.callWith;endCall();if(w)psend(w,{type:'hangup'});P.err='The call could not connect.';callUI();pref()}
+  if(P.callSt==='Connected')callUI();
+}
+function callUI(){
+  var bar=$('callBar');if(!bar)return;
+  bar.textContent='';var mode='';
+  function row(cls,text,btns){var r=el('div','cbr '+cls);r.append(el('b','',text));btns.forEach(function(b){r.append(b)});bar.append(r)}
+  function btn(label,cls,fn){var b=el('button','btn '+cls,label);b.onclick=fn;return b}
+  if(P.ringIn){mode='in';row('ring',pname(P.ringIn.k)+(P.ringIn.mode==='video'?' is video calling you':' is calling you'),[btn(P.ringIn.mode==='video'?'Answer video':'Answer','pink',answerCall),btn('Decline','',declineCall)])}
+  if(P.callWith){row('',(P.callMode==='video'?'Video call · ':'Voice call · ')+(P.callSt==='Connected'?'With ':'Connecting to ')+pname(P.callWith)+(P.callSt==='Connected'&&P.callT1?'  '+fmtT(Date.now()-P.callT1):''),[btn('Hang up','',hangUp)])}
+  else if(P.ringOut){var rg=P.ringOut.state==='ringing';mode=rg?'back':'';row('',rg?'Ringing '+pname(P.ringOut.k)+'...':'Waiting for '+pname(P.ringOut.k)+' to come online...',[btn('Cancel','',cancelCall)])}
+  if(P.missNew){var mk=P.missNew.k;row('',(P.missNew.name)+' called you and you missed it',[btn('Call back','pink',function(){callBack(mk)}),btn('Dismiss','',function(){P.missNew=null;callUI()})])}
+  bar.hidden=!bar.childNodes.length;
+  updateVideoCallView();Ring.set(mode);if(typeof Music!=='undefined'&&Music.duck)Music.duck(mode==='in');
+  clearInterval(tt);document.title=TT;
+  if(P.ringIn){var f=0,nm=pname(P.ringIn.k);tt=setInterval(function(){document.title=(f++%2)?TT:'Incoming call: '+nm},900)}
+}
+function renderFriends(m){
+  var n=me();
+  if(n&&P.state==='on'){renderPeerFriends(m);return}
+  if(n&&(P.state==='connecting'||P.msg)){m.textContent='';m.append(el('h2','','Friends'),el('p','sub',P.msg||'Connecting to the chat network...'));return}
+  renderFriendsDb(m);
+}
+function renderPeerFriends(m){
+  m.textContent='';
+  var wrap=el('div','pc'),side=el('div','pside'),chat=el('div','pchat');
+  side.append(el('h3','','Friends'));
+  var f=el('form','addf'),i=el('input'),ab=el('button','btn pink','Add'),er=el('div','err','');
+  i.placeholder='Friend username';i.maxLength=16;i.setAttribute('aria-label','Friend username');ab.type='submit';f.append(i,ab);
+  f.onsubmit=function(e){e.preventDefault();er.textContent=paddFriend(i.value);if(!er.textContent)i.value=''};
+  side.append(f,er,el('p','psub','Type their username. When they type yours, you are friends. Both of you need to be online at the same time.'));
+  Object.keys(P.inc).forEach(function(k){
+    var r=el('div','frow'),t=el('span','fn',P.inc[k]),b=el('button','btn pink','Add back');
+    t.append(el('small','','Added you'));b.onclick=function(){paddFriend(P.inc[k])};
+    r.append(el('span','ava',P.inc[k][0].toUpperCase()),t,b);side.append(r);
+  });
+  P.miss.forEach(function(ms){
+    var r=el('div','frow'),t=el('span','fn',ms.name),b=el('button','btn pink','Call back'),x=el('button','btn','X'),mn=Math.floor((Date.now()-ms.t)/60000);
+    t.append(el('small','','Missed call '+(mn<1?'just now':mn<60?mn+' min ago':Math.floor(mn/60)+' h ago')));
+    b.onclick=function(){callBack(ms.k)};x.onclick=function(){P.miss=P.miss.filter(function(q){return q!==ms});psave();pref()};
+    r.append(el('span','ava',ms.name[0].toUpperCase()),t,b,x);side.append(r);
+  });
+  Object.keys(P.fr).forEach(function(k){
+    var on=P.conns[k]&&P.conns[k].open,b=el('button','frow pf'+(P.active===k?' on':'')),t=el('span','fn',P.fr[k]);
+    b.type='button';t.append(el('small','',on?'Online':'Offline'));
+    b.append(el('span','ava',P.fr[k][0].toUpperCase()),t,el('i','dot'+(on?' on':'')));
+    b.onclick=function(){P.active=k;P.codeMode=false;P.err='';pref()};side.append(b);
+  });
+  Object.keys(P.out).forEach(function(k){
+    var r=el('div','frow'),t=el('span','fn',P.out[k]),b=el('button','btn','Cancel');
+    t.append(el('small','','Waiting for them to add you'));b.onclick=function(){delete P.out[k];psave();pref()};
+    r.append(el('span','ava',P.out[k][0].toUpperCase()),t,b);side.append(r);
+  });
+  var a=P.fr[P.active]?P.active:'';
+  if(!a){chat.append(el('p','empty','Pick a friend to chat, or add one with their username.'))}
+  else{
+    var on=P.conns[a]&&P.conns[a].open,hd=el('div','phead');
+    hd.append(el('b','',P.fr[a]+(on?'':' (offline)')));
+    var rb=el('button','btn','Remove');
+    rb.onclick=function(){delete P.fr[a];P.active='';psave();pref()};
+    if(P.callWith===a){var endBtn=el('button','btn pink','End call');endBtn.onclick=hangUp;hd.append(endBtn)}
+    else if(P.ringOut&&P.ringOut.k===a){var cancelBtn=el('button','btn','Cancel call');cancelBtn.onclick=cancelCall;hd.append(cancelBtn)}
+    else{
+      var voiceBtn=el('button','btn','Voice call'),videoBtn=el('button','btn pink','Video call');
+      voiceBtn.onclick=function(){callFriend(a,'audio')};videoBtn.onclick=function(){callFriend(a,'video')};
+      hd.append(voiceBtn,videoBtn);
+    }
+    hd.append(rb);
+    if(!on){var rc=el('button','btn pink','Reconnect');rc.onclick=function(){P.tried[a]=0;pconnect(a);P.err='Trying to reach them...';pref();setTimeout(function(){if(P.err==='Trying to reach them...'){P.err='';pref()}},4000)};hd.append(rc)}
+    chat.append(hd);
+    if(P.callSt&&P.callWith===a)chat.append(el('p','psub','Call: '+P.callSt));
+    if(P.ringOut&&P.ringOut.k===a)chat.append(el('p','psub',P.ringOut.state==='ringing'?'Ringing '+pname(a)+'...':pname(a)+' is offline. The call keeps trying for 10 minutes and rings as soon as they come online.'));
+    var ms=el('div','pmsgs'),list=P.chats[a]||[];
+    if(!list.length)ms.append(el('p','empty','No messages yet. Say hi.'));
+    list.forEach(function(g){
+      var d=el('div','bub'+(g.mine?' mine':''),g.invite?(g.mine?'You sent a game code: ':(GAMES[g.game]?GAMES[g.game].title+' code: ':'Game code: '))+g.text:g.text);
+      if(g.invite&&!g.mine){var j=el('button','btn','Join game');j.onclick=function(){play(g.game||'sky',g.text)};d.append(el('br'),j)}
+      d.append(el('small','',new Date(g.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));ms.append(d);
+    });
+    chat.append(ms);
+    var cf=el('form','cin'),ci=el('input'),sb=el('button','btn pink','Send'),gb=el('button','btn',P.codeMode?'Cancel':'Game code');
+    ci.placeholder=P.codeMode?'Paste your room code':'Write a message';ci.maxLength=300;sb.type='submit';gb.type='button';
+    gb.onclick=function(){P.codeMode=!P.codeMode;pref()};
+    cf.onsubmit=function(e){
+      e.preventDefault();var v=ci.value.trim();if(!v)return;
+      var inv=P.codeMode;
+      if(!psend(a,inv?{type:'invite',code:v.slice(0,60),game:gameOfCode(v)}:{type:'chat',text:v})){P.err='They are offline or not connected yet. You both need this page open at the same time. Press Reconnect, then try again.';pref();return}
+      P.err='';P.codeMode=false;padd(a,{text:inv?v.slice(0,60):v,invite:inv,mine:true,time:Date.now()});
+    };
+    cf.append(ci,sb,gb);chat.append(cf);
+    if(P.codeMode)chat.append(el('p','psub','Sky Battle: press G in the game and create a room. Nextbot and Motorbike Tag: choose 2 Players, Separately, Create room. Then paste the code here.'));
+    if(P.err)chat.append(el('div','err',P.err));
+  }
+  wrap.append(side,chat);m.append(wrap);
+  var ms2=m.querySelector('.pmsgs');if(ms2)ms2.scrollTop=ms2.scrollHeight;
+}
+
+/* ---------- invite from inside a game ---------- */
+var room=null;
+function copyText(txt,btn){
+  var o=btn.textContent;
+  function done(ok){btn.textContent=ok?'Copied!':'Select it and press Ctrl+C';setTimeout(function(){btn.textContent=o},1800)}
+  function legacy(){try{var t=document.createElement('textarea');t.value=txt;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();var ok=document.execCommand('copy');document.body.removeChild(t);done(ok)}catch(e){done(false)}}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(function(){done(true)},legacy);else legacy();
+}
+var skyportGameRpcSubscriptions = Object.create(null);
+window.addEventListener('message',async function(e){
+  if(e.source!==$('frame').contentWindow)return;
+  var d=e.data;if(!d)return;
+  if(d.sp==='skyport-rpc'){
+    var method=String(d.method||''),args=Array.isArray(d.args)?d.args:[],result;
+    function reply(ok,value){try{e.source.postMessage({sp:'skyport-rpc-result',id:d.id,ok:ok,result:ok?value:undefined,error:ok?undefined:String(value&&value.message||value||'Skyport request failed.')},'*')}catch(_){}}
+    try{
+      if(method==='__subscribe'){
+        var token=String(args[0]||'').slice(0,100),source=e.source;
+        if(!token)throw new Error('Missing event subscription token.');
+        if(skyportGameRpcSubscriptions[token]){try{skyportGameRpcSubscriptions[token]()}catch(_){}}
+        skyportGameRpcSubscriptions[token]=window.SkyportAuraFarmBridge.subscribe(function(payload){try{source.postMessage({sp:'skyport-rpc-event',token:token,payload:payload},'*')}catch(_){}});
+        result=true;
+      }else if(method==='__unsubscribe'){
+        var unsubscribe=skyportGameRpcSubscriptions[String(args[0]||'')];
+        if(unsubscribe){try{unsubscribe()}catch(_){}delete skyportGameRpcSubscriptions[String(args[0]||'')];}
+        result=true;
+      }else{
+        var allowed=['getMotorbikeState','buyMotorbikeUpgrade','awardMotorbikeCoins','getGokuUpgradeState','buyGokuUpgrade','getAuraFarmShopState','buyAuraFarmMeditationUpgrade','buyAuraFarmSkin','equipAuraFarmSkin','saveAuraFarmProgress','setAuraFarmAdminMultiplier','resetAuraFarmProgress','getTerritorialUpgradeState','buyTerritorialUpgrade','awardTerritorialWin','getCandyClickerState','saveCandyClickerProgress','getCandyClickerLeaderboard','submitGameLeaderboardScore','getGameLeaderboard','send','broadcast','invite'];
+        if(allowed.indexOf(method)<0||typeof window.SkyportAuraFarmBridge[method]!=='function')throw new Error('This Skyport action is not available to game frames.');
+        result=await window.SkyportAuraFarmBridge[method].apply(window.SkyportAuraFarmBridge,args);
+      }
+      reply(true,result);
+    }catch(err){reply(false,err)}
+    return;
+  }
+  if(d.sp!=='room')return;
+  room=d.code?{game:GAMES[d.game]?d.game:'sky',code:String(d.code).slice(0,80)}:null;
+  $('inviteBtn').hidden=!room;if(!room)$('invitePanel').hidden=true;
+});
+function renderInvite(){
+  var p=$('invitePanel');p.textContent='';
+  if(!room){p.hidden=true;return}
+  p.append(el('p','psub','Room code'));
+  var r1=el('div','phead'),ci=el('input','rc'),cb=el('button','btn','Copy code');
+  ci.readOnly=true;ci.value=room.code;ci.onfocus=function(){ci.select()};cb.onclick=function(){copyText(room.code,cb)};
+  r1.append(ci,cb);p.append(r1,el('p','psub','Send it to a friend'));
+  var ks=Object.keys(P.fr);
+  if(P.state!=='on')p.append(el('p','psub','Friend chat is not connected here. Copy the code and send it yourself.'));
+  else if(!ks.length)p.append(el('p','psub','Add friends in the Friends tab first.'));
+  ks.forEach(function(k){
+    var on=P.conns[k]&&P.conns[k].open,r=el('div','frow'),t=el('span','fn',P.fr[k]),b=el('button','btn pink','Invite');
+    t.append(el('small','',on?'Online':'Offline'));b.disabled=!on;
+    b.onclick=function(){
+      if(psend(k,{type:'invite',code:room.code,game:room.game})){padd(k,{text:room.code,invite:true,game:room.game,mine:true,time:Date.now()});b.textContent='Sent';b.disabled=true}
+      else b.textContent='Offline';
+    };
+    r.append(el('span','ava',P.fr[k][0].toUpperCase()),t,b);p.append(r);
+  });
+}
+$('inviteBtn').onclick=function(){var p=$('invitePanel');if(p.hidden){renderInvite();p.hidden=false}else p.hidden=true};
+
+/* ---------- theme music (generated in the browser, no audio files) ---------- */
+var Music=(function(){
+  var ac,master,busC,busH,noise,shape,timer,mode='chill',want='chill',step=0,next=0,started=false,on=sget('skyport_music')!=='off';
+  var N=function(m){return 440*Math.pow(2,(m-69)/12)};
+  var CHILL=[{b:45,n:[57,60,64,67,71]},{b:41,n:[53,57,60,64]},{b:48,n:[52,55,59,64]},{b:43,n:[55,59,62,64]}];
+  var HARD=[45,45,41,43],ARP=[0,7,12,15,12,7,19,15];
+  function label(){['muteBtn','muteBtn2'].forEach(function(i){var b=$(i);if(b)b.textContent='Music: '+(on?'on':'off')})}
+  function init(){
+    var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+    ac=new AC();var comp=ac.createDynamicsCompressor();
+    master=ac.createGain();master.gain.value=on?0.42:0;
+    busC=ac.createGain();busH=ac.createGain();busC.gain.value=1;busH.gain.value=0;
+    busC.connect(master);busH.connect(master);master.connect(comp);comp.connect(ac.destination);
+    var len=ac.sampleRate,b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);
+    for(var i=0;i<len;i++)d[i]=Math.random()*2-1;noise=b;
+    shape=ac.createWaveShaper();var c=new Float32Array(256);
+    for(var j=0;j<256;j++)c[j]=Math.tanh((j/128-1)*3.5);shape.curve=c;
+    return true;
+  }
+  function env(g,t,a,dur,v){g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(0.0001,t+dur)}
+  function tone(bus,type,fr,t,dur,v,a,lp,det,dist){
+    var o=ac.createOscillator(),g=ac.createGain(),out=o;
+    o.type=type;o.frequency.value=fr;if(det)o.detune.value=det;env(g,t,a||0.01,dur,v);
+    if(lp){var f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;out.connect(f);out=f}
+    if(dist){var w=ac.createWaveShaper();w.curve=shape.curve;out.connect(w);out=w}
+    out.connect(g);g.connect(bus);o.start(t);o.stop(t+dur+0.05);
+  }
+  function hit(bus,t,dur,v,hp,lp){
+    var s=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
+    s.buffer=noise;f.type=hp?'highpass':'lowpass';f.frequency.value=hp||lp;
+    env(g,t,0.002,dur,v);s.connect(f);f.connect(g);g.connect(bus);s.start(t);s.stop(t+dur+0.05);
+  }
+  function kick(bus,t,v,hard){
+    var o=ac.createOscillator(),g=ac.createGain(),out=o;o.type='sine';
+    o.frequency.setValueAtTime(hard?180:120,t);o.frequency.exponentialRampToValueAtTime(42,t+(hard?0.13:0.2));
+    env(g,t,0.003,hard?0.28:0.36,v);
+    if(hard){var w=ac.createWaveShaper();w.curve=shape.curve;out.connect(w);out=w}
+    out.connect(g);g.connect(bus);o.start(t);o.stop(t+0.42);
+  }
+  function chill(t,st,sd){
+    var p=st%64,bar=Math.floor(p/16),s=p%16,ch=CHILL[bar];
+    if(s===0){
+      ch.n.forEach(function(n,i){tone(busC,'triangle',N(n),t,sd*17,0.045,0.7,1300,i*3-6)});
+      tone(busC,'sine',N(ch.b),t,sd*7,0.24,0.02);
+      tone(busC,'sine',N(ch.b),t+sd*10,sd*4,0.16,0.02);
+    }
+    if(s===0||s===8)kick(busC,t,0.5,false);
+    if(s===11)kick(busC,t,0.22,false);
+    if(s===4||s===12)hit(busC,t,0.13,0.06,null,2600);
+    if(s%4===2)hit(busC,t,0.05,0.035,8000);
+    if(s%2===0&&Math.random()<0.5){
+      var n=ch.n[Math.floor(Math.random()*ch.n.length)]+12;
+      tone(busC,'sine',N(n),t,1.1,0.07,0.006,3200);
+      tone(busC,'triangle',N(n),t,0.5,0.025,0.006,2200);
+    }
+  }
+  function hard(t,st,sd){
+    var p=st%64,bar=Math.floor(p/16),s=p%16,root=HARD[bar];
+    if(s%4===0)kick(busH,t,0.95,true);
+    if(s%4===2)tone(busH,'sawtooth',N(root),t,sd*1.9,0.2,0.003,520,0,true);
+    if(s%4===3)tone(busH,'square',N(root-12),t,sd*0.9,0.12,0.003,260);
+    if(s===4||s===12){hit(busH,t,0.18,0.3,1800);tone(busH,'triangle',190,t,0.1,0.2,0.002)}
+    hit(busH,t,0.03,s%2?0.06:0.11,9000);
+    tone(busH,'sawtooth',N(root+24+ARP[s%8]),t,sd*0.95,0.06,0.002,3000,s%2?7:-7);
+    if(s===0){[0,7,12].forEach(function(i){tone(busH,'sawtooth',N(root+12+i),t,sd*3,0.08,0.003,3600,0,true)})}
+    if(bar===3&&s>=8)hit(busH,t,sd*2,0.05+(s-8)*0.012,3000+(s-8)*500);
+  }
+  function sched(){
+    if(!ac||ac.state!=='running')return;
+    if(next<ac.currentTime)next=ac.currentTime+0.05;
+    while(next<ac.currentTime+0.2){
+      var h=mode==='hard',sd=h?60/172/4:60/74/4;
+      if(h)hard(next,step,sd);else chill(next,step,sd);
+      step++;next+=sd;
+    }
+  }
+  function apply(){
+    if(!ac||mode===want)return;
+    mode=want;step=0;next=ac.currentTime+0.08;
+    busC.gain.setTargetAtTime(mode==='chill'?1:0,ac.currentTime,0.35);
+    busH.gain.setTargetAtTime(mode==='hard'?0.9:0,ac.currentTime,0.25);
+  }
+  function setOn(v){
+    on=v;sset('skyport_music',on?'on':'off');label();
+    if(master)master.gain.setTargetAtTime(on?0.42:0,ac.currentTime,0.1);
+    if(on&&ac&&ac.state==='suspended')ac.resume();
+  }
+  document.addEventListener('visibilitychange',function(){if(!ac)return;if(document.hidden)ac.suspend();else ac.resume()});
+  ['muteBtn','muteBtn2'].forEach(function(i){$(i).onclick=function(){setOn(!on)}});label();
+  return{
+    start:function(){
+      if(started){if(ac&&ac.state==='suspended')ac.resume();return}
+      if(!init())return;started=true;ac.resume();
+      timer=setInterval(sched,30);
+      busC.gain.value=1;busH.gain.value=0;
+      if(want==='hard'){mode='chill';apply()}
+    },
+    set:function(m){want=m;apply()},
+    duck:function(d){if(master)master.gain.setTargetAtTime(d?0.08:(on?0.42:0),ac.currentTime,0.15)}
+  };
+})();
+
+/* ---------- wiring ---------- */
+document.documentElement.classList.toggle('reduce-motion',sget('skyport_reduce_motion')==='on');
+$('enterBtn').onclick=function(){$('enter').hidden=true;$('app').hidden=false;renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime()};
+document.querySelectorAll('.side button').forEach(function(b){b.onclick=function(){view=b.dataset.go;render()}});
+$('q').oninput=function(){view='home';render()};
+
+$('dailyRewardClose').onclick=closeDailyRewardModal;
+$('dailyRewardModal').onclick=function(e){if(e.target===$('dailyRewardModal'))closeDailyRewardModal()};
+$('dailyClaimButton').onclick=claimDailyRewardFromUI;
+$('dailyRestoreButton').onclick=restoreDailyRewardFromUI;
+})();
+</script>
+
+
+
+</body>
+</html>

@@ -1,30 +1,23 @@
-CAPRI WINDOW COMPANION — CHROME EXTENSION
-========================================
+SKYPORT LITE — SKYCHAT OWNER EDITION
 
-WHAT IT DOES
-- Opens CAPRI's built-in Neon Runner in a separate Chrome popup window.
-- The built-in Autopilot can play Neon Runner by detecting obstacles and jumping.
-- Opens common websites in new tabs and accepts a normal website URL.
-- Provides simple arrow/space key taps to the active web tab for games that accept synthetic browser keyboard events.
+Open index.html in Chrome. Keep the games folder beside index.html; the homepage loads each game when you select it.
 
-IMPORTANT LIMITS
-- This is a Chrome extension, not a GitHub Pages website. GitHub Pages cannot control other tabs or open OS-level desktop windows.
-- Autopilot currently plays the included Neon Runner only. It is not a universal AI player.
-- Some external games ignore synthetic key events, require a real key press, use pointer lock, or prohibit automation. The key buttons may not work in those games.
-- It cannot control native Chromebook/PC games or read private account information.
-- No API key is required; the built-in game and controls run locally.
+The OWNER tag is shown after the Skyport username "mika" signs in and unlocks the existing Admin Panel. Other admin accounts retain the regular ADMIN tag. The Owner Panel adds Game Moderation controls to ban a username from one game or all games, remove bans, and kick a player from an active game. Other admin accounts retain the regular ADMIN tag and coin tools.
 
-INSTALL ON CHROME / CHROMEBOOK
-1. Extract this ZIP into a normal folder (for example, Downloads/Capri_Window_Companion).
-2. Open chrome://extensions in Chrome.
-3. Turn on Developer mode if your device allows it.
-4. Click Load unpacked.
-5. Select the extracted Capri_Window_Companion folder (the folder containing manifest.json).
-6. Pin CAPRI from Chrome's Extensions menu for easy access.
-7. Click the CAPRI extension icon, then click OPEN CAPRI GAME WINDOW.
+Settings > Key opens the separate SkyChat window. The access phrase is:
 
-IF YOUR CHROMEBOOK IS SCHOOL-MANAGED
-Your administrator may block Developer mode or unpacked extensions. Do not try to bypass those restrictions; ask the school administrator whether this extension is allowed.
+mikaisthebestintheworldbutjesusisevenbetter
 
-PRIVACY
-The extension has no remote server and does not transmit browsing information. It only opens URLs you choose and, when you click a key button, attempts to send that key event to the active normal web tab.
+The phrase opens SkyChat only; it does not grant admin or owner permissions. Because this is a downloadable client-side HTML app, the phrase is an app-level gate rather than strong security. Do not use it as an account password.
+
+Owner moderation writes records to the shared gameModeration collection when the shared database is available. Bans are checked before a game loads and active games listen for kick notices. If the shared database is unavailable, moderation records only apply in that browser. For tamper-proof moderation, database security rules must restrict writes to the owner account; client-side checks alone can be bypassed.
+
+SkyChat reuses Skyport's username-based friend system and peer-to-peer chat. Voice/video calls require internet access, HTTPS/secure browser context, and camera/microphone permissions. Both people must be signed in, friends, and online.
+
+This edition contains eight separate game HTML files in games/.
+
+Candy Clicker added: open Skyport and choose Candy Clicker on the homepage. It includes endless candy-funded upgrades and a Skyport Coins Upgrade Hall.
+
+
+LEADERBOARDS
+Each of the nine games now submits a best score to its own Skyport leaderboard. Open a game's details page or press the Leaderboard button in the game toolbar. Shared global rankings require Skyport's database connection; without it, the leaderboard falls back to scores saved in this browser. Scores are best-per-player records, not real-time match scores.
