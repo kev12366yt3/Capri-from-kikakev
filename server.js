@@ -4,9 +4,11 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { exec } = require('child_process');
 
-const HOST = process.env.HOST || '127.0.0.1';
-const PORT = Number(process.env.PORT || 4173);
+const HOST = process.env.HOST || '0.0.0.0';
+const PREFERRED_PORT = Number(process.env.PORT || 4173);
+let port = PREFERRED_PORT;
 const DATA_DIR = process.env.SKYPORT_DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'skyport.json');
 const OWNER_ACCESS_CODE = process.env.OWNER_ACCESS_CODE || 'mikaisthebestandsoiseli';
@@ -241,6 +243,10 @@ async function handleApi(req, res, db, pathname) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const db = readDb();
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    json(res, 200, { ok: true, service: 'skyport', ownerAccessAvailable: true });
+    return;
+  }
   if (url.pathname.startsWith('/api/')) {
     try {
       await handleApi(req, res, db, url.pathname);
@@ -269,6 +275,30 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`Skyport owner server listening at http://${HOST}:${PORT}`);
-});
+function openLocalBrowser(url) {
+  if (process.env.OPEN_BROWSER === 'false') return;
+  let command;
+  if (process.platform === 'darwin') command = `open "${url}"`;
+  else if (process.platform === 'win32') command = `start "" "${url}"`;
+  else command = `xdg-open "${url}" >/dev/null 2>&1 &`;
+  exec(command, () => {});
+}
+
+function start(portToTry) {
+  server.once('error', (error) => {
+    if (error.code === 'EADDRINUSE' && portToTry < PREFERRED_PORT + 20) {
+      start(portToTry + 1);
+      return;
+    }
+    console.error(`Could not start Skyport: ${error.message}`);
+    process.exit(1);
+  });
+  server.listen(portToTry, HOST, () => {
+    port = portToTry;
+    const url = `http://localhost:${port}/#owner-access`;
+    console.log(`Skyport is ready. OWNER ACCESS: ${url}`);
+    openLocalBrowser(url);
+  });
+}
+
+start(port);

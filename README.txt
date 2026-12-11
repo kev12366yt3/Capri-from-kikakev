@@ -48,7 +48,8 @@ coin, ban or kick privileges.
 
 OWNER ACCESS BACKEND
 Run the secure Node server with: npm start
-Then open http://localhost:4173.
+This starts Skyport and automatically opens the OWNER ACCESS screen at
+http://localhost:4173/#owner-access.
 
 The OWNER code is verified only by server.js. Set OWNER_ACCESS_CODE in the
 server environment for deployment instead of relying on the local fallback.

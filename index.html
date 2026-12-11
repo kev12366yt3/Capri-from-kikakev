@@ -2126,6 +2126,14 @@ var Music=(function(){
 /* ---------- wiring ---------- */
 document.documentElement.classList.toggle('reduce-motion',sget('skyport_reduce_motion')==='on');
 $('enterBtn').onclick=async function(){$('enter').hidden=true;$('app').hidden=false;await loadBackendSession();renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime()};
+async function openOwnerAccessFromUrl(){
+  if(location.hash.toLowerCase()!== '#owner-access')return;
+  $('enter').hidden=true;$('app').hidden=false;
+  await loadBackendSession();
+  view='owner-access';renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime();
+}
+window.addEventListener('hashchange',openOwnerAccessFromUrl);
+openOwnerAccessFromUrl();
 document.querySelectorAll('.side button').forEach(function(b){b.onclick=function(){view=b.dataset.go;render()}});
 $('q').oninput=function(){view='home';render()};
 
