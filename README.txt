@@ -1,23 +1,61 @@
-SKYPORT LITE — SKYCHAT OWNER EDITION
+SKYPORT
 
-Open index.html in Chrome. Keep the games folder beside index.html; the homepage loads each game when you select it.
+This repository is ready for static hosting on GitHub Pages. Open index.html
+to use the homepage. All nine games are separate HTML files inside the
+games/ folder:
 
-The OWNER tag is shown after the Skyport username "mika" signs in and unlocks the existing Admin Panel. Other admin accounts retain the regular ADMIN tag. The Owner Panel adds Game Moderation controls to ban a username from one game or all games, remove bans, and kick a player from an active game. Other admin accounts retain the regular ADMIN tag and coin tools.
+- games/sky-battle.html
+- games/aura-farm.html
+- games/nextbot-maze.html
+- games/motorbike-tag.html
+- games/dragonfall.html
+- games/jupiter-2011.html
+- games/territorial-conquest.html
+- games/goku-vs-jiren.html
+- games/candy-clicker.html
 
-Settings > Key opens the separate SkyChat window. The access phrase is:
+GITHUB PAGES
+1. Push this repository to GitHub.
+2. Open the repository on GitHub.
+3. Open Settings, then Pages.
+4. Under "Build and deployment", select Source: Deploy from a branch.
+5. Choose branch: main and folder: /(root).
+6. Save and wait for GitHub to publish the site.
 
-mikaisthebestintheworldbutjesusisevenbetter
+A ZIP file is not required. GitHub Pages serves index.html and the games/
+folder directly. Relative game paths are case-sensitive.
 
-The phrase opens SkyChat only; it does not grant admin or owner permissions. Because this is a downloadable client-side HTML app, the phrase is an app-level gate rather than strong security. Do not use it as an account password.
+FEATURES
+- Nine games remain available on the homepage.
+- Settings, Owner tag, Admin Panel, SkyChat key entry and Mobile Friendly
+  mode remain available.
+- Sky Coins, unlimited upgrade halls, Candy Clicker upgrades and game
+  leaderboards use browser storage unless a shared database is configured.
+- Browser rooms and PeerJS are supported for peer-to-peer play. Voice and
+  video require HTTPS, internet access and camera/microphone permission.
 
-Owner moderation writes records to the shared gameModeration collection when the shared database is available. Bans are checked before a game loads and active games listen for kick notices. If the shared database is unavailable, moderation records only apply in that browser. For tamper-proof moderation, database security rules must restrict writes to the owner account; client-side checks alone can be bypassed.
+BACKEND LIMITATIONS
+GitHub Pages is static. It cannot provide secure accounts, server-side
+owner/admin authorization, private moderation, trusted coin balances,
+shared leaderboards or authoritative multiplayer.
 
-SkyChat reuses Skyport's username-based friend system and peer-to-peer chat. Voice/video calls require internet access, HTTPS/secure browser context, and camera/microphone permissions. Both people must be signed in, friends, and online.
+For production, a server/database and authentication service are required.
+The static admin password and SkyChat access phrase in this code are app
+level gates only. They are public to anyone who downloads the HTML and must
+not be used as passwords or treated as secure authorization. Configure
+server-side rules and authenticated APIs before granting real owner, admin,
+coin, ban or kick privileges.
 
-This edition contains eight separate game HTML files in games/.
+OWNER ACCESS BACKEND
+Run the secure Node server with: npm start
+Then open http://localhost:4173.
 
-Candy Clicker added: open Skyport and choose Candy Clicker on the homepage. It includes endless candy-funded upgrades and a Skyport Coins Upgrade Hall.
+The OWNER code is verified only by server.js. Set OWNER_ACCESS_CODE in the
+server environment for deployment instead of relying on the local fallback.
+For example:
+  OWNER_ACCESS_CODE='replace-with-a-private-code' npm start
 
-
-LEADERBOARDS
-Each of the nine games now submits a best score to its own Skyport leaderboard. Open a game's details page or press the Leaderboard button in the game toolbar. Shared global rankings require Skyport's database connection; without it, the leaderboard falls back to scores saved in this browser. Scores are best-per-player records, not real-time match scores.
+The backend creates data/skyport.json, uses HttpOnly/SameSite session cookies,
+stores roles against authenticated account IDs, and rejects OWNER-only API
+actions without an OWNER session. GitHub Pages alone cannot enforce these
+permissions; deploy server.js on a Node-compatible host for real security.
