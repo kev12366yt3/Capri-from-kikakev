@@ -11,7 +11,7 @@ const PREFERRED_PORT = Number(process.env.PORT || 4173);
 let port = PREFERRED_PORT;
 const DATA_DIR = process.env.SKYPORT_DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'skyport.json');
-const OWNER_ACCESS_CODE = process.env.OWNER_ACCESS_CODE || 'mikaisthebestandsoiseli';
+const OWNER_ACCESS_CODE = process.env.OWNER_ACCESS_CODE || 'kikakevisthebest';
 const SESSION_COOKIE = 'skyport_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
