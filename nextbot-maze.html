@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>
+(function(){
+  'use strict';
+  var seed = {};
+  try { seed = JSON.parse(window.name || '{}') || {}; } catch (_) { seed = {}; }
+  window.__SKYPORT_STARTUP = seed;
+  window.__SKYPORT_GAME_UPGRADES = seed.upgrades || { gameId: '', levels: {}, effects: {} };
+  var pending = Object.create(null), listeners = Object.create(null), nextId = 0;
+  function rpc(method, args) {
+    return new Promise(function(resolve, reject) {
+      var id = 'sp_' + (++nextId) + '_' + Date.now();
+      var timer = setTimeout(function(){ delete pending[id]; reject(new Error('Skyport connection timed out. Reopen the game and try again.')); }, 15000);
+      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      try { window.parent.postMessage({ sp: 'skyport-rpc', id: id, method: method, args: args || [] }, '*'); }
+      catch (e) { clearTimeout(timer); delete pending[id]; reject(e); }
+    });
+  }
+  window.addEventListener('message', function(event){
+    var d = event.data || {};
+    if (d.sp === 'skyport-rpc-result' && pending[d.id]) {
+      var p = pending[d.id]; clearTimeout(p.timer); delete pending[d.id];
+      if (d.ok) p.resolve(d.result); else p.reject(new Error(d.error || 'Skyport request failed.'));
+    } else if (d.sp === 'skyport-rpc-event' && listeners[d.token]) {
+      try { listeners[d.token](d.payload); } catch (_) {}
+    } else if (d.sp === 'skyport-init') {
+      seed = Object.assign(seed, d);
+      window.__SKYPORT_STARTUP = seed;
+      if (d.upgrades) window.__SKYPORT_GAME_UPGRADES = d.upgrades;
+      applySkyportStartup();
+    }
+  });
+  var bridge = {};
+    bridge.getMotorbikeState = function(){ return rpc('getMotorbikeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyMotorbikeUpgrade = function(){ return rpc('buyMotorbikeUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardMotorbikeCoins = function(){ return rpc('awardMotorbikeCoins', Array.prototype.slice.call(arguments)); };
+  bridge.getGokuUpgradeState = function(){ return rpc('getGokuUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyGokuUpgrade = function(){ return rpc('buyGokuUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.getAuraFarmShopState = function(){ return rpc('getAuraFarmShopState', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmMeditationUpgrade = function(){ return rpc('buyAuraFarmMeditationUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmSkin = function(){ return rpc('buyAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.equipAuraFarmSkin = function(){ return rpc('equipAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.saveAuraFarmProgress = function(){ return rpc('saveAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.setAuraFarmAdminMultiplier = function(){ return rpc('setAuraFarmAdminMultiplier', Array.prototype.slice.call(arguments)); };
+  bridge.resetAuraFarmProgress = function(){ return rpc('resetAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.getTerritorialUpgradeState = function(){ return rpc('getTerritorialUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyTerritorialUpgrade = function(){ return rpc('buyTerritorialUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardTerritorialWin = function(){ return rpc('awardTerritorialWin', Array.prototype.slice.call(arguments)); };
+  bridge.submitGameLeaderboardScore = function(){ return rpc('submitGameLeaderboardScore', Array.prototype.slice.call(arguments)); };
+  bridge.send = function(){ return rpc('send', Array.prototype.slice.call(arguments)); };
+  bridge.broadcast = function(){ return rpc('broadcast', Array.prototype.slice.call(arguments)); };
+  bridge.invite = function(){ return rpc('invite', Array.prototype.slice.call(arguments)); };
+
+  bridge.user = function(){ return String(seed.username || 'Player').slice(0,16); };
+  bridge.friends = function(){ return Array.isArray(seed.friends) ? seed.friends : []; };
+  bridge.isAuraFarmAdmin = function(){ return !!seed.isAdmin; };
+  bridge.subscribe = function(fn){
+    if (typeof fn !== 'function') return function(){};
+    var token = 'sub_' + (++nextId) + '_' + Date.now();
+    listeners[token] = fn;
+    rpc('__subscribe', [token]).catch(function(){});
+    return function(){ delete listeners[token]; rpc('__unsubscribe', [token]).catch(function(){}); };
+  };
+  window.SkyportAuraFarmBridge = bridge;
+  function applySkyportStartup(){
+    var n = String(seed.username || '').slice(0,16), code = String(seed.joinCode || '').trim();
+    if (n) { var name = document.getElementById('mp-name'); if (name) name.value = n; }
+    if (!code) return;
+    var tries = 0;
+    (function joinWhenReady(){
+      if (typeof window.autoJoin === 'function') { try { window.autoJoin(code); } catch (_) {} return; }
+      if (document.getElementById('mp-room') && document.getElementById('mp-join')) {
+        var room = document.getElementById('mp-room'), join = document.getElementById('mp-join');
+        room.value = code; join.click(); return;
+      }
+      if (++tries < 60) setTimeout(joinWhenReady, 100);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySkyportStartup, { once: true });
+  else setTimeout(applySkyportStartup, 0);
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Mossy Ruins Nextbot Chase - 2P Split-Screen</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0a0c0a;
+    color: #e4ece4;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    image-rendering: pixelated;
+  }
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(16, 24, 18, 0.88) 0%, rgba(5, 8, 6, 0.96) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    z-index: 20;
+    padding: 20px;
+    text-align: center;
+    overflow-y: auto;
+  }
+
+  .hidden { display: none !important; }
+  h1 {
+    font-size: clamp(1.8rem, 3.5vw, 3rem);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #8ee89a;
+    text-shadow: 0 0 20px rgba(72, 187, 100, 0.45);
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    color: #9cb39e;
+    font-size: 0.95rem;
+    margin-bottom: 18px;
+  }
+  .panel {
+    background: rgba(20, 28, 22, 0.9);
+    border: 1px solid rgba(110, 175, 120, 0.3);
+    border-radius: 12px;
+    padding: 18px 24px;
+    max-width: 720px;
+    width: 100%;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+  }
+  .grid-opts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+    text-align: left;
+  }
+  label {
+    display: block;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #8ab890;
+    margin-bottom: 5px;
+  }
+  select, input[type="file"] {
+    width: 100%;
+    background: #101712;
+    color: #e4ece4;
+    border: 1px solid #35523b;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 0.9rem;
+  }
+  .controls-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    background: rgba(10, 15, 11, 0.75);
+    border: 1px solid rgba(90, 140, 100, 0.22);
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 16px;
+    font-size: 0.85rem;
+    text-align: left;
+  }
+  .p-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.75rem;
+    margin-bottom: 4px;
+  }
+  .p1-badge { background: #1e4d78; color: #8fd3ff; }
+  .p2-badge { background: #6e351a; color: #ffbe8f; }
+  .key {
+    display: inline-block;
+    background: #1d2920;
+    border: 1px solid #44664b;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-family: monospace;
+    font-size: 0.8rem;
+    color: #c9f2ce;
+  }
+  .btn-start {
+    background: linear-gradient(135deg, #2e8b46, #1e6330);
+    color: #fff;
+    border: 1px solid #59c975;
+    border-radius: 8px;
+    padding: 12px 34px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .btn-start:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0 22px rgba(89, 201, 117, 0.5);
+  }
+  .mode-row {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 6px 0 4px;
+  }
+  .mode-card {
+    width: 250px;
+    background: rgba(20, 28, 22, 0.92);
+    border: 2px solid rgba(110, 175, 120, 0.35);
+    border-radius: 14px;
+    padding: 22px 18px;
+    color: #e4ece4;
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+  }
+  .mode-card:hover, .mode-card:focus-visible {
+    transform: translateY(-3px);
+    border-color: #59c975;
+    box-shadow: 0 0 26px rgba(89, 201, 117, 0.45);
+    outline: none;
+  }
+  .mode-card .mode-icon { font-size: 2.4rem; height: 3rem; line-height: 3rem; margin-bottom: 8px; letter-spacing: 6px; }
+  .mode-card .mode-title {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #8ee89a;
+    margin-bottom: 6px;
+  }
+  .mode-card .mode-desc { font-size: 0.82rem; color: #9cb39e; line-height: 1.45; }
+  .btn-back {
+    background: transparent;
+    color: #9cb39e;
+    border: 1px solid #35523b;
+    border-radius: 8px;
+    padding: 10px 22px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-right: 10px;
+  }
+  .btn-back:hover { color: #e4ece4; border-color: #59c975; }
+  #roomCode { width: 100%; background: transparent; border: 0; text-align: center; font-size: 2rem; font-weight: 800; letter-spacing: 6px; color: #8ee89a; user-select: text; -webkit-user-select: text; cursor: text; outline: 0; }
+  .btn-start:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+  .nt { font-weight: 800; color: #8ee89a; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; font-size: 1.1rem; }
+  #joinCode { width: 100%; background: #101712; color: #e4ece4; border: 1px solid #35523b; border-radius: 6px; padding: 10px; font-size: 1.3rem; letter-spacing: 6px; text-align: center; text-transform: uppercase; margin-bottom: 12px; user-select: text; -webkit-user-select: text; }
+  #hudTop {
+    position: fixed;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    background: rgba(10, 15, 11, 0.78);
+    border: 1px solid rgba(110, 175, 120, 0.35);
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    pointer-events: none;
+  }
+  #hudTop span b { color: #8ee89a; }
+  .preview-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    background: rgba(12, 18, 14, 0.7);
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(110, 175, 120, 0.2);
+  }
+  #spritePreview {
+    width: 48px;
+    height: 48px;
+    border-radius: 6px;
+    border: 1px solid #59c975;
+    object-fit: cover;
+    background: #000;
+  }
+</style>
+
+<style id="skyport-ultra-visual-polish">
+html,body{background:#070b16!important}
+canvas{filter:saturate(1.10) contrast(1.045) brightness(1.012);image-rendering:auto}
+button{transition:filter .14s ease,transform .14s ease,box-shadow .14s ease}
+button:not(:disabled):hover{filter:brightness(1.12) saturate(1.12);transform:translateY(-1px)}
+button:disabled{filter:saturate(.55);opacity:.6}
+:focus-visible{outline:2px solid #8deaff!important;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  .panel,.menu,.modal,.overlay,.settings-box{box-shadow:0 12px 34px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.055)}
+}
+</style>
+
+
+<style id="skyport-motion-polish">
+@keyframes skyportSoftEnter{from{opacity:.0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skyportGlowBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
+button{transition:transform .14s ease,filter .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975)}
+#menu,#overlay,#screen,#startScreen,#titleScreen,#setupScreen{animation:skyportSoftEnter .35s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hudTop" class="hidden">
+  <span>FPS: <b id="fpsVal">60</b></span>
+  <span>TIME: <b id="timeVal">0.0s</b></span>
+  <span>CHASERS: <b id="botCountHud">10</b></span>
+  <span>SURVIVORS: <b id="runnerCountHud">10 / 10</b></span>
+  <span><b class="key">C</b> Rearview</span>
+  <span><b class="key">Tab</b> Radar</span>
+</div>
+
+<div id="menuScreen" class="overlay">
+  <h1>Mossy Ruins Nextbot Chase</h1>
+  <div class="subtitle">Choose how you want to play</div>
+  <div class="mode-row">
+    <button class="mode-card" id="mode1Btn">
+      <div class="mode-icon">&#128100;</div>
+      <div class="mode-title">1 Player</div>
+      <div class="mode-desc">Solo run on a full screen. Look with the <b>mouse</b>, move with <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>.</div>
+    </button>
+    <button class="mode-card" id="mode2Btn">
+      <div class="mode-icon">&#128100;&#128100;</div>
+      <div class="mode-title">2 Players</div>
+      <div class="mode-desc">Local split-screen co-op. Player 1 on the left, Player 2 on the right.</div>
+    </button>
+  </div>
+</div>
+
+<div id="how2Screen" class="overlay hidden">
+  <h1>2 Players</h1>
+  <div class="subtitle">How do you want to play?</div>
+  <div class="mode-row">
+    <button class="mode-card" id="modeKbBtn">
+      <div class="mode-icon">&#9000;</div>
+      <div class="mode-title">Same keyboard</div>
+      <div class="mode-desc">Both players on this device with a split screen. Player 1 uses <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>, Player 2 uses the arrow keys.</div>
+    </button>
+    <button class="mode-card" id="modeNetBtn">
+      <div class="mode-icon">&#127760;</div>
+      <div class="mode-title">Separately</div>
+      <div class="mode-desc">Each player on their own device with their own screen and controls. Join with a room code.</div>
+    </button>
+  </div>
+  <div style="margin-top:18px"><button class="btn-back" id="how2BackBtn">&larr; Back</button></div>
+</div>
+
+<div id="netScreen" class="overlay hidden">
+  <h1>Play Separately</h1>
+  <div class="subtitle">Create a room and share the code, or join your friend's room.</div>
+  <div class="mode-row">
+    <div class="panel" style="max-width:260px">
+      <div class="nt">Create a room</div>
+      <p class="mode-desc" style="margin:0 0 14px;font-size:.82rem;color:#9cb39e">You are Player 1 and pick the settings.</p>
+      <button class="btn-start" id="netCreateBtn">Create room</button>
+    </div>
+    <div class="panel" style="max-width:260px">
+      <div class="nt">Join a room</div>
+      <input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Room code">
+      <button class="btn-start" id="joinBtn">Join</button>
+    </div>
+  </div>
+  <div class="subtitle" id="netMsg" style="margin-top:14px;min-height:1.4em"></div>
+  <button class="btn-back" id="netBackBtn" style="margin:0">&larr; Back</button>
+</div>
+
+<div id="startScreen" class="overlay hidden">
+  <h1>Mossy Ruins Nextbot Chase</h1>
+  <div class="subtitle" id="setupSub">2-Player Split-Screen 3D Raycasting Survival</div>
+  <div class="panel">
+    <div id="netBox" class="hidden" style="background:rgba(10,15,11,.75);border:1px solid rgba(110,175,120,.3);border-radius:8px;padding:12px;margin-bottom:14px;text-align:center">
+      <label>Room code (share it with your friend)</label>
+      <input id="roomCode" readonly value="..." aria-label="Room code" onfocus="this.select()">
+      <button class="btn-back" id="copyCode" style="margin:8px 0 0">Copy code</button>
+      <div id="netStatus" style="font-size:.85rem;color:#9cb39e;margin-top:4px"></div>
+    </div>
+    <div class="preview-row">
+      <canvas id="spritePreview" width="64" height="64"></canvas>
+      <div style="flex:1; text-align:left;">
+        <label for="faceUpload">Custom Nextbot Face (Optional)</label>
+        <input type="file" id="faceUpload" accept="image/*">
+      </div>
+    </div>
+
+    <div class="grid-opts">
+      <div>
+        <label for="mazeSize">Maze Size (Multi-Loop)</label>
+        <select id="mazeSize">
+          <option value="25">Large (25 x 25)</option>
+          <option value="33" selected>Giant (33 x 33)</option>
+          <option value="41">Massive (41 x 41)</option>
+        </select>
+      </div>
+      <div>
+        <label for="nextbotCount">Number of Nextbots: <b id="nextbotCountValue">10</b> / 100</label>
+        <input id="nextbotCount" type="range" min="1" max="100" step="1" value="10" style="width:100%;accent-color:#78d68a">
+        <div style="font-size:.72rem;color:#9cb39e;margin-top:5px">These are the monster chasers. Set the survivor count separately.</div>
+      </div>
+      <div>
+        <label for="survivorCount">Number of survivor bots: <b id="survivorCountValue">10</b> / 100</label>
+        <input id="survivorCount" type="range" min="0" max="100" step="1" value="10" style="width:100%;accent-color:#55c9ff">
+        <div style="font-size:.72rem;color:#9cb39e;margin-top:5px">These are AI runners: they move through the maze, try to escape, and get chased by the Nextbots.</div>
+      </div>
+      <div>
+        <label for="difficulty">Nextbot Speed</label>
+        <select id="difficulty">
+          <option value="2.3">Normal</option>
+          <option value="2.8" selected>Fast (Tense)</option>
+          <option value="3.3">Nightmare</option>
+        </select>
+      </div>
+      <div>
+        <label for="resScale">Render Resolution (FPS)</label>
+        <select id="resScale">
+          <option value="0.82">Ultra Sharp</option>
+          <option value="0.68" selected>Balanced Sharp (Recommended)</option>
+          <option value="0.50">Max Performance</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="controls-box" id="controls1P" style="grid-template-columns: 1fr;">
+      <div>
+        <span class="p-badge p1-badge">PLAYER 1 (FULL SCREEN)</span><br>
+        Look / turn: move the <b>mouse</b> (cursor locks in; <span class="key">Esc</span> to release)<br>
+        Move: <span class="key">W</span> forward, <span class="key">S</span> back<br>
+        Strafe: <span class="key">A</span> left, <span class="key">D</span> right (relative to where you look)<br>
+        Sprint: <span class="key">Shift</span> &nbsp; Backup turn keys: <span class="key">Q</span> / <span class="key">E</span> or <span class="key">Left</span> / <span class="key">Right</span>
+      </div>
+    </div>
+
+    <div class="controls-box" id="controls2P">
+      <div>
+        <span class="p-badge p1-badge">PLAYER 1 (LEFT SCREEN)</span><br>
+        Move: <span class="key">W</span> forward / <span class="key">S</span> back<br>
+        Turn: <span class="key">A</span> left / <span class="key">D</span> right &nbsp; Sprint: <span class="key">L-Shift</span>
+      </div>
+      <div>
+        <span class="p-badge p2-badge">PLAYER 2 (RIGHT SCREEN)</span><br>
+        Move: <span class="key">Up</span> forward / <span class="key">Down</span> back<br>
+        Turn: <span class="key">Left</span> / <span class="key">Right</span> &nbsp; Sprint: <span class="key">R-Shift</span> / <span class="key">Enter</span>
+      </div>
+    </div>
+
+    <div style="font-size:0.82rem; color:#9cb39e; margin-bottom:14px;" id="setupHint"></div>
+
+    <button class="btn-back" id="backBtn">&larr; Back</button>
+    <button class="btn-start" id="startBtn">Start 2-Player Chase</button>
+  </div>
+</div>
+
+<div id="pauseScreen" class="overlay hidden" style="background: rgba(5, 8, 6, 0.72); cursor: pointer;">
+  <h1>Paused</h1>
+  <div class="subtitle">Click anywhere to lock the mouse and keep playing</div>
+</div>
+
+<div id="endScreen" class="overlay hidden">
+  <h1 id="endTitle">ESCAPED!</h1>
+  <div class="subtitle" id="endSub">Player 1 reached the exit!</div>
+  <div class="panel" style="max-width:440px;">
+    <p id="endStats" style="margin-bottom:18px; line-height:1.6; color:#cde0cf;"></p>
+    <button class="btn-back" id="menuBtn">Main Menu</button>
+    <button class="btn-start" id="restartBtn">Play Again</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+  // Define the DOM helper before any menu listeners use it.
+  const $ = id => document.getElementById(id);
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Procedural 3D-relief mossy stone brick wall texture (128x128)
+  const TEX_SIZE = 192;
+  const wallTex = document.createElement('canvas');
+  wallTex.width = TEX_SIZE;
+  wallTex.height = TEX_SIZE;
+  const wCtx = wallTex.getContext('2d');
+
+  const wallTexDark = document.createElement('canvas');
+  wallTexDark.width = TEX_SIZE;
+  wallTexDark.height = TEX_SIZE;
+  const wdCtx = wallTexDark.getContext('2d');
+
+  function generateMossyBrickTexture() {
+    const heightMap = new Float32Array(TEX_SIZE * TEX_SIZE);
+    const mossMap = new Float32Array(TEX_SIZE * TEX_SIZE);
+    const speckMap = new Float32Array(TEX_SIZE * TEX_SIZE);
+
+    // Deterministic pseudo-random helper
+    let seed = 1337;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    // Build heightmap for irregular stone blocks & mortar
+    const rows = 8;
+    const rowH = TEX_SIZE / rows;
+    for (let y = 0; y < TEX_SIZE; y++) {
+      const row = Math.floor(y / rowH);
+      const localY = y % rowH;
+      const cols = (row % 2 === 0) ? 4 : 5;
+      const colW = TEX_SIZE / cols;
+      const offset = (row * 19) % TEX_SIZE;
+
+      for (let x = 0; x < TEX_SIZE; x++) {
+        const sx = (x + offset) % TEX_SIZE;
+        const localX = sx % colW;
+
+        // Mortar crevice distance
+        const edgeY = Math.min(localY, rowH - localY);
+        const edgeX = Math.min(localX, colW - localX);
+        const edge = Math.min(edgeX, edgeY);
+
+        let h = edge < 2.2 ? (edge / 2.2) * 0.35 : 0.72 + Math.min(0.28, (edge - 2.2) * 0.06);
+        // Stone surface roughness
+        h += (rand() - 0.5) * 0.14;
+        heightMap[y * TEX_SIZE + x] = Math.max(0, Math.min(1, h));
+
+        // Moss growth concentrated along mortar ledges and top edges of stones
+        const mossChance = (localY < 4.5 && edgeX > 1.5) ? 0.78 : (edge < 3.0 ? 0.45 : 0.08);
+        mossMap[y * TEX_SIZE + x] = (rand() < mossChance) ? (0.5 + rand() * 0.5) : 0;
+
+        // White mineral specks like the photo
+        speckMap[y * TEX_SIZE + x] = (rand() < 0.018 && edge > 2.5) ? 1 : 0;
+      }
+    }
+
+    // Smooth moss map slightly for velvety clumps
+    const smoothMoss = new Float32Array(TEX_SIZE * TEX_SIZE);
+    for (let y = 0; y < TEX_SIZE; y++) {
+      for (let x = 0; x < TEX_SIZE; x++) {
+        let sum = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = (x + dx + TEX_SIZE) % TEX_SIZE;
+            const ny = (y + dy + TEX_SIZE) % TEX_SIZE;
+            sum += mossMap[ny * TEX_SIZE + nx];
+          }
+        }
+        smoothMoss[y * TEX_SIZE + x] = sum / 9;
+      }
+    }
+
+    const imgLight = wCtx.createImageData(TEX_SIZE, TEX_SIZE);
+    const imgDark = wdCtx.createImageData(TEX_SIZE, TEX_SIZE);
+
+    for (let y = 0; y < TEX_SIZE; y++) {
+      for (let x = 0; x < TEX_SIZE; x++) {
+        const idx = y * TEX_SIZE + x;
+        const hC = heightMap[idx];
+        const hL = heightMap[y * TEX_SIZE + ((x - 1 + TEX_SIZE) % TEX_SIZE)];
+        const hR = heightMap[y * TEX_SIZE + ((x + 1) % TEX_SIZE)];
+        const hU = heightMap[((y - 1 + TEX_SIZE) % TEX_SIZE) * TEX_SIZE + x];
+        const hD = heightMap[((y + 1) % TEX_SIZE) * TEX_SIZE + x];
+
+        // 3D normal-style directional bump shading
+        const nx = (hL - hR) * 2.4;
+        const ny = (hU - hD) * 2.8;
+        const shade = Math.max(0.35, Math.min(1.45, 0.88 + nx * 0.45 + ny * 0.55));
+
+        // Base dark weathered basalt/granite stone color
+        let r = 46 * hC * shade + 12;
+        let g = 50 * hC * shade + 14;
+        let b = 47 * hC * shade + 13;
+
+        // Blend lush green moss on ledges
+        const m = smoothMoss[idx];
+        if (m > 0.18) {
+          const mf = Math.min(1, (m - 0.18) * 1.65);
+          const mr = (52 + 34 * shade) * (0.8 + 0.3 * hC);
+          const mg = (108 + 52 * shade) * (0.8 + 0.3 * hC);
+          const mb = (38 + 20 * shade) * (0.8 + 0.3 * hC);
+          r = r * (1 - mf) + mr * mf;
+          g = g * (1 - mf) + mg * mf;
+          b = b * (1 - mf) + mb * mf;
+        }
+
+        // White mineral flecks
+        if (speckMap[idx] > 0 && m < 0.35) {
+          r = Math.min(255, r + 95 * shade);
+          g = Math.min(255, g + 98 * shade);
+          b = Math.min(255, b + 95 * shade);
+        }
+
+        const p = idx * 4;
+        imgLight.data[p] = Math.min(255, Math.max(0, r));
+        imgLight.data[p + 1] = Math.min(255, Math.max(0, g));
+        imgLight.data[p + 2] = Math.min(255, Math.max(0, b));
+        imgLight.data[p + 3] = 255;
+
+        // Side-wall ambient occlusion variant
+        imgDark.data[p] = Math.min(255, Math.max(0, r * 0.72));
+        imgDark.data[p + 1] = Math.min(255, Math.max(0, g * 0.74));
+        imgDark.data[p + 2] = Math.min(255, Math.max(0, b * 0.72));
+        imgDark.data[p + 3] = 255;
+      }
+    }
+    wCtx.putImageData(imgLight, 0, 0);
+    wdCtx.putImageData(imgDark, 0, 0);
+  }
+  generateMossyBrickTexture();
+
+  // Nextbot sprite canvas (128x128) with crisp procedural creepy face fallback + upload support
+  const nextbotCanvas = document.createElement('canvas');
+  nextbotCanvas.width = 128;
+  nextbotCanvas.height = 128;
+  const nbCtx = nextbotCanvas.getContext('2d');
+
+  function drawDefaultNextbot() {
+    nbCtx.clearRect(0, 0, 128, 128);
+    // Cutout portrait silhouette
+    nbCtx.save();
+    nbCtx.beginPath();
+    nbCtx.ellipse(64, 66, 46, 56, 0, 0, Math.PI * 2);
+    nbCtx.clip();
+
+    const grad = nbCtx.createRadialGradient(64, 58, 10, 64, 66, 58);
+    grad.addColorStop(0, '#f2d3bd');
+    grad.addColorStop(0.7, '#c79b7e');
+    grad.addColorStop(1, '#5c3c2e');
+    nbCtx.fillStyle = grad;
+    nbCtx.fillRect(0, 0, 128, 128);
+
+    // Hair
+    nbCtx.fillStyle = '#1b1412';
+    nbCtx.beginPath();
+    nbCtx.ellipse(64, 22, 48, 26, 0, 0, Math.PI * 2);
+    nbCtx.fill();
+
+    // Uncanny wide eyes
+    nbCtx.fillStyle = '#ffffff';
+    nbCtx.beginPath();
+    nbCtx.ellipse(45, 56, 12, 9, 0, 0, Math.PI * 2);
+    nbCtx.ellipse(83, 56, 12, 9, 0, 0, Math.PI * 2);
+    nbCtx.fill();
+
+    nbCtx.fillStyle = '#111';
+    nbCtx.beginPath();
+    nbCtx.arc(45, 56, 4.5, 0, Math.PI * 2);
+    nbCtx.arc(83, 56, 4.5, 0, Math.PI * 2);
+    nbCtx.fill();
+
+    // Eyebrows
+    nbCtx.strokeStyle = '#1b1412';
+    nbCtx.lineWidth = 4;
+    nbCtx.beginPath();
+    nbCtx.moveTo(31, 44); nbCtx.lineTo(56, 47);
+    nbCtx.moveTo(97, 44); nbCtx.lineTo(72, 47);
+    nbCtx.stroke();
+
+    // Wide grin
+    nbCtx.fillStyle = '#240808';
+    nbCtx.beginPath();
+    nbCtx.ellipse(64, 88, 24, 14, 0, 0, Math.PI);
+    nbCtx.fill();
+    nbCtx.fillStyle = '#f5f5f0';
+    nbCtx.fillRect(44, 88, 40, 5);
+    nbCtx.restore();
+
+    // Sync start screen preview
+    const prev = document.getElementById('spritePreview');
+    const pCtx = prev.getContext('2d');
+    pCtx.clearRect(0, 0, 64, 64);
+    pCtx.drawImage(nextbotCanvas, 0, 0, 64, 64);
+  }
+  drawDefaultNextbot();
+
+  document.getElementById('faceUpload').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        nbCtx.clearRect(0, 0, 128, 128);
+        nbCtx.drawImage(img, 0, 0, 128, 128);
+        const prev = document.getElementById('spritePreview');
+        const pCtx = prev.getContext('2d');
+        pCtx.clearRect(0, 0, 64, 64);
+        pCtx.drawImage(nextbotCanvas, 0, 0, 64, 64);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Web Audio API proximity tension & alert
+  let audioCtx = null;
+  let osc = null;
+  let gainNode = null;
+
+  function initAudio() {
+    if (audioCtx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      osc = audioCtx.createOscillator();
+      gainNode = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 55;
+      gainNode.gain.value = 0;
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      osc.start();
+    } catch (e) {}
+  }
+
+  function updateAudio(minDist, running) {
+    if (!audioCtx || !gainNode) return;
+    if (!running) {
+      gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
+      return;
+    }
+    if (minDist < 9) {
+      const intensity = Math.pow(1 - minDist / 9, 2);
+      gainNode.gain.setTargetAtTime(intensity * 0.19, audioCtx.currentTime, 0.045);
+      osc.frequency.setTargetAtTime(48 + intensity * 142 + Math.sin(performance.now() * 0.035) * (10 + intensity * 8), audioCtx.currentTime, 0.045);
+    } else {
+      gainNode.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+    }
+  }
+
+  // Game State
+  let MAP_SIZE = 33;
+  let grid = [];
+  let exitPos = { x: 1, y: 1 };
+  let running = false;
+  let elapsedTime = 0;
+  let showRearview = true;
+  let showRadar = true;
+  let resScale = 0.68, userRes = 0.68, adaptT = 0, adaptF = 0;   // userRes = the choice from the menu; resScale adapts below it
+  let baseBotSpeed = 2.8;
+  let nextbotCount = 10;
+  let bots = [];                 // Nextbot enemies (the chasers)
+  let survivorBots = [];         // AI people (the runners being chased)
+  let survivorBotCount = 10;
+  let runnersEscaped = 0, runnersCaught = 0;
+  let runnerExitField = null;
+  let pathField = null;
+  let pathFieldTimer = 0;
+
+  let players = [];
+  let numPlayers = 2;
+  let paused = false;
+  const MOUSE_SENS = 0.0022;
+  let bot = { x: 15.5, y: 15.5, pathTimer: 0, targetX: 15.5, targetY: 15.5 };
+  const net = { mode: 'local', me: 0, peer: null, conn: null, t: 0, rt: null };
+  const usesMouse = () => numPlayers === 1 || net.mode !== 'local';
+
+  // Input tracking
+  const keys = {};
+  window.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) {
+      e.preventDefault();
+    }
+    if (running) {
+      if (e.code === 'KeyC') showRearview = !showRearview;
+      if (e.code === 'Tab') showRadar = !showRadar;
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  // Small stylized human sprites for AI survivor runners. Cached by palette for low overhead.
+  const runnerSpriteCache = new Map();
+  const RUNNER_PALETTE = ['#42c7ff', '#ffbf69', '#c78bff', '#78d99b', '#ff83ad', '#d7dfec'];
+  function getRunnerSprite(color, index = 0) {
+    const key = color || RUNNER_PALETTE[index % RUNNER_PALETTE.length];
+    if (runnerSpriteCache.has(key)) return runnerSpriteCache.get(key);
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    // boots and running legs
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = '#18211d'; g.lineWidth = 13;
+    g.beginPath(); g.moveTo(55, 88); g.lineTo(43, 113); g.lineTo(31, 116); g.stroke();
+    g.beginPath(); g.moveTo(73, 88); g.lineTo(86, 108); g.lineTo(99, 111); g.stroke();
+    g.fillStyle = '#101713'; g.fillRect(20, 111, 20, 8); g.fillRect(91, 106, 20, 8);
+    // arms and torso
+    g.strokeStyle = '#d5a27f'; g.lineWidth = 11;
+    g.beginPath(); g.moveTo(43, 49); g.lineTo(25, 67); g.lineTo(34, 79); g.stroke();
+    g.beginPath(); g.moveTo(83, 49); g.lineTo(101, 65); g.lineTo(94, 78); g.stroke();
+    g.fillStyle = key; g.beginPath(); g.moveTo(43, 42); g.lineTo(83, 42); g.lineTo(89, 88); g.lineTo(39, 88); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(48, 47, 7, 34);
+    g.fillStyle = '#26352b'; g.fillRect(58, 52, 13, 16);
+    // neck, face, hair
+    g.fillStyle = '#d7a681'; g.fillRect(56, 30, 16, 15);
+    g.fillStyle = '#d7a681'; g.beginPath(); g.arc(64, 24, 17, 0, Math.PI * 2); g.fill();
+    g.fillStyle = ['#24201e','#3b2419','#171b25','#50301d'][index % 4];
+    g.beginPath(); g.arc(64, 19, 17, Math.PI, Math.PI * 2); g.lineTo(80, 25); g.quadraticCurveTo(64, 13, 48, 27); g.closePath(); g.fill();
+    g.fillStyle = '#20231f'; g.fillRect(55, 25, 4, 3); g.fillRect(68, 25, 4, 3);
+    g.strokeStyle = '#704a39'; g.lineWidth = 2; g.beginPath(); g.moveTo(59, 34); g.quadraticCurveTo(64, 37, 69, 34); g.stroke();
+    // runner pack / shoulder straps
+    g.fillStyle = '#29352e'; g.fillRect(37, 48, 8, 25); g.fillRect(83, 48, 8, 25);
+    runnerSpriteCache.set(key, c);
+    return c;
+  }
+
+  // Multi-loop maze generation
+  function generateMaze(size) {
+    const m = Array.from({ length: size }, () => Array(size).fill(1));
+    function carve(cx, cy) {
+      m[cy][cx] = 0;
+      const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]].sort(() => Math.random() - 0.5);
+      for (const [dx, dy] of dirs) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx > 0 && ny > 0 && nx < size - 1 && ny < size - 1 && m[ny][nx] === 1) {
+          m[cy + dy / 2][cx + dx / 2] = 0;
+          carve(nx, ny);
+        }
+      }
+    }
+    carve(1, 1);
+
+    // Knock down ~14% of interior walls to create escape loops so players can juke the Nextbot
+    for (let y = 2; y < size - 2; y++) {
+      for (let x = 2; x < size - 2; x++) {
+        if (m[y][x] === 1 && Math.random() < 0.14) {
+          const horizOpen = m[y][x - 1] === 0 && m[y][x + 1] === 0 && m[y - 1][x] === 1 && m[y + 1][x] === 1;
+          const vertOpen = m[y - 1][x] === 0 && m[y + 1][x] === 0 && m[y][x - 1] === 1 && m[y][x + 1] === 1;
+          if (horizOpen || vertOpen) m[y][x] = 0;
+        }
+      }
+    }
+
+    // Place glowing green exit far from start
+    exitPos = { x: size - 2, y: size - 2 };
+    m[exitPos.y][exitPos.x] = 2;
+    return m;
+  }
+
+  // BFS shortest path next step for Nextbot
+  function getNextStepBFS(sx, sy, tx, ty) {
+    const startX = Math.floor(sx);
+    const startY = Math.floor(sy);
+    const goalX = Math.floor(tx);
+    const goalY = Math.floor(ty);
+    if (startX === goalX && startY === goalY) return { x: tx, y: ty };
+
+    const visited = Array.from({ length: MAP_SIZE }, () => new Uint8Array(MAP_SIZE));
+    const queue = [[startX, startY, null]];
+    visited[startY][startX] = 1;
+    let head = 0;
+
+    while (head < queue.length) {
+      const [cx, cy, firstStep] = queue[head++];
+      if (cx === goalX && cy === goalY) {
+        return firstStep ? { x: firstStep[0] + 0.5, y: firstStep[1] + 0.5 } : { x: tx, y: ty };
+      }
+      const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (const [dx, dy] of neighbors) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE && !visited[ny][nx] && grid[ny][nx] !== 1) {
+          visited[ny][nx] = 1;
+          queue.push([nx, ny, firstStep || [nx, ny]]);
+        }
+      }
+    }
+    return { x: tx, y: ty };
+  }
+
+  // One shared distance field guides every Nextbot, so 100 enemies do not each run a full BFS.
+  function rebuildBotPathField() {
+    const INF = 32767;
+    const dist = Array.from({ length: MAP_SIZE }, () => {
+      const row = new Int16Array(MAP_SIZE);
+      row.fill(INF);
+      return row;
+    });
+    const capacity = MAP_SIZE * MAP_SIZE;
+    const qx = new Int16Array(capacity), qy = new Int16Array(capacity);
+    let head = 0, tail = 0;
+    const targetPoints = [];
+    for (const p of players) if (p.alive) { const pos = hp(p); targetPoints.push(pos); }
+    for (const r of survivorBots) if (r.alive) targetPoints.push(r);
+    for (const pos of targetPoints) {
+      const x = Math.floor(pos.x), y = Math.floor(pos.y);
+      if (x >= 0 && y >= 0 && x < MAP_SIZE && y < MAP_SIZE && grid[y][x] !== 1 && dist[y][x] !== 0) {
+        dist[y][x] = 0;
+        qx[tail] = x; qy[tail] = y; tail++;
+      }
+    }
+    while (head < tail) {
+      const x = qx[head], y = qy[head++], nd = dist[y][x] + 1;
+      const nx1 = x + 1, nx2 = x - 1, ny1 = y + 1, ny2 = y - 1;
+      if (nx1 < MAP_SIZE && grid[y][nx1] !== 1 && dist[y][nx1] === INF) { dist[y][nx1] = nd; qx[tail] = nx1; qy[tail++] = y; }
+      if (nx2 >= 0 && grid[y][nx2] !== 1 && dist[y][nx2] === INF) { dist[y][nx2] = nd; qx[tail] = nx2; qy[tail++] = y; }
+      if (ny1 < MAP_SIZE && grid[ny1][x] !== 1 && dist[ny1][x] === INF) { dist[ny1][x] = nd; qx[tail] = x; qy[tail++] = ny1; }
+      if (ny2 >= 0 && grid[ny2][x] !== 1 && dist[ny2][x] === INF) { dist[ny2][x] = nd; qx[tail] = x; qy[tail++] = ny2; }
+    }
+    pathField = dist;
+  }
+
+  function nextBotFieldStep(b) {
+    if (!pathField) return null;
+    const x = Math.floor(b.x), y = Math.floor(b.y);
+    if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return null;
+    let best = pathField[y][x], result = null;
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    for (const [dx, dy] of dirs) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= MAP_SIZE || ny >= MAP_SIZE || grid[ny][nx] === 1) continue;
+      const value = pathField[ny][nx];
+      if (value < best) { best = value; result = { x: nx + 0.5, y: ny + 0.5 }; }
+    }
+    return result;
+  }
+
+  function createBot(x, y, index = 0) {
+    return { x, y, pathTimer: Math.random() * 0.18, targetX: x, targetY: y, index };
+  }
+
+  function spawnNextbots(count) {
+    const candidates = [];
+    const starts = players.map(p => hp(p));
+    for (let y = 1; y < MAP_SIZE - 1; y++) {
+      for (let x = 1; x < MAP_SIZE - 1; x++) {
+        if (grid[y][x] !== 0) continue;
+        const farEnough = starts.every(p => Math.hypot((x + 0.5) - p.x, (y + 0.5) - p.y) > 7);
+        if (farEnough) candidates.push({ x: x + 0.5, y: y + 0.5, score: Math.random() });
+      }
+    }
+    // Shuffle distant open cells, then fill from any remaining open cell if the maze is small.
+    candidates.sort((a, b) => a.score - b.score);
+    if (candidates.length < count) {
+      for (let y = 1; y < MAP_SIZE - 1; y++) for (let x = 1; x < MAP_SIZE - 1; x++) {
+        if (grid[y][x] === 0 && !candidates.some(c => c.x === x + 0.5 && c.y === y + 0.5)) candidates.push({ x: x + 0.5, y: y + 0.5, score: Math.random() });
+      }
+    }
+    candidates.sort((a, b) => a.score - b.score);
+    bots = [];
+    for (let i = 0; i < count; i++) {
+      const cell = candidates[i % candidates.length] || { x: MAP_SIZE - 2.5, y: MAP_SIZE - 2.5 };
+      bots.push(createBot(cell.x, cell.y, i));
+    }
+    bot = bots[0] || createBot(MAP_SIZE - 2.5, MAP_SIZE - 2.5, 0);
+    pathField = null;
+    pathFieldTimer = 0;
+  }
+
+  function nearestBotDistance(x, y) {
+    let nearest = Infinity;
+    for (const b of bots) nearest = Math.min(nearest, Math.hypot(x - b.x, y - b.y));
+    return nearest;
+  }
+
+  // Distance map from every walkable cell to the exit; survivor bots use it to escape.
+  function rebuildRunnerExitField() {
+    const INF = 32767;
+    const dist = Array.from({ length: MAP_SIZE }, () => { const row = new Int16Array(MAP_SIZE); row.fill(INF); return row; });
+    const qx = new Int16Array(MAP_SIZE * MAP_SIZE), qy = new Int16Array(MAP_SIZE * MAP_SIZE);
+    let head = 0, tail = 0;
+    const sx = exitPos.x, sy = exitPos.y;
+    dist[sy][sx] = 0; qx[tail] = sx; qy[tail++] = sy;
+    while (head < tail) {
+      const x = qx[head], y = qy[head++], nd = dist[y][x] + 1;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < MAP_SIZE && ny < MAP_SIZE && grid[ny][nx] !== 1 && dist[ny][nx] === INF) {
+          dist[ny][nx] = nd; qx[tail] = nx; qy[tail++] = ny;
+        }
+      }
+    }
+    runnerExitField = dist;
+  }
+
+  function createSurvivorBot(x, y, index) {
+    return {
+      x, y, index, name: 'Runner ' + String(index + 1).padStart(2, '0'),
+      color: RUNNER_PALETTE[index % RUNNER_PALETTE.length],
+      alive: true, escaped: false, caught: false,
+      pathTimer: Math.random() * 0.16,
+      targetX: x, targetY: y,
+      bob: Math.random() * Math.PI * 2,
+      speed: 1.8 + Math.random() * 0.45
+    };
+  }
+
+  function spawnSurvivorBots(count) {
+    survivorBots = [];
+    runnersEscaped = 0; runnersCaught = 0;
+    if (!count) return;
+    const candidates = [];
+    for (let y = 1; y < MAP_SIZE - 1; y++) {
+      for (let x = 1; x < MAP_SIZE - 1; x++) {
+        if (grid[y][x] === 1) continue;
+        const px = x + 0.5, py = y + 0.5;
+        const playerDist = Math.min(...players.filter(p => p.alive).map(p => Math.hypot(px - p.x, py - p.y)), Infinity);
+        const chaserDist = Math.min(...bots.map(b => Math.hypot(px - b.x, py - b.y)), Infinity);
+        candidates.push({ x: px, y: py, score: Math.min(playerDist, 12) * 0.7 + Math.min(chaserDist, 14) * 0.9 + Math.random() * 0.5 });
+      }
+    }
+    // Spread runners out and prefer cells distant from both players and chasers.
+    candidates.sort((a, b) => b.score - a.score);
+    const used = [];
+    for (const c of candidates) {
+      if (survivorBots.length >= count) break;
+      if (used.some(p => Math.hypot(p.x - c.x, p.y - c.y) < 1.15)) continue;
+      used.push(c);
+      survivorBots.push(createSurvivorBot(c.x, c.y, survivorBots.length));
+    }
+    // Small mazes may have fewer separated cells; fill remaining positions safely.
+    while (survivorBots.length < count && candidates.length) {
+      const c = candidates[survivorBots.length % candidates.length];
+      survivorBots.push(createSurvivorBot(c.x, c.y, survivorBots.length));
+    }
+    rebuildRunnerExitField();
+  }
+
+  function survivorNextStep(r) {
+    if (!runnerExitField) rebuildRunnerExitField();
+    const x = Math.floor(r.x), y = Math.floor(r.y);
+    if (x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return null;
+    let bestScore = -Infinity, result = null;
+    const threatNow = nearestBotDistance(r.x, r.y);
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= MAP_SIZE || ny >= MAP_SIZE || grid[ny][nx] === 1) continue;
+      const exitDistance = runnerExitField[ny][nx];
+      if (exitDistance >= 32767) continue;
+      const safeDistance = nearestBotDistance(nx + 0.5, ny + 0.5);
+      // Run for the exit normally; when a Nextbot gets close, favor the safest open corridor.
+      const panic = Math.max(0, 7 - threatNow) / 7;
+      const score = -exitDistance * (1.25 - panic * 0.75) + Math.min(safeDistance, 9) * panic * 1.35 + Math.random() * 0.18;
+      if (score > bestScore) { bestScore = score; result = { x: nx + 0.5, y: ny + 0.5 }; }
+    }
+    return result;
+  }
+
+  function updateSurvivorBots(dt) {
+    for (const r of survivorBots) {
+      if (!r.alive) continue;
+      const threat = nearestBotDistance(r.x, r.y);
+      r.pathTimer -= dt;
+      if (r.pathTimer <= 0) {
+        r.pathTimer = 0.16 + Math.random() * 0.12;
+        const next = survivorNextStep(r);
+        if (next) { r.targetX = next.x; r.targetY = next.y; }
+      }
+      const dx = r.targetX - r.x, dy = r.targetY - r.y;
+      const len = Math.hypot(dx, dy);
+      if (len > 0.04) {
+        const runSpeed = r.speed + (threat < 5.5 ? 1.0 : 0);
+        moveEntity(r, dx / len * runSpeed * dt, dy / len * runSpeed * dt, 0.16);
+        r.bob += dt * (threat < 5.5 ? 15 : 10);
+      }
+      if (Math.hypot(r.x - (exitPos.x + 0.5), r.y - (exitPos.y + 0.5)) < 0.58) {
+        r.alive = false; r.escaped = true; runnersEscaped++;
+      }
+    }
+  }
+
+  function bestSpawnAngle(x, y) {
+    let best = 0, bestRun = -1;
+    for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      let run = 0;
+      for (let d = 1; d < 12; d++) {
+        const cx = Math.floor(x + Math.cos(a) * d);
+        const cy = Math.floor(y + Math.sin(a) * d);
+        if (grid[cy]?.[cx] === 0) run++; else break;
+      }
+      if (run > bestRun) { bestRun = run; best = a; }
+    }
+    return best;
+  }
+
+  function startGame() {
+    initAudio();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+
+    MAP_SIZE = parseInt(document.getElementById('mazeSize').value, 10);
+    baseBotSpeed = parseFloat(document.getElementById('difficulty').value);
+    resScale = parseFloat(document.getElementById('resScale').value); userRes = resScale;
+
+    grid = generateMaze(MAP_SIZE);
+    elapsedTime = 0;
+
+    // Spawn P1 & P2 near top-left open tiles
+    players = [
+      {
+        id: 1,
+        name: 'Player 1',
+        x: 1.5,
+        y: 1.5,
+        angle: 0,
+        stamina: 100 * ((window.__SKYPORT_GAME_UPGRADES?.effects?.stamina)||1),
+        alive: true,
+        bob: 0,
+        color: '#8fd3ff'
+      },
+      {
+        id: 2,
+        name: 'Player 2',
+        x: grid[1][3] === 0 ? 3.5 : 1.5,
+        y: grid[3][1] === 0 ? 3.5 : 1.5,
+        angle: Math.PI / 2,
+        stamina: 100 * ((window.__SKYPORT_GAME_UPGRADES?.effects?.stamina)||1),
+        alive: true,
+        bob: 0,
+        color: '#ffbe8f'
+      }
+    ];
+
+    if (numPlayers === 1) {
+      players = [players[0]];
+      players[0].name = 'You';
+    }
+    players.forEach(p => { p.angle = bestSpawnAngle(p.x, p.y); });
+
+    // Spawn the selected number of Nextbots on open maze tiles away from the start.
+    nextbotCount = Math.max(1, Math.min(100, parseInt($('nextbotCount').value, 10) || 10));
+    $('nextbotCountValue').textContent = String(nextbotCount);
+    $('botCountHud').textContent = String(nextbotCount);
+    spawnNextbots(nextbotCount);
+    survivorBotCount = Math.max(0, Math.min(100, parseInt($('survivorCount').value, 10) || 0));
+    $('survivorCountValue').textContent = String(survivorBotCount);
+    spawnSurvivorBots(survivorBotCount);
+    $('runnerCountHud').textContent = `${survivorBots.filter(r => r.alive).length} / ${survivorBotCount}`;
+    net.rt = null; net.t = 0;
+    if (net.mode === 'host' && net.conn && net.conn.open) {
+      net.conn.send({ t: 'start', size: MAP_SIZE, grid, exit: exitPos,
+        bot: { x: bot.x, y: bot.y }, bs: bots.map(b => ({ x: b.x, y: b.y })), botCount: bots.length,
+        rs: survivorBots.map(r => ({ x: r.x, y: r.y, alive: r.alive, escaped: r.escaped, color: r.color, index: r.index })),
+        p: players.map(p => ({ x: p.x, y: p.y, angle: p.angle })), face: nextbotCanvas.toDataURL() });
+    }
+
+    document.getElementById('startScreen').classList.add('hidden');
+    document.getElementById('endScreen').classList.add('hidden');
+    document.getElementById('hudTop').classList.remove('hidden');
+
+    resizeCanvas();
+    paused = false;
+    document.getElementById('pauseScreen').classList.add('hidden');
+    running = true;
+    if (usesMouse()) lockMouse();
+    else if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  function endGame(title, sub) {
+    try { if (window.SkyportAuraFarmBridge && window.SkyportAuraFarmBridge.submitGameLeaderboardScore) window.SkyportAuraFarmBridge.submitGameLeaderboardScore('nextbot', Number(elapsedTime)||0).catch(()=>{}); } catch(e) {}
+    running = false;
+    paused = false;
+    if (net.mode === 'host' && net.conn && net.conn.open) net.conn.send({ t: 'end', title, sub, time: elapsedTime });
+    document.getElementById('restartBtn').classList.toggle('hidden', net.mode === 'guest');
+    document.getElementById('pauseScreen').classList.add('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+    updateAudio(99, false);
+    document.getElementById('hudTop').classList.add('hidden');
+    document.getElementById('endTitle').textContent = title;
+    document.getElementById('endTitle').style.color = title.includes('ESCAPED') ? '#8ee89a' : '#ff6b6b';
+    document.getElementById('endSub').textContent = sub;
+    document.getElementById('endStats').innerHTML =
+      `Survival Time: <b>${elapsedTime.toFixed(1)}s</b><br>` +
+      `Maze Size: <b>${MAP_SIZE} x ${MAP_SIZE}</b><br>` +
+      `AI Survivors Escaped: <b>${runnersEscaped}</b><br>` +
+      `AI Survivors Caught: <b>${runnersCaught}</b>`;
+    document.getElementById('endScreen').classList.remove('hidden');
+  }
+
+  // ---- Mouse look (1-player only) via Pointer Lock ----
+  const pauseScreen = document.getElementById('pauseScreen');
+
+  function lockMouse() {
+    try {
+      const r = canvas.requestPointerLock();
+      if (r && r.catch) r.catch(() => {});
+    } catch (e) {}
+  }
+  function unlockMouse() {
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  document.addEventListener('mousemove', (e) => {
+    if (running && !paused && usesMouse() && document.pointerLockElement === canvas) {
+      const p = players[net.mode === 'local' ? 0 : net.me];
+      if (p && p.alive) p.angle += e.movementX * MOUSE_SENS;
+    }
+  });
+
+  document.addEventListener('pointerlockchange', () => {
+    if (!running || !usesMouse()) return;
+    if (document.pointerLockElement === canvas) {
+      paused = false;
+      pauseScreen.classList.add('hidden');
+    } else {
+      // Local solo pauses; online the match keeps running for the other player
+      paused = net.mode === 'local';
+      pauseScreen.querySelector('h1').textContent = paused ? 'Paused' : 'Mouse released';
+      pauseScreen.classList.remove('hidden');
+    }
+  });
+
+  pauseScreen.addEventListener('click', lockMouse);
+
+  // ---- Menu flow ----
+  const menuScreen = document.getElementById('menuScreen');
+  const startScreen = document.getElementById('startScreen');
+  const endScreen = document.getElementById('endScreen');
+
+  function showMenu() {
+    running = false;
+    paused = false;
+    pauseScreen.classList.add('hidden');
+    unlockMouse();
+    updateAudio(99, false);
+    document.getElementById('hudTop').classList.add('hidden');
+    startScreen.classList.add('hidden');
+    endScreen.classList.add('hidden');
+    netReset();
+    document.getElementById('how2Screen').classList.add('hidden');
+    document.getElementById('netScreen').classList.add('hidden');
+    menuScreen.classList.remove('hidden');
+  }
+
+  function chooseMode(n) {
+    netReset();
+    document.getElementById('netBox').classList.add('hidden');
+    document.getElementById('startBtn').disabled = false;
+    numPlayers = n;
+    const two = n === 2;
+    document.getElementById('controls1P').classList.toggle('hidden', two);
+    document.getElementById('controls2P').classList.toggle('hidden', !two);
+    document.getElementById('setupSub').textContent = two
+      ? '2-Player Split-Screen 3D Raycasting Survival'
+      : '1-Player 3D Raycasting Survival';
+    document.getElementById('setupHint').innerHTML = two
+      ? 'Both players have a live <b>Rearview Cam</b> (<span class="key">C</span>) &amp; <b>Radar</b> (<span class="key">Tab</span>). If one player is caught, the other can still reach the glowing green exit!'
+      : 'You have a live <b>Rearview Cam</b> (<span class="key">C</span>) &amp; <b>Radar</b> (<span class="key">Tab</span>). Reach the glowing green exit before the Nextbot catches you!';
+    document.getElementById('startBtn').textContent = two ? 'Start 2-Player Chase' : 'Start 1-Player Chase';
+    menuScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  }
+
+  $('nextbotCount').addEventListener('input', () => { $('nextbotCountValue').textContent = $('nextbotCount').value; });
+  $('survivorCount').addEventListener('input', () => { $('survivorCountValue').textContent = $('survivorCount').value; });
+  document.getElementById('mode1Btn').addEventListener('click', () => chooseMode(1));
+  document.getElementById('mode2Btn').addEventListener('click', () => { menuScreen.classList.add('hidden'); document.getElementById('how2Screen').classList.remove('hidden'); });
+  document.getElementById('backBtn').addEventListener('click', showMenu);
+  document.getElementById('menuBtn').addEventListener('click', showMenu);
+  const startButton = document.getElementById('startBtn');
+  startButton.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (startButton.disabled || running) return;
+    const hint = document.getElementById('setupHint');
+    try {
+      startGame();
+    } catch (error) {
+      console.error('Nextbot start failed:', error);
+      if (hint) hint.textContent = 'Could not start the chase: ' + (error && error.message ? error.message : 'Unknown error') + '. Try lowering the maze size or bot counts.';
+      startButton.disabled = false;
+      startButton.textContent = numPlayers === 2 ? 'Start 2-Player Chase' : 'Start 1-Player Chase';
+    }
+  });
+  document.getElementById('restartBtn').addEventListener('click', () => {
+    if (net.mode === 'host' && !(net.conn && net.conn.open)) { showMenu(); return; }
+    startGame();
+  });
+
+  // Offscreen render buffer for high-FPS raycasting
+  const offCanvas = document.createElement('canvas');
+  const offCtx = offCanvas.getContext('2d', { alpha: false });
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    offCanvas.width = Math.max(2, Math.floor(window.innerWidth * resScale));
+    offCanvas.height = Math.max(2, Math.floor(window.innerHeight * resScale));
+    // Resizing a canvas resets its state, so re-apply crisp scaling
+    ctx.imageSmoothingEnabled = false;
+    offCtx.imageSmoothingEnabled = false;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function moveEntity(ent, dx, dy, radius = 0.24) {
+    if (dx !== 0) {
+      const nx = ent.x + dx;
+      const checkX = Math.floor(nx + Math.sign(dx) * radius);
+      const minY = Math.floor(ent.y - radius);
+      const maxY = Math.floor(ent.y + radius);
+      if (grid[minY]?.[checkX] !== 1 && grid[maxY]?.[checkX] !== 1) {
+        ent.x = nx;
+      }
+    }
+    if (dy !== 0) {
+      const ny = ent.y + dy;
+      const checkY = Math.floor(ny + Math.sign(dy) * radius);
+      const minX = Math.floor(ent.x - radius);
+      const maxX = Math.floor(ent.x + radius);
+      if (grid[checkY]?.[minX] !== 1 && grid[checkY]?.[maxX] !== 1) {
+        ent.y = ny;
+      }
+    }
+  }
+
+  function update(dt) {
+    if (!running) return;
+    elapsedTime += dt;
+
+    // Controls. 1-player: mouse looks, A/D strafe. 2-player: keys turn.
+    const turnSpeed = 2.6;
+    const anyKey = (list) => list.some(k => keys[k]);
+    players.forEach((p, idx) => {
+      if (!p.alive) return;
+      if (net.mode !== 'local' && idx !== net.me) return;
+      let L, R, SL = [], SR = [], F, B, SPR;
+      if (usesMouse()) {
+        L = ['KeyQ', 'ArrowLeft']; R = ['KeyE', 'ArrowRight'];   // backup turning (mouse is the main look)
+        SL = ['KeyA']; SR = ['KeyD'];
+        F = ['KeyW', 'ArrowUp']; B = ['KeyS', 'ArrowDown'];
+        SPR = ['ShiftLeft', 'ShiftRight', 'Enter'];
+      } else if (idx === 0) {
+        L = ['KeyA', 'KeyQ']; R = ['KeyD', 'KeyE'];
+        F = ['KeyW']; B = ['KeyS']; SPR = ['ShiftLeft'];
+      } else {
+        L = ['ArrowLeft', 'Comma', 'KeyN']; R = ['ArrowRight', 'Period', 'KeyM'];
+        F = ['ArrowUp']; B = ['ArrowDown']; SPR = ['ShiftRight', 'Enter'];
+      }
+
+      if (anyKey(L)) p.angle -= turnSpeed * dt;
+      if (anyKey(R)) p.angle += turnSpeed * dt;
+
+      let forward = 0, strafe = 0;
+      if (anyKey(F)) forward += 1;
+      if (anyKey(B)) forward -= 1;
+      if (anyKey(SL)) strafe -= 1;
+      if (anyKey(SR)) strafe += 1;
+
+      const moving = forward !== 0 || strafe !== 0;
+      const sprinting = anyKey(SPR) && p.stamina > 5 && moving;
+      const speed = (sprinting ? 4.4 : 2.85) * ((window.__SKYPORT_GAME_UPGRADES?.effects?.runnerSpeed)||1);
+      const staminaFactor = (window.__SKYPORT_GAME_UPGRADES?.effects?.stamina)||1;
+      const recoveryFactor = (window.__SKYPORT_GAME_UPGRADES?.effects?.sprintRecovery)||1;
+      if (sprinting) p.stamina = Math.max(0, p.stamina - 34 * dt / staminaFactor);
+      else p.stamina = Math.min(100 * staminaFactor, p.stamina + 20 * dt * recoveryFactor);
+
+      if (moving) {
+        const len = Math.hypot(forward, strafe);
+        forward /= len; strafe /= len;
+        const cos = Math.cos(p.angle), sin = Math.sin(p.angle);
+        moveEntity(p, (cos * forward - sin * strafe) * speed * dt, (sin * forward + cos * strafe) * speed * dt, net.mode === 'local' ? 0.24 : 0.3);
+        p.bob += dt * (sprinting ? 14 : 9);
+      }
+    });
+
+    if (net.mode === 'guest') { guestTick(dt); return; }
+    if (net.mode === 'host') smoothRemote(dt);
+
+    // Check exit win condition
+    for (const p of players) {
+      if (p.alive && Math.hypot(hp(p).x - (exitPos.x + 0.5), hp(p).y - (exitPos.y + 0.5)) < 0.65) {
+        endGame('ESCAPED THE RUINS!', `${p.name} reached the emerald exit!`);
+        return;
+      }
+    }
+
+    // Rebuild one shared maze-distance field periodically; all Nextbots use it.
+    if (!players.some(p => p.alive)) {
+      endGame(numPlayers === 1 ? 'YOU WERE CAUGHT' : 'NEXTBOT CAUGHT BOTH PLAYERS', 'Nobody escaped the mossy labyrinth.');
+      return;
+    }
+    pathFieldTimer -= dt;
+    if (pathFieldTimer <= 0) {
+      rebuildBotPathField();
+      pathFieldTimer = 0.18;
+    }
+
+    // AI survivors act independently: they seek the exit and sprint away from nearby Nextbots.
+    updateSurvivorBots(dt);
+
+    const currentBotSpeed = baseBotSpeed + Math.min(1.1, elapsedTime * 0.015);
+    let minDist = Infinity;
+    for (const b of bots) {
+      let targetPos = null, targetDist = Infinity;
+      for (const p of players) {
+        if (!p.alive) continue;
+        const pos = hp(p);
+        const d = Math.hypot(pos.x - b.x, pos.y - b.y);
+        if (d < targetDist) { targetDist = d; targetPos = pos; }
+      }
+      for (const r of survivorBots) {
+        if (!r.alive) continue;
+        const d = Math.hypot(r.x - b.x, r.y - b.y);
+        if (d < targetDist) { targetDist = d; targetPos = r; }
+      }
+      minDist = Math.min(minDist, targetDist);
+
+      b.pathTimer -= dt;
+      if (b.pathTimer <= 0) {
+        b.pathTimer = 0.16 + Math.random() * 0.08;
+        const next = nextBotFieldStep(b);
+        if (next) { b.targetX = next.x; b.targetY = next.y; }
+        else if (targetPos) { b.targetX = targetPos.x; b.targetY = targetPos.y; }
+      }
+
+      const bdx = b.targetX - b.x, bdy = b.targetY - b.y;
+      const bLen = Math.hypot(bdx, bdy);
+      if (bLen > 0.01) moveEntity(b, (bdx / bLen) * currentBotSpeed * dt, (bdy / bLen) * currentBotSpeed * dt, 0.2);
+
+      // Nextbots can catch human players and AI survivor runners.
+      for (const p of players) {
+        if (p.alive) {
+          const pos = hp(p);
+          if (Math.hypot(pos.x - b.x, pos.y - b.y) < 0.48) p.alive = false;
+        }
+      }
+      for (const r of survivorBots) {
+        if (r.alive && Math.hypot(r.x - b.x, r.y - b.y) < 0.48) {
+          r.alive = false; r.caught = true; runnersCaught++;
+        }
+      }
+    }
+    $('runnerCountHud').textContent = `${survivorBots.filter(r => r.alive).length} / ${survivorBotCount}`;
+    bot = bots[0] || bot;
+    if (players.every(pl => !pl.alive)) {
+      endGame(numPlayers === 1 ? 'YOU WERE CAUGHT' : 'NEXTBOT CAUGHT BOTH PLAYERS',
+              numPlayers === 1 ? `All ${bots.length} Nextbots overwhelmed the runners.` : 'The Nextbot army caught both runners.');
+      return;
+    }
+
+    hostSend(dt);
+    updateAudio(minDist, true);
+  }
+
+  // Raycast single viewport (supports main view & rearview mirror)
+  function renderView(targetCtx, vx, vy, vw, vh, camX, camY, camAngle, fov, bobOffset, showSprites = true, otherPlayer = null) {
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.rect(vx, vy, vw, vh);
+    targetCtx.clip();
+
+    const horizon = vy + vh * 0.5 + bobOffset;
+
+    // Atmospheric misty sky / ceiling gradient
+    const skyGrad = targetCtx.createLinearGradient(0, vy, 0, horizon);
+    skyGrad.addColorStop(0, '#0d1410');
+    skyGrad.addColorStop(1, '#1d2b21');
+    targetCtx.fillStyle = skyGrad;
+    targetCtx.fillRect(vx, vy, vw, Math.max(0, horizon - vy));
+
+    // Damp stone floor gradient
+    const floorGrad = targetCtx.createLinearGradient(0, horizon, 0, vy + vh);
+    floorGrad.addColorStop(0, '#131a14');
+    floorGrad.addColorStop(1, '#263327');
+    targetCtx.fillStyle = floorGrad;
+    targetCtx.fillRect(vx, horizon, vw, Math.max(0, vy + vh - horizon));
+
+    const numRays = Math.max(60, Math.floor(vw / 2));
+    const colW = vw / numRays;
+    const zBuffer = new Float32Array(numRays);
+
+    const dirX = Math.cos(camAngle);
+    const dirY = Math.sin(camAngle);
+    const planeScale = Math.tan(fov * 0.5);
+    const planeX = -dirY * planeScale;
+    const planeY = dirX * planeScale;
+    const proj = (vw * 0.5) / planeScale; // projection distance in pixels (keeps correct aspect)
+
+    for (let i = 0; i < numRays; i++) {
+      const cameraX = (2 * i) / numRays - 1;
+      const rayDirX = dirX + planeX * cameraX;
+      const rayDirY = dirY + planeY * cameraX;
+
+      let mapX = Math.floor(camX);
+      let mapY = Math.floor(camY);
+
+      const deltaDistX = Math.abs(rayDirX) < 1e-6 ? 1e30 : Math.abs(1 / rayDirX);
+      const deltaDistY = Math.abs(rayDirY) < 1e-6 ? 1e30 : Math.abs(1 / rayDirY);
+
+      let stepX, sideDistX, stepY, sideDistY;
+      if (rayDirX < 0) {
+        stepX = -1;
+        sideDistX = (camX - mapX) * deltaDistX;
+      } else {
+        stepX = 1;
+        sideDistX = (mapX + 1.0 - camX) * deltaDistX;
+      }
+      if (rayDirY < 0) {
+        stepY = -1;
+        sideDistY = (camY - mapY) * deltaDistY;
+      } else {
+        stepY = 1;
+        sideDistY = (mapY + 1.0 - camY) * deltaDistY;
+      }
+
+      let hit = 0;
+      let side = 0;
+      let steps = 0;
+      while (hit === 0 && steps < 64) {
+        steps++;
+        if (sideDistX < sideDistY) {
+          sideDistX += deltaDistX;
+          mapX += stepX;
+          side = 0;
+        } else {
+          sideDistY += deltaDistY;
+          mapY += stepY;
+          side = 1;
+        }
+        if (mapX < 0 || mapY < 0 || mapX >= MAP_SIZE || mapY >= MAP_SIZE) {
+          hit = 1;
+        } else if (grid[mapY][mapX] > 0) {
+          hit = grid[mapY][mapX];
+        }
+      }
+
+      const perpWallDist = Math.max(0.05, side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY));
+      zBuffer[i] = perpWallDist;
+
+      const lineHeight = proj / perpWallDist;
+      const drawStart = horizon - lineHeight * 0.5;
+
+      let wallX = side === 0 ? camY + perpWallDist * rayDirY : camX + perpWallDist * rayDirX;
+      wallX -= Math.floor(wallX);
+      let texX = Math.floor(wallX * TEX_SIZE);
+      if (side === 0 && rayDirX > 0) texX = TEX_SIZE - texX - 1;
+      if (side === 1 && rayDirY < 0) texX = TEX_SIZE - texX - 1;
+
+      const drawX = vx + i * colW;
+      const wCol = Math.ceil(colW);
+
+      if (hit === 2) {
+        // Glowing emerald exit portal wall
+        targetCtx.fillStyle = side === 0 ? '#39e66b' : '#25b84f';
+        targetCtx.fillRect(drawX, drawStart, wCol, lineHeight);
+      } else {
+        const srcTex = side === 1 ? wallTexDark : wallTex;
+        targetCtx.drawImage(srcTex, texX, 0, 1, TEX_SIZE, drawX, drawStart, wCol, lineHeight);
+      }
+
+      // Distance atmospheric fog
+      const fogAlpha = Math.min(0.88, perpWallDist / 16.5);
+      if (fogAlpha > 0.02) {
+        targetCtx.fillStyle = `rgba(14, 21, 16, ${fogAlpha.toFixed(2)})`;
+        targetCtx.fillRect(drawX, drawStart, wCol, lineHeight);
+      }
+
+      // Soft contact shadows where walls meet the floor and ceiling
+      const aoH = lineHeight * 0.18;
+      const wallBottom = drawStart + lineHeight;
+      targetCtx.fillStyle = 'rgba(0, 0, 0, 0.11)';
+      for (let b = 0; b < 4; b++) {
+        const h = aoH * (4 - b) / 4;
+        targetCtx.fillRect(drawX, wallBottom - h, wCol, h);   // base of wall
+        targetCtx.fillRect(drawX, drawStart, wCol, h);        // top of wall
+        targetCtx.fillRect(drawX, wallBottom, wCol, h * 0.9); // cast onto floor
+        targetCtx.fillRect(drawX, drawStart - h * 0.9, wCol, h * 0.9); // cast onto ceiling
+      }
+    }
+
+    // Render Sprites (Nextbot + Co-op Teammate)
+    if (showSprites) {
+      const spriteList = [];
+      for (const b of bots) {
+        spriteList.push({ x: b.x, y: b.y, type: 'bot', distSq: (b.x - camX) ** 2 + (b.y - camY) ** 2 });
+      }
+      for (const r of survivorBots) {
+        if (r.alive) spriteList.push({ x: r.x, y: r.y, type: 'runner', color: r.color, index: r.index, bob: Math.sin(r.bob) * 2.2,
+          distSq: (r.x - camX) ** 2 + (r.y - camY) ** 2 });
+      }
+      if (otherPlayer && otherPlayer.alive) {
+        spriteList.push({
+          x: otherPlayer.x,
+          y: otherPlayer.y,
+          type: 'ally',
+          color: otherPlayer.color,
+          distSq: (otherPlayer.x - camX) ** 2 + (otherPlayer.y - camY) ** 2
+        });
+      }
+      spriteList.sort((a, b) => b.distSq - a.distSq);
+
+      const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+
+      for (const sp of spriteList) {
+        const spX = sp.x - camX;
+        const spY = sp.y - camY;
+        const transformX = invDet * (dirY * spX - dirX * spY);
+        const transformY = invDet * (-planeY * spX + planeX * spY);
+
+        if (transformY <= 0.15) continue;
+
+        const spriteScreenX = vx + (vw * 0.5) * (1 + transformX / transformY);
+        const spriteSize = Math.abs(proj / transformY) * (sp.type === 'bot' ? 0.92 : sp.type === 'runner' ? 0.64 : 0.72);
+        const drawStartY = horizon - spriteSize * 0.5 + (sp.type === 'ally' ? spriteSize * 0.14 : sp.type === 'runner' ? spriteSize * 0.12 - (sp.bob || 0) : 0);
+        const drawStartX = spriteScreenX - spriteSize * 0.5;
+
+        // Clip against wall Z-buffer columns
+        const startStripe = Math.max(0, Math.floor((drawStartX - vx) / colW));
+        const endStripe = Math.min(numRays - 1, Math.floor((drawStartX + spriteSize - vx) / colW));
+
+        const floorY = horizon + 0.5 * proj / transformY;
+        const shRx = spriteSize * 0.45;
+        const shRy = Math.max(2, spriteSize * 0.07);
+
+        for (let stripe = startStripe; stripe <= endStripe; stripe++) {
+          if (transformY < zBuffer[stripe]) {
+            const sx = vx + stripe * colW;
+            const sw = Math.ceil(colW);
+
+            // Elliptical ground shadow
+            const ex = (sx + sw * 0.5 - spriteScreenX) / shRx;
+            if (Math.abs(ex) < 1) {
+              const hh = shRy * Math.sqrt(1 - ex * ex);
+              targetCtx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+              targetCtx.fillRect(sx, floorY - hh, sw, hh * 2);
+            }
+            const u = ((sx - drawStartX) / spriteSize) * 128;
+            if (u >= 0 && u < 128) {
+              if (sp.type === 'bot') {
+                targetCtx.drawImage(nextbotCanvas, Math.floor(u), 0, 1, 128, sx, drawStartY, sw, spriteSize);
+              } else if (sp.type === 'runner') {
+                targetCtx.drawImage(getRunnerSprite(sp.color, sp.index), Math.floor(u), 0, 1, 128, sx, drawStartY, sw, spriteSize);
+              } else {
+                // Co-op teammate silhouette
+                targetCtx.fillStyle = sp.color;
+                targetCtx.fillRect(sx, drawStartY, sw, spriteSize);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Edge-of-view shadow vignette
+    const vgx = vx + vw / 2, vgy = vy + vh / 2;
+    const vg = targetCtx.createRadialGradient(vgx, vgy, Math.min(vw, vh) * 0.3, vgx, vgy, Math.max(vw, vh) * 0.72);
+    vg.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vg.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+    targetCtx.fillStyle = vg;
+    targetCtx.fillRect(vx, vy, vw, vh);
+
+    targetCtx.restore();
+  }
+
+  function renderRadar(targetCtx, cx, cy, radius, player, teammate) {
+    targetCtx.save();
+    targetCtx.beginPath();
+    targetCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    targetCtx.fillStyle = 'rgba(10, 16, 12, 0.82)';
+    targetCtx.fill();
+    targetCtx.lineWidth = 2;
+    targetCtx.strokeStyle = 'rgba(110, 185, 125, 0.55)';
+    targetCtx.stroke();
+    targetCtx.clip();
+
+    const scale = 5.2;
+    const range = Math.ceil(radius / scale) + 1;
+    const px = Math.floor(player.x);
+    const py = Math.floor(player.y);
+
+    for (let dy = -range; dy <= range; dy++) {
+      for (let dx = -range; dx <= range; dx++) {
+        const mx = px + dx;
+        const my = py + dy;
+        if (mx < 0 || my < 0 || mx >= MAP_SIZE || my >= MAP_SIZE) continue;
+        const cell = grid[my][mx];
+        if (cell === 0) continue;
+        const sx = cx + (mx - player.x) * scale;
+        const sy = cy + (my - player.y) * scale;
+        targetCtx.fillStyle = cell === 2 ? '#39e66b' : '#435c47';
+        targetCtx.fillRect(sx, sy, scale + 0.5, scale + 0.5);
+      }
+    }
+
+    // Teammate dot
+    if (teammate && teammate.alive) {
+      targetCtx.fillStyle = teammate.color;
+      targetCtx.beginPath();
+      targetCtx.arc(cx + (teammate.x - player.x) * scale, cy + (teammate.y - player.y) * scale, 3, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+
+    // Every Nextbot is visible on the radar as a pulsing red marker.
+    const pulse = 3.1 + Math.sin(elapsedTime * 5) * 0.7;
+    targetCtx.fillStyle = '#ff3b3b';
+    for (const b of bots) {
+      const bx = cx + (b.x - player.x) * scale;
+      const by = cy + (b.y - player.y) * scale;
+      targetCtx.beginPath();
+      targetCtx.arc(bx, by, pulse, 0, Math.PI * 2);
+      targetCtx.fill();
+    }
+    // Cyan markers are AI people running away from the red Nextbots.
+    targetCtx.fillStyle = '#63d9ff';
+    for (const r of survivorBots) if (r.alive) {
+      const rx = cx + (r.x - player.x) * scale;
+      const ry = cy + (r.y - player.y) * scale;
+      targetCtx.beginPath(); targetCtx.arc(rx, ry, 2.5, 0, Math.PI * 2); targetCtx.fill();
+    }
+
+    // Player direction arrow
+    targetCtx.strokeStyle = '#ffffff';
+    targetCtx.lineWidth = 1.8;
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx, cy);
+    targetCtx.lineTo(cx + Math.cos(player.angle) * 8, cy + Math.sin(player.angle) * 8);
+    targetCtx.stroke();
+
+    targetCtx.fillStyle = player.color;
+    targetCtx.beginPath();
+    targetCtx.arc(cx, cy, 3, 0, Math.PI * 2);
+    targetCtx.fill();
+
+    targetCtx.restore();
+  }
+
+  function renderSplitScreen() {
+    const W = offCanvas.width;
+    const H = offCanvas.height;
+    const halfW = Math.floor(W / 2);
+
+    offCtx.fillStyle = '#070a08';
+    offCtx.fillRect(0, 0, W, H);
+
+    const list = viewList();
+    list.forEach((p, idx) => {
+      const solo = list.length === 1;
+      const vx = solo ? 0 : (idx === 0 ? 0 : halfW + 2);
+      const vw = solo ? W : (idx === 0 ? halfW - 2 : W - halfW - 2);
+      const teammate = net.mode !== 'local'
+        ? (p === players[net.me] ? players[1 - net.me] : null)
+        : (solo ? null : players[1 - idx]);
+
+      if (p.alive) {
+        const bobOffset = Math.sin(p.bob) * (H * 0.012);
+        renderView(offCtx, vx, 0, vw, H, p.x, p.y, p.angle, net.mode !== 'local' ? Math.PI * 0.56 : Math.PI * 0.42, bobOffset, true, teammate);
+
+        // Danger red vignette when Nextbot is close
+        const distToBot = nearestBotDistance(p.x, p.y);
+        if (distToBot < 8.5) {
+          const alpha = Math.pow(1 - distToBot / 8.5, 1.8) * 0.48;
+          const vGrad = offCtx.createRadialGradient(vx + vw / 2, H / 2, vw * 0.2, vx + vw / 2, H / 2, vw * 0.65);
+          vGrad.addColorStop(0, 'rgba(200, 0, 0, 0)');
+          vGrad.addColorStop(1, `rgba(220, 15, 15, ${alpha.toFixed(2)})`);
+          offCtx.fillStyle = vGrad;
+          offCtx.fillRect(vx, 0, vw, H);
+        }
+
+        // Live Rearview Mirror Cam (top-center of each player's split viewport)
+        if (showRearview) {
+          const rvW = Math.floor(vw * (solo ? 0.28 : 0.42));
+          const rvH = Math.floor(H * 0.22);
+          const rvX = vx + Math.floor((vw - rvW) / 2);
+          const rvY = solo ? Math.floor(H * 0.07) : 8; // solo: sit below the top status bar
+
+          renderView(offCtx, rvX, rvY, rvW, rvH, p.x, p.y, p.angle + Math.PI, Math.PI * 0.58, 0, true, teammate);
+
+          offCtx.strokeStyle = distToBot < 7 ? '#ff4444' : '#68a873';
+          offCtx.lineWidth = 2;
+          offCtx.strokeRect(rvX, rvY, rvW, rvH);
+
+          offCtx.fillStyle = 'rgba(0,0,0,0.6)';
+          offCtx.fillRect(rvX + 4, rvY + 3, 52, 11);
+          offCtx.fillStyle = '#c8eccd';
+          offCtx.font = 'bold 8px sans-serif';
+          offCtx.fillText('REAR CAM', rvX + 8, rvY + 11);
+        }
+
+        // Radar Minimap
+        if (showRadar) {
+          const rad = Math.max(26, Math.floor(Math.min(vw, H) * 0.11));
+          renderRadar(offCtx, vx + vw - rad - 10, H - rad - 10, rad, p, teammate);
+        }
+
+        // Player Tag & Stamina Bar
+        offCtx.fillStyle = 'rgba(10, 15, 11, 0.72)';
+        offCtx.fillRect(vx + 10, H - 32, 110, 22);
+        offCtx.fillStyle = p.color;
+        offCtx.font = 'bold 10px sans-serif';
+        offCtx.fillText(`P${p.id} STAMINA`, vx + 15, H - 20);
+
+        offCtx.fillStyle = '#1f2e22';
+        offCtx.fillRect(vx + 15, H - 16, 98, 4);
+        offCtx.fillStyle = p.stamina > 25 ? '#59c975' : '#ff5959';
+        offCtx.fillRect(vx + 15, H - 16, 98 * (p.stamina / 100), 4);
+      } else {
+        // Caught screen for eliminated player
+        offCtx.fillStyle = '#1a0808';
+        offCtx.fillRect(vx, 0, vw, H);
+        offCtx.fillStyle = '#ff6b6b';
+        offCtx.font = 'bold 18px sans-serif';
+        offCtx.textAlign = 'center';
+        offCtx.fillText(`PLAYER ${p.id} CAUGHT!`, vx + vw / 2, H / 2 - 8);
+        offCtx.fillStyle = '#cfa8a8';
+        offCtx.font = '11px sans-serif';
+        offCtx.fillText('Spectating teammate...', vx + vw / 2, H / 2 + 12);
+        offCtx.textAlign = 'left';
+      }
+    });
+
+    if (net.mode !== 'local' && !players[net.me].alive) {
+      const o = players[1 - net.me];
+      offCtx.textAlign = 'center';
+      offCtx.fillStyle = 'rgba(90,0,0,0.72)';
+      offCtx.fillRect(Math.floor(W / 2 - 120), Math.floor(H * 0.3), 240, 26);
+      offCtx.fillStyle = '#ffd0d0';
+      offCtx.font = 'bold 10px sans-serif';
+      offCtx.fillText(o.alive ? 'CAUGHT - SPECTATING ' + o.name.toUpperCase() : 'CAUGHT', Math.floor(W / 2), Math.floor(H * 0.3) + 17);
+      offCtx.textAlign = 'left';
+    }
+
+    // Center Split-Screen Divider
+    if (list.length > 1) {
+      offCtx.fillStyle = '#3b5c42';
+      offCtx.fillRect(halfW - 2, 0, 4, H);
+    }
+
+    // Blit to full-screen display canvas, then add a low-cost cinematic atmosphere pass.
+    ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
+    ctx.save();
+    const vg = ctx.createRadialGradient(canvas.width * 0.5, canvas.height * 0.48, canvas.height * 0.16, canvas.width * 0.5, canvas.height * 0.48, Math.max(canvas.width, canvas.height) * 0.72);
+    vg.addColorStop(0, 'rgba(12,22,18,0)');
+    vg.addColorStop(0.72, 'rgba(4,10,8,0.08)');
+    vg.addColorStop(1, 'rgba(1,5,4,0.38)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 10; i++) {
+      const t = elapsedTime * (0.12 + (i % 4) * 0.025) + i * 17.13;
+      const x = ((i * 157.7 + Math.sin(t) * 42) % canvas.width + canvas.width) % canvas.width;
+      const y = ((i * 83.1 + Math.cos(t * 0.8) * 25) % canvas.height + canvas.height) % canvas.height;
+      ctx.globalAlpha = 0.08 + (Math.sin(t * 1.8) + 1) * 0.035;
+      ctx.fillStyle = '#b5e5b8';
+      ctx.beginPath(); ctx.arc(x, y, 1.2 + (i % 3) * 0.45, 0, Math.PI * 2); ctx.fill();
+    }
+    // Fear pass: the closer a chaser gets, the more the whole view pulses and distorts.
+    let nearestThreat = Infinity;
+    for (const runner of players) {
+      if (runner.alive) nearestThreat = Math.min(nearestThreat, nearestBotDistance(runner.x, runner.y));
+    }
+    const fear = Math.max(0, Math.min(1, (13.5 - nearestThreat) / 13.5));
+    if (fear > 0.015) {
+      const pulse = 0.72 + (Math.sin(elapsedTime * (7 + fear * 8)) + 1) * 0.14;
+      const radius = Math.max(canvas.width, canvas.height) * (0.28 + (1 - fear) * 0.2);
+      const danger = ctx.createRadialGradient(canvas.width * .5, canvas.height * .5, radius * .2, canvas.width * .5, canvas.height * .5, radius * 1.7);
+      danger.addColorStop(0, 'rgba(30,0,0,0)');
+      danger.addColorStop(.68, `rgba(65,0,0,${(fear * .08).toFixed(3)})`);
+      danger.addColorStop(1, `rgba(180,0,12,${(fear * .34 * pulse).toFixed(3)})`);
+      ctx.fillStyle = danger; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // A faint signal tear on close approaches; no expensive blur or post-processing.
+      if (fear > .68 && Math.sin(elapsedTime * 31) > .78) {
+        ctx.fillStyle = `rgba(255,35,35,${(fear * .075).toFixed(3)})`;
+        ctx.fillRect(0, canvas.height * (.18 + (elapsedTime * 1.7 % .55)), canvas.width, 2 + fear * 3);
+      }
+    }
+    // Fine scan lines and drifting dust make the flashlight view feel like recovered helmet footage.
+    ctx.globalAlpha = .055; ctx.fillStyle = '#d5e8d2';
+    for (let y = (Math.floor(elapsedTime * 8) % 5); y < canvas.height; y += 5) ctx.fillRect(0, y, canvas.width, 1);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // ---- Online 2-player (PeerJS): host runs the Nextbot, each player moves their own runner ----
+  const PRE = 'skyport-nb-';
+  const okNum = v => typeof v === 'number' && isFinite(v);
+  const LEAD = 0.06;   // seconds of latency to make up for when drawing and judging the other player
+  function hp(p) {     // where the host should treat the remote runner as being (latest report plus a little lead)
+    const r = net.rt;
+    if (net.mode === 'host' && p === players[1] && r) return { x: r.x + (r.vx || 0) * LEAD, y: r.y + (r.vy || 0) * LEAD };
+    return p;
+  }
+  const SERVER_MSG = 'Could not reach the matchmaking server. Online play needs internet and a copy of the game not hosted on claude.ai.';
+
+  function shareRoom(code) {   // tells the Skyport page which room is open so it can offer "Invite friend"
+    try { parent.postMessage({ sp: 'room', game: 'nextbot', code }, '*'); } catch (e) {}
+  }
+  function viewList() {
+    if (net.mode === 'local') return players;
+    const me = players[net.me], o = players[1 - net.me];
+    return [me.alive || !o.alive ? me : o];   // caught players watch the runner who is still alive
+  }
+  function netReset() {
+    try { if (net.conn) net.conn.close(); } catch (e) {}
+    try { if (net.peer) net.peer.destroy(); } catch (e) {}
+    net.peer = null; net.conn = null; net.mode = 'local'; net.rt = null;
+    shareRoom('');
+  }
+  function randCode() {
+    const c = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = '';
+    for (let i = 0; i < 5; i++) s += c[Math.floor(Math.random() * c.length)];
+    return s;
+  }
+  function smoothRemote(dt) {
+    const r = net.rt; if (!r) return;
+    const f = Math.min(1, dt * 14), o = players[1 - net.me];
+    if (o) {
+      o.x += (r.x + (r.vx || 0) * LEAD - o.x) * f; o.y += (r.y + (r.vy || 0) * LEAD - o.y) * f;
+      const d = r.a - o.angle;
+      o.angle += Math.atan2(Math.sin(d), Math.cos(d)) * f;
+    }
+    if (net.mode === 'guest') {
+      const remoteBots = Array.isArray(r.bs) ? r.bs : (r.bx !== undefined ? [{ x: r.bx, y: r.by }] : []);
+      while (bots.length < remoteBots.length) bots.push(createBot(remoteBots[bots.length].x, remoteBots[bots.length].y, bots.length));
+      for (let i = 0; i < remoteBots.length; i++) {
+        const rb = remoteBots[i], local = bots[i];
+        if (!local) continue;
+        local.x += (rb.x - local.x) * f;
+        local.y += (rb.y - local.y) * f;
+      }
+      bots.length = remoteBots.length;
+      if (bots[0]) bot = bots[0];
+      const remoteRunners = Array.isArray(r.rs) ? r.rs : [];
+      while (survivorBots.length < remoteRunners.length) {
+        const rr = remoteRunners[survivorBots.length];
+        survivorBots.push(createSurvivorBot(Number(rr.x) || 1.5, Number(rr.y) || 1.5, survivorBots.length));
+      }
+      for (let i = 0; i < remoteRunners.length; i++) {
+        const rr = remoteRunners[i], local = survivorBots[i];
+        if (!local) continue;
+        local.x += (Number(rr.x) - local.x) * f;
+        local.y += (Number(rr.y) - local.y) * f;
+        local.alive = !!rr.alive; local.escaped = !!rr.escaped;
+      }
+      survivorBots.length = remoteRunners.length;
+      $('runnerCountHud').textContent = `${survivorBots.filter(r => r.alive).length} / ${survivorBots.length}`;
+    }
+  }
+  function guestTick(dt) {
+    net.t -= dt;
+    const me = players[1];
+    if (net.t <= 0) {
+      net.t = 0.05;
+      if (me.alive && net.conn && net.conn.open) net.conn.send({ t: 'p', x: me.x, y: me.y, a: me.angle, st: me.stamina, b: me.bob });
+    }
+    smoothRemote(dt);
+    const v = me.alive ? me : players[0];
+    updateAudio(nearestBotDistance(v.x, v.y), true);
+  }
+  function hostSend(dt) {
+    if (net.mode !== 'host') return;
+    net.t -= dt;
+    if (net.t > 0) return;
+    net.t = 0.05;
+    if (net.conn && net.conn.open) {
+      const h = players[0];
+      net.conn.send({ t: 's', b: [bot.x, bot.y], bs: bots.map(b => ({ x: b.x, y: b.y })),
+        rs: survivorBots.map(r => ({ x: r.x, y: r.y, alive: r.alive, escaped: r.escaped })),
+        h: [h.x, h.y, h.angle, h.stamina, h.bob, h.alive ? 1 : 0], a: players[1].alive ? 1 : 0, e: elapsedTime });
+    }
+  }
+  function startGuest(m) {
+    if (!Array.isArray(m.grid) || !Array.isArray(m.p) || m.p.length < 2) return;
+    initAudio();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    numPlayers = 2;
+    MAP_SIZE = m.size; grid = m.grid; exitPos = m.exit; elapsedTime = 0;
+    resScale = parseFloat($('resScale').value); userRes = resScale;
+    players = [
+      { id: 1, name: 'Player 1', x: m.p[0].x, y: m.p[0].y, angle: m.p[0].angle, stamina: 100 * ((window.__SKYPORT_GAME_UPGRADES?.effects?.stamina)||1), alive: true, bob: 0, color: '#8fd3ff' },
+      { id: 2, name: 'Player 2', x: m.p[1].x, y: m.p[1].y, angle: m.p[1].angle, stamina: 100 * ((window.__SKYPORT_GAME_UPGRADES?.effects?.stamina)||1), alive: true, bob: 0, color: '#ffbe8f' }
+    ];
+    const incomingBots = Array.isArray(m.bs) && m.bs.length ? m.bs.slice(0, 100) : (m.bot ? [m.bot] : []);
+    bots = incomingBots.map((b, i) => createBot(Number(b.x) || 1.5, Number(b.y) || 1.5, i));
+    if (!bots.length) bots = [createBot(MAP_SIZE - 2.5, MAP_SIZE - 2.5, 0)];
+    bot = bots[0]; nextbotCount = bots.length;
+    $('botCountHud').textContent = String(nextbotCount);
+    const incomingRunners = Array.isArray(m.rs) ? m.rs.slice(0, 100) : [];
+    survivorBots = incomingRunners.map((r, i) => {
+      const runner = createSurvivorBot(Number(r.x) || 1.5, Number(r.y) || 1.5, i);
+      runner.alive = !!r.alive; runner.escaped = !!r.escaped;
+      if (typeof r.color === 'string') runner.color = r.color;
+      return runner;
+    });
+    survivorBotCount = survivorBots.length; runnersEscaped = survivorBots.filter(r => r.escaped).length;
+    runnersCaught = survivorBots.filter(r => !r.alive && !r.escaped).length;
+    rebuildRunnerExitField();
+    $('runnerCountHud').textContent = `${survivorBots.filter(r => r.alive).length} / ${survivorBotCount}`;
+    net.rt = { x: players[0].x, y: players[0].y, a: players[0].angle, bx: bot.x, by: bot.y, bs: incomingBots };
+    net.t = 0;
+    if (m.face) {
+      const img = new Image();
+      img.onload = () => { nbCtx.clearRect(0, 0, 128, 128); nbCtx.drawImage(img, 0, 0, 128, 128); };
+      img.src = m.face;
+    }
+    $('netScreen').classList.add('hidden'); $('how2Screen').classList.add('hidden');
+    menuScreen.classList.add('hidden'); startScreen.classList.add('hidden'); endScreen.classList.add('hidden');
+    $('restartBtn').classList.add('hidden');
+    $('hudTop').classList.remove('hidden');
+    resizeCanvas();
+    paused = false; running = true;
+    // The host started the round, so there was no click here: ask for one to lock the mouse
+    pauseScreen.querySelector('h1').textContent = 'Click to start';
+    pauseScreen.classList.remove('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+  function onNet(m) {
+    if (!m || typeof m !== 'object') return;
+    if (net.mode === 'guest') {
+      if (m.t === 'start') startGuest(m);
+      else if (m.t === 's' && running && Array.isArray(m.b) && Array.isArray(m.h)) {
+        const nowT = performance.now(), pr = net.rt, dtm = pr && net.rtT ? Math.max(0.02, Math.min(0.3, (nowT - net.rtT) / 1000)) : 0;
+        net.rtT = nowT;
+        net.rt = { x: m.h[0], y: m.h[1], a: m.h[2], bx: m.b[0], by: m.b[1], bs: Array.isArray(m.bs) ? m.bs : [{ x: m.b[0], y: m.b[1] }], rs: Array.isArray(m.rs) ? m.rs : [],
+          vx: dtm ? (m.h[0] - pr.x) / dtm : 0, vy: dtm ? (m.h[1] - pr.y) / dtm : 0,
+          bvx: dtm ? (m.b[0] - pr.bx) / dtm : 0, bvy: dtm ? (m.b[1] - pr.by) / dtm : 0 };
+        const h = players[0];
+        h.stamina = m.h[3]; h.bob = m.h[4]; h.alive = !!m.h[5];
+        players[1].alive = !!m.a; elapsedTime = m.e;
+      } else if (m.t === 'end') { elapsedTime = m.time || elapsedTime; endGame(String(m.title), String(m.sub)); }
+    } else if (net.mode === 'host' && m.t === 'p' && running && okNum(m.x) && okNum(m.y) && okNum(m.a)) {
+      if (m.x > 0 && m.y > 0 && m.x < MAP_SIZE && m.y < MAP_SIZE && grid[Math.floor(m.y)][Math.floor(m.x)] !== 1) {
+        const nowT = performance.now(), pr = net.rt, dtm = pr && net.rtT ? Math.max(0.02, Math.min(0.3, (nowT - net.rtT) / 1000)) : 0;
+        net.rtT = nowT;
+        net.rt = { x: m.x, y: m.y, a: m.a, vx: dtm ? (m.x - pr.x) / dtm : 0, vy: dtm ? (m.y - pr.y) / dtm : 0 };
+        players[1].stamina = okNum(m.st) ? m.st : 100; players[1].bob = okNum(m.b) ? m.b : 0;
+      }
+    }
+  }
+  function netLost() {
+    if (net.mode === 'local') return;
+    const host = net.mode === 'host';
+    if (running) endGame('CONNECTION LOST', 'The other player disconnected.');
+    else if (host) { net.conn = null; $('netStatus').textContent = 'Player 2 left. Waiting for someone to join...'; $('startBtn').disabled = true; }
+    else $('netMsg').textContent = 'Disconnected from the host.';
+  }
+  function openRoom(tries) {
+    const code = randCode(), p = new Peer(PRE + code);
+    net.peer = p;
+    p.on('open', () => { $('roomCode').value = code; shareRoom(code); $('netStatus').textContent = 'Waiting for player 2...'; });
+    p.on('connection', c => {
+      if (net.conn && net.conn.open) { c.close(); return; }
+      net.conn = c;
+      const ready = () => { $('netStatus').textContent = 'Player 2 joined. Press Start!'; $('startBtn').disabled = false; };
+      if (c.open) ready(); else c.on('open', ready);
+      c.on('data', onNet); c.on('close', netLost); c.on('error', () => {});
+    });
+    p.on('error', e => {
+      if (e.type === 'unavailable-id' && tries < 5) { openRoom(tries + 1); return; }
+      $('netStatus').textContent = SERVER_MSG;
+    });
+  }
+  function hostRoom() {
+    netReset(); net.mode = 'host'; net.me = 0; numPlayers = 2;
+    $('controls1P').classList.remove('hidden'); $('controls2P').classList.add('hidden');
+    $('setupSub').textContent = 'Online 2-Player: each player uses their own screen';
+    $('setupHint').innerHTML = 'Share the room code. When your friend joins, press Start. If one of you is caught, you spectate the runner who is still alive.';
+    $('startBtn').textContent = 'Start Online Chase'; $('startBtn').disabled = true;
+    $('netBox').classList.remove('hidden'); $('roomCode').value = '...'; $('netStatus').textContent = 'Creating room...';
+    $('netScreen').classList.add('hidden'); startScreen.classList.remove('hidden');
+    openRoom(0);
+  }
+  function joinRoom(code) {
+    code = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(code)) { $('netMsg').textContent = 'Enter the 5-character room code.'; return; }
+    netReset(); net.mode = 'guest'; net.me = 1; numPlayers = 2;
+    $('netMsg').textContent = 'Connecting...';
+    const fail = msg => { netReset(); $('netMsg').textContent = msg; };
+    const p = new Peer(); net.peer = p;
+    p.on('open', () => {
+      const c = p.connect(PRE + code, { reliable: true }); net.conn = c;
+      const to = setTimeout(() => { if (!c.open) fail('No room found with that code. Check it and try again.'); }, 10000);
+      const ok = () => { clearTimeout(to); $('netMsg').textContent = 'Connected. Waiting for the host to start...'; };
+      if (c.open) ok(); else c.on('open', ok);
+      c.on('data', onNet); c.on('close', netLost); c.on('error', () => {});
+    });
+    p.on('error', e => fail(e.type === 'peer-unavailable' ? 'No room found with that code. Check it and try again.' : SERVER_MSG));
+  }
+  window.autoJoin = code => {            // used by the Skyport friends chat "Join game" button
+    menuScreen.classList.add('hidden'); $('how2Screen').classList.add('hidden'); $('netScreen').classList.remove('hidden');
+    $('joinCode').value = String(code).toUpperCase().slice(0, 5);
+    joinRoom(code);
+  };
+  $('modeKbBtn').addEventListener('click', () => { $('how2Screen').classList.add('hidden'); chooseMode(2); });
+  $('modeNetBtn').addEventListener('click', () => { $('how2Screen').classList.add('hidden'); $('netMsg').textContent = ''; $('netScreen').classList.remove('hidden'); });
+  $('how2BackBtn').addEventListener('click', showMenu);
+  $('netBackBtn').addEventListener('click', () => { netReset(); $('netScreen').classList.add('hidden'); $('how2Screen').classList.remove('hidden'); });
+  $('netCreateBtn').addEventListener('click', hostRoom);
+  $('joinBtn').addEventListener('click', () => joinRoom($('joinCode').value));
+  $('copyCode').addEventListener('click', () => {
+    const v = $('roomCode').value;
+    const done = ok => { $('netStatus').textContent = ok ? 'Code copied! Send it to your friend.' : 'Select the code and press Ctrl+C.'; };
+    const legacy = () => { try { $('roomCode').select(); done(document.execCommand('copy')); } catch (e) { done(false); } };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => done(true), legacy); else legacy();
+  });
+  $('joinCode').addEventListener('paste', e => {
+    const t = ((e.clipboardData || window.clipboardData).getData('text') || '').toUpperCase();
+    const m = t.match(/[A-Z0-9]{5}/);
+    if (m) { e.preventDefault(); $('joinCode').value = m[0]; }
+  });
+  $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('joinCode').value); });
+
+  // Main Loop & FPS Counter
+  let lastTime = performance.now();
+  let frameCount = 0;
+  let fpsTimer = 0;
+  const fpsEl = document.getElementById('fpsVal');
+  const timeEl = document.getElementById('timeVal');
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    frameCount++;
+    fpsTimer += dt;
+    if (fpsTimer >= 0.4) {
+      fpsEl.textContent = Math.round(frameCount / fpsTimer);
+      frameCount = 0;
+      fpsTimer = 0;
+    }
+
+    if (running && !paused) {   // automatic quality: drop the render resolution when slow, restore when there is headroom
+      adaptT += dt; adaptF++;
+      if (adaptT >= 1) {
+        const fps = adaptF / adaptT; adaptT = 0; adaptF = 0;
+        if (fps < 55 && resScale > 0.42) { resScale = Math.max(0.42, resScale * 0.90); resizeCanvas(); }
+        else if (fps > 59 && resScale < userRes) { resScale = Math.min(userRes, resScale * 1.045); resizeCanvas(); }
+      }
+    }
+    if (running) {
+      if (!paused) update(dt); else if (net.mode === 'guest') smoothRemote(dt);
+      timeEl.textContent = elapsedTime.toFixed(1) + 's';
+      renderSplitScreen();
+    }
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head><script>
+(function(){
+  'use strict';
+  var seed = {};
+  try { seed = JSON.parse(window.name || '{}') || {}; } catch (_) { seed = {}; }
+  window.__SKYPORT_STARTUP = seed;
+  window.__SKYPORT_GAME_UPGRADES = seed.upgrades || { gameId: '', levels: {}, effects: {} };
+  var pending = Object.create(null), listeners = Object.create(null), nextId = 0;
+  function rpc(method, args) {
+    return new Promise(function(resolve, reject) {
+      var id = 'sp_' + (++nextId) + '_' + Date.now();
+      var timer = setTimeout(function(){ delete pending[id]; reject(new Error('Skyport connection timed out. Reopen the game and try again.')); }, 15000);
+      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      try { window.parent.postMessage({ sp: 'skyport-rpc', id: id, method: method, args: args || [] }, '*'); }
+      catch (e) { clearTimeout(timer); delete pending[id]; reject(e); }
+    });
+  }
+  window.addEventListener('message', function(event){
+    var d = event.data || {};
+    if (d.sp === 'skyport-rpc-result' && pending[d.id]) {
+      var p = pending[d.id]; clearTimeout(p.timer); delete pending[d.id];
+      if (d.ok) p.resolve(d.result); else p.reject(new Error(d.error || 'Skyport request failed.'));
+    } else if (d.sp === 'skyport-rpc-event' && listeners[d.token]) {
+      try { listeners[d.token](d.payload); } catch (_) {}
+    } else if (d.sp === 'skyport-init') {
+      seed = Object.assign(seed, d);
+      window.__SKYPORT_STARTUP = seed;
+      if (d.upgrades) window.__SKYPORT_GAME_UPGRADES = d.upgrades;
+      applySkyportStartup();
+    }
+  });
+  var bridge = {};
+    bridge.getMotorbikeState = function(){ return rpc('getMotorbikeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyMotorbikeUpgrade = function(){ return rpc('buyMotorbikeUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardMotorbikeCoins = function(){ return rpc('awardMotorbikeCoins', Array.prototype.slice.call(arguments)); };
+  bridge.getGokuUpgradeState = function(){ return rpc('getGokuUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyGokuUpgrade = function(){ return rpc('buyGokuUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.getAuraFarmShopState = function(){ return rpc('getAuraFarmShopState', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmMeditationUpgrade = function(){ return rpc('buyAuraFarmMeditationUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmSkin = function(){ return rpc('buyAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.equipAuraFarmSkin = function(){ return rpc('equipAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.saveAuraFarmProgress = function(){ return rpc('saveAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.setAuraFarmAdminMultiplier = function(){ return rpc('setAuraFarmAdminMultiplier', Array.prototype.slice.call(arguments)); };
+  bridge.resetAuraFarmProgress = function(){ return rpc('resetAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.getTerritorialUpgradeState = function(){ return rpc('getTerritorialUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyTerritorialUpgrade = function(){ return rpc('buyTerritorialUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardTerritorialWin = function(){ return rpc('awardTerritorialWin', Array.prototype.slice.call(arguments)); };
+  bridge.submitGameLeaderboardScore = function(){ return rpc('submitGameLeaderboardScore', Array.prototype.slice.call(arguments)); };
+  bridge.send = function(){ return rpc('send', Array.prototype.slice.call(arguments)); };
+  bridge.broadcast = function(){ return rpc('broadcast', Array.prototype.slice.call(arguments)); };
+  bridge.invite = function(){ return rpc('invite', Array.prototype.slice.call(arguments)); };
+
+  bridge.user = function(){ return String(seed.username || 'Player').slice(0,16); };
+  bridge.friends = function(){ return Array.isArray(seed.friends) ? seed.friends : []; };
+  bridge.isAuraFarmAdmin = function(){ return !!seed.isAdmin; };
+  bridge.subscribe = function(fn){
+    if (typeof fn !== 'function') return function(){};
+    var token = 'sub_' + (++nextId) + '_' + Date.now();
+    listeners[token] = fn;
+    rpc('__subscribe', [token]).catch(function(){});
+    return function(){ delete listeners[token]; rpc('__unsubscribe', [token]).catch(function(){}); };
+  };
+  window.SkyportAuraFarmBridge = bridge;
+  function applySkyportStartup(){
+    var n = String(seed.username || '').slice(0,16), code = String(seed.joinCode || '').trim();
+    if (n) { var name = document.getElementById('mp-name'); if (name) name.value = n; }
+    if (!code) return;
+    var tries = 0;
+    (function joinWhenReady(){
+      if (typeof window.autoJoin === 'function') { try { window.autoJoin(code); } catch (_) {} return; }
+      if (document.getElementById('mp-room') && document.getElementById('mp-join')) {
+        var room = document.getElementById('mp-room'), join = document.getElementById('mp-join');
+        room.value = code; join.click(); return;
+      }
+      if (++tries < 60) setTimeout(joinWhenReady, 100);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySkyportStartup, { once: true });
+  else setTimeout(applySkyportStartup, 0);
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aura Farm 3D — Aura Phases & Rebirths</title>
+<style>
+:root{color-scheme:dark;--bg:#070b18;--panel:rgba(11,18,39,.9);--line:rgba(140,185,255,.22);--text:#eef5ff;--muted:#9baecb;--cyan:#74eaff;--pink:#ff70d2;--gold:#ffe58a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,system-ui,Segoe UI,Arial,sans-serif}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid white;outline-offset:2px}#game{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 48%,#182c51 0,#0a1430 53%,#050914 100%)}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;outline:none}
+.top{position:absolute;left:16px;right:16px;top:14px;display:flex;align-items:center;gap:10px;pointer-events:none}.brand,.stat,.chip,.panel,.action{background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 34px #0007;backdrop-filter:blur(12px)}.brand{padding:10px 14px;border-radius:14px;font-weight:950;letter-spacing:.09em;color:#aeefff;text-shadow:0 0 18px #42dfff88}.stats{margin-left:auto;display:flex;gap:8px;pointer-events:auto}.stat{border-radius:13px;padding:8px 12px;min-width:100px}.stat small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.12em}.stat strong{font-size:19px;font-variant-numeric:tabular-nums}.stat.aura strong{color:#9effc1}.stat.rate strong{color:#80ddff}
+.panel{position:absolute;border-radius:17px;padding:13px 14px;background:rgba(7,13,30,.86)}.left{top:75px;left:16px;width:220px}.right{top:75px;right:16px;width:225px}.panel h3{margin:0 0 9px;font-size:13px;letter-spacing:.11em;text-transform:uppercase;color:#a9c4ed}.tier{display:flex;align-items:center;gap:10px}.orb{width:39px;height:39px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#49ffa3 28%,#09884a 68%,#07351e);box-shadow:0 0 24px #47ffb177;flex:none}.rank{font-size:17px;font-weight:900}.muted{color:var(--muted);font-size:11px;line-height:1.5}.progress{height:8px;border-radius:99px;background:#263754;overflow:hidden;margin:9px 0 5px}.progress>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5af0ac,#79dfff,#c78bff);border-radius:99px;box-shadow:0 0 16px #6cf4d8}.milestone{font-size:11px;color:#c4d7f4}.levelInfo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px;font-size:10px;color:#d9eaff}.levelInfo b{font-size:13px;color:#ffe58a}.levelInfo span{color:#9eb7d6;text-align:right}.levelProgress{height:6px;margin:5px 0 8px;background:#1e304c}.levelProgress>i{background:linear-gradient(90deg,#ffcf66,#91eaff);box-shadow:0 0 12px #9beaff88}.rebirthRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #9ec9ff25}.rebirthRow b{display:block;font-size:11px;color:#ffe69a}.rebirthRow small{display:block;color:var(--muted);font-size:9px;margin-top:3px}.rebirthRow .btn{padding:7px 10px;font-size:10px;letter-spacing:.07em;white-space:nowrap}.rebirthRow .btn:disabled{opacity:.38}
+.btn{border:1px solid #8bd9ff45;border-radius:11px;padding:9px 12px;background:linear-gradient(135deg,#193a66,#14274a);font-weight:800;font-size:12px;box-shadow:inset 0 1px #fff2;transition:transform .12s,border-color .12s}.btn:hover{transform:translateY(-1px);border-color:#8be6ff}.btn.primary{background:linear-gradient(135deg,#0eab76,#08644d);border-color:#79ffd1a8}.btn.pulse{background:linear-gradient(135deg,#7437ba,#302b7c);border-color:#d0a0ff88}.btn:disabled{opacity:.48;cursor:not-allowed;transform:none}.actions{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:9px;align-items:center}.action{border-radius:15px;padding:10px 13px;min-width:106px;text-align:center}.action span{display:block;font-size:10px;color:var(--muted);margin-top:3px}.action strong{font-size:12px}.bottomleft{position:absolute;bottom:18px;left:16px;max-width:280px}.bottomright{position:absolute;bottom:18px;right:16px}.chip{border-radius:999px;padding:8px 12px;font-size:11px;color:#c4d8f4}.onlineDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5af5ae;box-shadow:0 0 10px #5af5ae;margin-right:6px}.roomrow{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px}.roomcode{font-weight:900;letter-spacing:.15em;color:#b7ecff}.players{display:grid;gap:7px}.playerrow{display:flex;align-items:center;gap:8px;font-size:11px}.playerdot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 10px currentColor}.playerrow span:last-child{margin-left:auto;color:#c2f8da;font-variant-numeric:tabular-nums}.chat{position:absolute;left:16px;bottom:82px;width:min(290px,calc(100vw - 32px));pointer-events:none}.chatlog{max-height:118px;overflow:hidden;display:flex;flex-direction:column;gap:5px;margin-bottom:7px}.chatmsg{align-self:flex-start;background:#071326d9;border:1px solid #9ec9ff30;border-radius:9px;padding:6px 9px;font-size:11px;box-shadow:0 6px 18px #0005}.chatmsg b{color:#9ceaff}.chatbuttons{display:flex;gap:5px;flex-wrap:wrap;pointer-events:auto}.chatbuttons button{font-size:10px;padding:6px 8px;border-radius:8px;background:#101f3bdf;border:1px solid #8cbcff40}
+.toast{position:absolute;top:23%;left:50%;transform:translate(-50%,-10px);opacity:0;transition:.25s;background:linear-gradient(135deg,#102b42f2,#201544f2);border:1px solid #9cf9e2a0;border-radius:16px;padding:13px 20px;text-align:center;font-size:15px;font-weight:950;box-shadow:0 0 40px #4cffe766;pointer-events:none}.toast.show{opacity:1;transform:translate(-50%,0)}.toast small{display:block;font-size:11px;color:#bfe4f4;margin-top:4px;font-weight:600}
+.modal{position:absolute;inset:0;display:grid;place-items:center;background:#030711bb;backdrop-filter:blur(8px);padding:16px}.modal[hidden]{display:none}.modalbox{width:min(420px,100%);border:1px solid #9acbff55;border-radius:20px;padding:20px;background:linear-gradient(150deg,#122349f7,#080f23f7);box-shadow:0 24px 80px #000b}.modalbox h2{margin:0 0 8px;font-size:24px}.modalbox p{color:var(--muted);font-size:12px;line-height:1.55}.shop-action{border-color:#f4c45c88;background:linear-gradient(145deg,#493315dd,#17233ddd)}.shopItem{padding:13px;border:1px solid #f4c45c66;border-radius:14px;background:linear-gradient(140deg,#332a19aa,#101d35dd);margin:12px 0}.shopItem h3{margin:0 0 6px;color:#ffe39a}.shopStats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.shopStat{flex:1;min-width:110px;padding:9px;border-radius:10px;background:#071328;border:1px solid #ffffff18}.shopStat small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}.shopStat b{font-size:19px;color:#fff}.shopBuy{width:100%;padding:12px;border-radius:11px;background:linear-gradient(135deg,#ffcf64,#ff9e36);color:#271700;font-weight:950}.shopBuy:disabled{opacity:.5;cursor:not-allowed}.shopStatus{min-height:18px;font-size:12px;color:#ffce79;margin-top:8px}.field{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#050b19;color:white;margin:8px 0}.inviteList{display:grid;gap:7px;max-height:200px;overflow:auto}.friend{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#0c1730}.friend button{margin-left:auto}.crosshair{display:none;position:absolute;left:50%;top:50%;width:6px;height:6px;border:1px solid #dffaffaa;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;opacity:.35}.mobilepad{display:none;position:absolute;left:16px;bottom:104px;grid-template-columns:42px 42px 42px;gap:4px}.mobilepad button{height:38px;border-radius:9px;background:#101e39cc;border:1px solid var(--line);touch-action:none;cursor:grab;outline:none}
+
+.adminGameBtn{pointer-events:auto;margin-left:4px;border-color:#f5cd65aa;background:linear-gradient(135deg,#6a4b14,#30233b);color:#fff1bf;box-shadow:0 0 18px #ffcf6433}.adminGameBox{border-color:#f5cf70aa;box-shadow:0 24px 80px #000b,0 0 34px #ffc94b22}.adminGameCurrent{display:flex;align-items:center;justify-content:space-between;padding:12px;border:1px solid #ffda7a55;border-radius:11px;background:#30261588;color:#e8d4a1;font-size:12px}.adminGameCurrent b{font-size:20px;color:#ffe58a}.adminGameLabel{display:block;margin-top:14px;color:#c9d9f0;font-size:12px}.adminGameActions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.adminResetBtn{border-color:#ff797977;background:linear-gradient(135deg,#6e2635,#381b2b);color:#ffe3e8}@media(max-width:650px){.adminGameBtn{font-size:10px;padding:7px 9px}.adminGameActions{grid-template-columns:1fr}}
+.modalbox.shopbox{width:min(980px,100%);max-height:calc(100vh - 32px);overflow:auto;scrollbar-width:thin;scrollbar-color:#5276a8 #09142a}.shopHeader,.collectionTitle,.shopFooter{display:flex;align-items:center;justify-content:space-between;gap:12px}.shopBalanceBadge{flex:none;padding:9px 13px;border:1px solid #ffd36a66;border-radius:12px;background:#35271288;text-align:right}.shopBalanceBadge small{display:block;color:#e8c77c;font-size:10px;text-transform:uppercase}.shopBalanceBadge b{font-size:21px;color:#ffdc79}.auraCollection{border-color:#8edbff55;background:linear-gradient(145deg,#172d50bb,#111b36dd)}.collectionTitle h3{margin:0;color:#bfeaff}.collectionTitle p{margin:5px 0 0}.collectionCount,.equippedBadge{font-size:11px;font-weight:900;color:#aef5d7;background:#0a302b;padding:7px 10px;border-radius:999px;white-space:nowrap}.auraSkinGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:9px;margin-top:13px}.skinCard{min-width:0;border:1px solid #9ecbff35;border-radius:13px;padding:10px;background:#071328cc;display:flex;flex-direction:column;gap:6px}.skinCard.isEquipped{border-color:#6dffbdcc;box-shadow:0 0 18px #3cffab22}.skinPreview{height:48px;border-radius:9px;border:1px solid #ffffff22;position:relative;overflow:hidden;background:var(--skin-bg)}.skinPreview:before,.skinPreview:after{content:'';position:absolute;left:50%;top:50%;border:3px solid var(--skin-color);border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 14px var(--skin-color)}.skinPreview:before{width:27px;height:27px}.skinPreview:after{width:42px;height:42px;opacity:.45}.skinCard.rainbow .skinPreview{background:linear-gradient(110deg,#ff4646,#ffb347,#fff45b,#4dff84,#49baff,#9667ff,#ff69d4)}.skinCard.rainbow .skinPreview:before{border-color:white;box-shadow:0 0 20px white}.skinCard b{font-size:12px}.skinMeta{font-size:10px;color:#a9bedc;line-height:1.45}.skinBuy{width:100%;margin-top:auto;padding:8px 7px;border-radius:9px;border:1px solid #8ecfff66;background:linear-gradient(135deg,#214b79,#162b4b);font-size:10px;font-weight:900}.skinBuy.equip{border-color:#70ffc599;background:linear-gradient(135deg,#0c7859,#124737)}.skinBuy:disabled{opacity:.55;cursor:default}.auraInventory{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;min-height:30px}.inventoryChip{display:flex;align-items:center;gap:7px;border:1px solid #9ecbff44;background:#0b1930;border-radius:10px;padding:7px 9px;font-size:10px}.inventoryChip i{width:12px;height:12px;border-radius:50%;background:var(--skin-color);box-shadow:0 0 10px var(--skin-color)}.inventoryChip button{border:0;border-radius:7px;padding:5px 7px;background:#174b3c;color:#d9fff0;font-weight:900;font-size:9px}.inventoryEmpty{font-size:11px;color:var(--muted)}.shopFooter{margin-top:10px}
+
+@media(max-width:760px){.top{left:8px;right:8px;top:8px;gap:5px}.brand{font-size:11px;padding:8px}.stats{gap:4px}.stat{min-width:68px;padding:6px 8px}.stat strong{font-size:15px}.stat small{font-size:8px}.left{top:62px;left:8px;width:165px;padding:10px}.right{top:62px;right:8px;width:165px;padding:10px}.panel h3{font-size:10px}.rank{font-size:13px}.orb{width:30px;height:30px}.muted{font-size:9px}.actions{bottom:8px;gap:5px}.action{min-width:83px;padding:8px 7px}.action strong{font-size:10px}.action span{font-size:9px}.bottomleft{display:none}.bottomright{bottom:63px;right:8px}.chat{left:8px;bottom:63px;width:190px}.chatlog{max-height:90px}.chatbuttons button{font-size:9px;padding:5px}.mobilepad{display:grid}.toast{top:27%;width:max-content;max-width:90vw;font-size:13px}}
+@media(max-width:440px){.right{top:154px}.left{top:62px}.actions{left:auto;right:8px;transform:none;flex-direction:column;align-items:stretch}.action{min-width:78px}.chat{width:165px}.stats .stat:last-child{display:none}}
+
+
+
+
+
+
+
+#levelFlash{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 48%,#ffffffb8 0%,transparent 64%);mix-blend-mode:screen}
+#levelFlash.burst{animation:levelBurst .82s ease-out both}
+@keyframes levelBurst{0%{opacity:0}14%{opacity:.85}100%{opacity:0}}
+body.pointer-locked #hint{background:#183b32;color:#e7fff3}
+
+</style>
+
+<style id="skyport-motion-polish">
+@keyframes skyportSoftEnter{from{opacity:.0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skyportGlowBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
+button{transition:transform .14s ease,filter .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975)}
+#menu,#overlay,#screen,#startScreen,#titleScreen,#setupScreen{animation:skyportSoftEnter .35s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="scene" tabindex="0" aria-label="Aura Farm 3D game world. Click the arena to lock the mouse, then use WASD to move."></canvas>
+<div class="top"><div class="brand">✦ AURA FARM 3D</div><button class="btn adminGameBtn" id="gameAdminButton" type="button" hidden>⚙ Admin</button><div class="stats"><div class="stat aura"><small>Total aura</small><strong id="aura">0</strong></div><div class="stat rate"><small>Aura / sec</small><strong id="rate">1</strong></div><div class="stat"><small>Players</small><strong id="playerCount">1</strong></div></div></div>
+<section class="panel left"><h3>Your evolution</h3><div class="tier"><div class="orb" id="tierOrb"></div><div><div class="rank" id="rank">Unawakened</div><div class="muted" id="tierDesc">Your aura is waiting to awaken.</div></div></div><div class="levelInfo"><b id="levelText">Level 0</b><span id="levelProgressText">100 aura to Level 1</span></div><div class="progress levelProgress"><i id="levelProgress"></i></div><div class="progress"><i id="progress"></i></div><div class="milestone" id="nextTier">Next: Green Aura at 100</div><div class="rebirthRow"><div><b id="rebirthInfo">Rebirths: 0 · x1</b><small id="rebirthGoal">First rebirth at Level 25</small></div><button class="btn" id="rebirthButton" type="button" disabled>REBIRTH</button></div><p class="muted" style="margin:9px 0 0">WASD move · Mouse look · Space jump · Shift sprint · G meditate · Q aura burst · ESC unlock</p></section>
+<section class="panel right"><h3>Realm leaderboard</h3><div class="players" id="leaderboard"></div><div class="roomrow"><span class="muted" id="roomStatus">Solo realm</span><button class="btn" id="roomButton">Create room</button></div><div class="roomrow" id="codeRow" hidden><span class="roomcode" id="roomCode">------</span><button class="btn" id="copyCode">Copy</button></div><div class="roomrow"><button class="btn" id="friendsButton">Invite friends</button><span class="muted" id="netStatus">Friends only</span></div></section>
+<div class="crosshair"></div><div class="mobilepad" aria-label="Touch movement"><button data-key="up">▲</button><span></span><span></span><button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button></div>
+<div class="chat"><div class="chatlog" id="chatlog"><div class="chatmsg">Welcome! Collect the floating crystals and evolve your aura.</div></div><div class="chatbuttons"><button data-phrase="Let's train!">Let's train!</button><button data-phrase="Nice aura!">Nice aura!</button><button data-phrase="Follow me!">Follow me!</button><button data-phrase="Great work!">Great work!</button></div></div>
+<div class="actions"><button class="action btn primary" id="meditate"><strong>☯ Meditate [G]</strong><span>2× aura / sec</span></button><button class="action btn pulse" id="pulse"><strong>✧ Aura pulse</strong><span>+50 aura · 3× boost</span></button><button class="action btn shop-action" id="shopButton"><strong>🛒 Aura Shop</strong><span>Permanent upgrades</span></button><button class="action btn" id="help"><strong>⌨ Controls</strong><span>WASD · Space · Shift</span></button></div>
+<div class="bottomleft"><div class="chip"><span class="onlineDot"></span>Skyport friends only · No public stranger chat</div></div>
+<div class="bottomright"><div class="chip" id="hint">Click the arena, then WASD / arrow keys to move · Drag to turn · Space jump</div></div>
+<div id="levelFlash" aria-hidden="true"></div><div class="toast" id="toast"></div>
+<div class="modal" id="friendsModal" hidden><div class="modalbox"><h2>Invite Skyport friends</h2><p>Only people you have accepted as Skyport friends appear here. Create a room first, then send them the room code.</p><div class="inviteList" id="inviteList"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="closeFriends">Done</button></div></div></div>
+<div class="modal" id="shopModal" hidden><div class="modalbox shopbox"><div class="shopHeader"><div><h2>✦ Aura Farm Shop</h2><p>Spend your Skyport Coins on permanent boosts and collectible aura skins. Every skin you buy stays in your inventory.</p></div><div class="shopBalanceBadge"><small>Skyport coins</small><b id="shopBalance">…</b></div></div><div class="shopItem"><h3>☯ Permanent Meditation Boost</h3><p>Each purchase doubles your permanent aura production while meditating.</p><div class="shopStats"><div class="shopStat"><small>Current meditate boost</small><b id="shopCurrent">2×</b></div><div class="shopStat"><small>After next purchase</small><b id="shopNext">4×</b></div><div class="shopStat"><small>Next price</small><b id="shopPrice">100 ✦</b></div></div><button class="shopBuy" id="buyMeditationUpgrade">BUY PERMANENT BOOST</button><div class="shopStatus" id="shopStatus" aria-live="polite"></div></div><section class="shopItem auraCollection"><div class="collectionTitle"><div><h3>✨ Aura Collection</h3><p>20 unique auras with their own colours, sizes and production multipliers. Rainbow is the ultimate aura.</p></div><span class="collectionCount" id="auraOwnedCount">0 / 20 owned</span></div><div class="auraSkinGrid" id="auraSkinGrid"></div><div class="shopStatus" id="auraSkinStatus" aria-live="polite">Connect your Skyport account to load your collection.</div></section><section class="shopItem inventoryPanel"><div class="collectionTitle"><div><h3>🎒 Aura Inventory</h3><p>Equip any aura you already own. You only pay once.</p></div><span class="equippedBadge" id="equippedAuraLabel">Equipped: Default</span></div><div class="auraInventory" id="auraInventory"></div></section><div class="shopFooter"><span class="muted">Your purchases and inventory are saved to your Skyport account.</span><button class="btn" id="closeShop">Close</button></div></div></div>
+<div class="modal" id="gameAdminModal" hidden><div class="modalbox adminGameBox"><h2>⚙ Aura Farm Admin</h2><p>Admin-only controls for your Aura Farm progress. Changes are saved to your Skyport account.</p><div class="adminGameCurrent">Current base multiplier <b id="adminCurrentMultiplier">×1</b></div><label for="adminMultiplierInput" class="adminGameLabel">Set base multiplier (1 to 100 trillion)</label><input class="field" id="adminMultiplierInput" type="number" min="1" max="100000000000000" step="any" value="1" inputmode="decimal"><div class="adminGameActions"><button class="btn primary" id="applyAdminMultiplier" type="button">Apply multiplier</button><button class="btn adminResetBtn" id="resetAdminStats" type="button">Reset aura + multiplier to starter (1×)</button></div><div class="shopStatus" id="adminGameStatus" aria-live="polite"></div><div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn" id="closeGameAdmin" type="button">Close</button></div></div></div>
+<div class="modal" id="helpModal" hidden><div class="modalbox"><h2>How to farm aura</h2><p><b>Click the arena</b> to lock the mouse. Use <b>WASD / arrow keys</b> to move, move the mouse to turn the third-person camera, <b>Space</b> to jump, <b>Shift</b> to sprint, and <b>ESC</b> to unlock the mouse. Press <b>G</b> to meditate and <b>Q</b> for an aura pulse.</p><p>Collect bright crystals for +25 aura. Player levels continue infinitely: Level N requires 100 × N² aura. Rebirth at Level 25, then 50, 100, 200, 400 and onwards. Each rebirth resets your aura and increases your permanent multiplier. Aura evolution tiers and their 10× production boosts continue alongside your player level.</p><p>Online play works with accepted Skyport friends who are also in Aura Farm. It does not connect to Roblox accounts or Roblox servers. Use the Skyport Friends area for friend-only calls; this game does not open your camera or connect you to strangers.</p><div style="display:flex;justify-content:flex-end"><button class="btn" id="closeHelp">Got it</button></div></div></div>
+</div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('scene'),ctx=canvas.getContext('2d');
+const bridge=(()=>{try{return window.parent!==window&&window.SkyportAuraFarmBridge?window.SkyportAuraFarmBridge:null}catch(e){return null}})();
+const username=(bridge&&bridge.user?bridge.user():'Player').slice(0,16)||'Player';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const tiers=[
+ {at:0,name:'Unawakened',color:'#b9e7ff',desc:'A tiny spark is forming.',effect:'spark',scale:1},
+ {at:100,name:'Green Aura',color:'#38ff9a',desc:'10× aura production unlocked!',effect:'leaf',scale:1.18},
+ {at:2000,name:'Blue Aura',color:'#49a9ff',desc:'100× aura production · aura size doubled!',effect:'wave',scale:2},
+ {at:10000,name:'Violet Aura',color:'#c77aff',desc:'Violet lightning crackles around you.',effect:'lightning',scale:2.7},
+ {at:50000,name:'Crimson Aura',color:'#ff536e',desc:'A wild crimson flame surrounds you.',effect:'flame',scale:3.5},
+ {at:250000,name:'Solar Aura',color:'#ffd65d',desc:'A golden solar halo has awakened.',effect:'solar',scale:4.5},
+ {at:1000000,name:'Prismatic Aura',color:'#fff',desc:'Your aura bends into every colour.',effect:'rainbow',scale:5.8},
+ {at:5000000,name:'Cosmic Aura',color:'#8cf5ff',desc:'The stars are orbiting your aura.',effect:'cosmic',scale:7.2},
+ {at:25000000,name:'Glitch Aura',color:'#f7a7ff',desc:'Reality flickers around your avatar.',effect:'glitch',scale:9}
+];
+let W=innerWidth,H=innerHeight,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;canvas.width=Math.round(W*DPR);canvas.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+let saved=0,rebirths=0,adminBaseMultiplier=null;try{saved=Number(localStorage.getItem('skyport_aura_'+username.toLowerCase())||0)||0;rebirths=Math.max(0,Number(localStorage.getItem('skyport_aura_rebirths_'+username.toLowerCase())||0)||0);const ab=localStorage.getItem('skyport_aura_base_multiplier_'+username.toLowerCase());if(ab!==null&&Number.isFinite(Number(ab)))adminBaseMultiplier=Math.max(1,Math.min(Number.MAX_VALUE,Number(ab)))}catch(e){}
+const p={x:0,y:0,z:0,vz:0,aura:Math.max(0,saved),yaw:0,meditating:false,sprinting:false,walkPhase:0,walkAmt:0};
+let tierIndex=0,rate=1,boostUntil=0,pulseReady=0,roomCode='',isRoom=false,lastSync=0,lastSave=0,lastCloudSave=0,lastUi=0,toastTimer=0,mouseDown=false,lastMX=0,lastMY=0,keys={},particles=[],rings=[],orbs=[],remote=new Map(),bots=[],chatItems=[];
+let meditationUpgradeLevel=0,shopBusy=false,lastShopState=null,ownedAuraSkins=[],equippedAuraId='',skinShopBusy=false;
+const MAX_MEDITATION_MULTIPLIER=Number.MAX_VALUE,MAX_MEDITATION_UPGRADE_LEVEL=Number.MAX_SAFE_INTEGER-1;
+function meditationMultiplier(){return Math.min(MAX_MEDITATION_MULTIPLIER,2*Math.pow(2,Math.min(MAX_MEDITATION_UPGRADE_LEVEL,meditationUpgradeLevel)))}
+function equippedAuraSkin(){return auraSkinCatalog.find(s=>s.id===equippedAuraId)||null}
+function auraSkinMultiplier(){const s=equippedAuraSkin();return s?s.multiplier:1}
+const skyColors=['#3fffa2','#4aaeff','#bd73ff','#ff557b','#ffda67','#54f4ff','#fc79d5'];
+const auraSkinCatalog=[{"id":"mint","name":"Mint Glow","price":100,"multiplier":1.2,"scale":1.15,"color":"#66ffb5","effect":"leaf","colors":["#66ffb5"]},{"id":"azure","name":"Azure Pulse","price":200,"multiplier":1.4,"scale":1.3,"color":"#55bdff","effect":"wave","colors":["#55bdff"]},{"id":"rose","name":"Rose Spark","price":400,"multiplier":1.6,"scale":1.5,"color":"#ff78b7","effect":"petal","colors":["#ff78b7"]},{"id":"violet","name":"Violet Arc","price":800,"multiplier":2,"scale":1.7,"color":"#bb83ff","effect":"lightning","colors":["#bb83ff"]},{"id":"crimson","name":"Crimson Flame","price":1600,"multiplier":2.5,"scale":1.9,"color":"#ff536e","effect":"flame","colors":["#ff536e"]},{"id":"golden","name":"Golden Halo","price":3200,"multiplier":3,"scale":2.1,"color":"#ffd65d","effect":"solar","colors":["#ffd65d"]},{"id":"toxic","name":"Toxic Surge","price":6400,"multiplier":4,"scale":2.3,"color":"#c5ff42","effect":"toxic","colors":["#c5ff42"]},{"id":"glacier","name":"Glacier Frost","price":12800,"multiplier":5,"scale":2.5,"color":"#9af5ff","effect":"frost","colors":["#9af5ff"]},{"id":"amethyst","name":"Amethyst Nova","price":25600,"multiplier":7,"scale":2.7,"color":"#a77bff","effect":"orbit","colors":["#a77bff"]},{"id":"inferno","name":"Inferno Core","price":51200,"multiplier":10,"scale":3.0,"color":"#ff7b36","effect":"flame","colors":["#ff7b36"]},{"id":"storm","name":"Storm Breaker","price":102400,"multiplier":15,"scale":3.3,"color":"#8aaeff","effect":"lightning","colors":["#8aaeff"]},{"id":"emerald","name":"Emerald Crown","price":204800,"multiplier":20,"scale":3.6,"color":"#00e59a","effect":"leaf","colors":["#00e59a"]},{"id":"celestial","name":"Celestial Light","price":409600,"multiplier":30,"scale":4.0,"color":"#fff0a3","effect":"solar","colors":["#fff0a3"]},{"id":"phantom","name":"Phantom Veil","price":819200,"multiplier":45,"scale":4.5,"color":"#b5a0ff","effect":"void","colors":["#b5a0ff"]},{"id":"nebula","name":"Nebula Drift","price":1638400,"multiplier":65,"scale":5.0,"color":"#d278ff","effect":"cosmic","colors":["#d278ff"]},{"id":"plasma","name":"Plasma Nova","price":3276800,"multiplier":100,"scale":5.6,"color":"#ff70d5","effect":"plasma","colors":["#ff70d5"]},{"id":"divine","name":"Divine Radiance","price":6553600,"multiplier":150,"scale":6.3,"color":"#ffffff","effect":"celestial","colors":["#ffffff"]},{"id":"cosmic","name":"Cosmic Rift","price":13107200,"multiplier":250,"scale":7.2,"color":"#6a72ff","effect":"cosmic","colors":["#6a72ff"]},{"id":"eclipse","name":"Eclipse Overdrive","price":26214400,"multiplier":500,"scale":8.5,"color":"#7f55cb","effect":"eclipse","colors":["#7f55cb"]},{"id":"rainbow","name":"Rainbow Ascendant","price":52428800,"multiplier":1000,"scale":10.5,"color":"#ff55d8","effect":"rainbow","colors":["#ff4545","#ffb347","#fff45b","#4dff84","#49baff","#9667ff","#ff69d4"]}];
+function currentTier(){let i=0;for(let j=0;j<tiers.length;j++)if(p.aura>=tiers[j].at)i=j;return i}
+function multiplier(){const base=adminBaseMultiplier===null?Math.pow(2,rebirths):adminBaseMultiplier;return Math.max(1,base)*Math.pow(10,tierIndex)}
+// Player levels continue forever: Level N requires 100 × N² aura.
+function levelFromAura(){return Math.floor(Math.sqrt(Math.max(0,p.aura)/100))}
+function auraForLevel(level){return 100*level*level}
+// Rebirth milestones: 25, 50, 100, 200, 400... with no fixed cap.
+function rebirthRequirement(){return 25*Math.pow(2,rebirths)}
+function currentRate(){return multiplier()*auraSkinMultiplier()*(p.meditating?meditationMultiplier():1)*(performance.now()<boostUntil?3:1)*((window.__SKYPORT_GAME_UPGRADES?.effects?.auraGain)||1)}
+function fmt(n){if(n>=1e9)return (n/1e9).toFixed(2)+'B';if(n>=1e6)return (n/1e6).toFixed(2)+'M';if(n>=1e4)return (n/1e3).toFixed(1)+'K';return Math.floor(n).toLocaleString()}
+function notify(title,sub){const t=$('toast');t.innerHTML='';const b=document.createElement('div');b.textContent=title;t.append(b);if(sub){const s=document.createElement('small');s.textContent=sub;t.append(s)}t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2500)}
+function addParticles(x,y,z,color,count=30,power=4){for(let i=0;i<count;i++){let a=Math.random()*Math.PI*2,v=.6+Math.random()*power;particles.push({x,y,z, vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:(Math.random()-.25)*power,life:.7+Math.random()*1.2,max:1.9,color,size:1.5+Math.random()*3})}}
+function milestone(){
+ let i=currentTier();
+ if(i!==tierIndex){
+  tierIndex=i;const t=tiers[i];
+  const burstColors=t.effect==='rainbow'||t.effect==='cosmic'?skyColors:[t.color, '#ffffff', skyColors[i%skyColors.length]];
+  burstColors.forEach((c,n)=>addParticles(p.x,p.y,1.05+n*.18,c,82,9+n*1.8));
+  for(let n=0;n<6;n++)rings.push({x:p.x,y:p.y,r:.6+n*.46,life:2.4+n*.11,color:burstColors[n%burstColors.length]});
+  const flash=$('levelFlash');flash.classList.remove('burst');void flash.offsetWidth;flash.classList.add('burst');
+  notify('✦ '+t.name+' AWAKENED',t.desc+' · '+fmt(multiplier())+'× total tier boost');
+  try{if(navigator.vibrate)navigator.vibrate([45,25,65,25,110])}catch(e){}
+ }
+}
+function randomOrb(){let a=Math.random()*Math.PI*2,r=8+Math.random()*24;return {x:Math.cos(a)*r,y:Math.sin(a)*r-4,z:.4+Math.random()*1.5,spin:Math.random()*6,active:true}}
+for(let i=0;i<26;i++)orbs.push(randomOrb());
+const botNames=['NovaBot','Byte','Spark','Pixel','Comet'];
+for(let i=0;i<botNames.length;i++)bots.push({id:'bot'+i,name:botNames[i],x:(Math.random()-.5)*30,y:(Math.random()-.5)*30-4,hue:[155,195,275,35,325][i],aura:60+i*420,dir:Math.random()*6.28,walk:Math.random()*4,phase:Math.random()*6.28});
+function cameraBasis(){
+ const fwX=Math.sin(p.yaw),fwY=-Math.cos(p.yaw),rightX=Math.cos(p.yaw),rightY=Math.sin(p.yaw);
+ const camX=p.x-fwX*8.5,camY=p.y-fwY*8.5,camZ=5.2;
+ const look=13,drop=camZ-2.2,mag=Math.hypot(look,drop),dirX=fwX*look/mag,dirY=fwY*look/mag,dirZ=-drop/mag;
+ const upX=-dirZ*rightY,upY=dirZ*rightX,upZ=dirX*rightY-dirY*rightX;
+ return {camX,camY,camZ,rightX,rightY,dirX,dirY,dirZ,upX,upY,upZ};
+}
+let cam=cameraBasis();
+function worldToCamera(x,y,z){let dx=x-cam.camX,dy=y-cam.camY,dz=z-cam.camZ;return {x:dx*cam.rightX+dy*cam.rightY,y:dx*cam.upX+dy*cam.upY+dz*cam.upZ,depth:dx*cam.dirX+dy*cam.dirY+dz*cam.dirZ}}
+function cameraToScreen(v){if(v.depth<1.25)return null;let focal=Math.min(W,H)*1.02;return {x:W*.5+v.x*focal/v.depth,y:H*.47-v.y*focal/v.depth,depth:v.depth,scale:focal/v.depth}}
+function worldToScreen(x,y,z){return cameraToScreen(worldToCamera(x,y,z))}
+function poly(points,fill,stroke=null,lw=1){let pts=points.map(a=>worldToScreen(a[0],a[1],a[2]));if(pts.some(v=>!v))return;ctx.beginPath();pts.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
+function clippedPoly(points,fill,stroke=null,lw=1){let v=points.map(a=>worldToCamera(a[0],a[1],a[2])),out=[];for(let i=0;i<v.length;i++){let a=v[i],b=v[(i+1)%v.length],ain=a.depth>=1.25,bin=b.depth>=1.25;if(ain)out.push(a);if(ain!==bin){let t=(1.25-a.depth)/(b.depth-a.depth);out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,depth:1.25})}}if(out.length<3)return;let pts=out.map(cameraToScreen);if(pts.some(q=>!q))return;ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
+function line3(a,b,color,width=1){let A=worldToCamera(...a),B=worldToCamera(...b);if(A.depth<1.25&&B.depth<1.25)return;if(A.depth<1.25||B.depth<1.25){let t=(1.25-A.depth)/(B.depth-A.depth),q={x:A.x+(B.x-A.x)*t,y:A.y+(B.y-A.y)*t,depth:1.25};if(A.depth<1.25)A=q;else B=q}A=cameraToScreen(A);B=cameraToScreen(B);if(!A||!B)return;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke()}
+function shade(hex,f){let h=hex.replace('#','');let r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return `rgb(${clamp(r*f,0,255)|0},${clamp(g*f,0,255)|0},${clamp(b*f,0,255)|0})`}
+function box3(x,y,z,w,d,h,color){const a=x-w/2,b=x+w/2,c=y-d/2,e=y+d/2,Z=z+h;poly([[a,c,z],[b,c,z],[b,e,z],[a,e,z]],shade(color,.48));poly([[a,c,z],[b,c,z],[b,c,Z],[a,c,Z]],shade(color,.78));poly([[b,c,z],[b,e,z],[b,e,Z],[b,c,Z]],shade(color,.62));poly([[a,c,Z],[b,c,Z],[b,e,Z],[a,e,Z]],shade(color,1.22));}
+function ellipseGround(x,y,rx,ry,z,color,alpha=1){const pts=[];for(let i=0;i<28;i++){let a=i/28*Math.PI*2;pts.push([x+Math.cos(a)*rx,y+Math.sin(a)*ry,z])}ctx.save();ctx.globalAlpha=alpha;poly(pts,color);ctx.restore()}
+function drawWorld(time){
+ // Bright blue sky and a simple grey Roblox-style baseplate.
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#70c5ff');sky.addColorStop(1,'#b7e4ff');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ const x0=p.x-420,x1=p.x+420,y0=p.y-420,y1=p.y+420;
+ clippedPoly([[x0,y0,0],[x1,y0,0],[x1,y1,0],[x0,y1,0]],'#92979d','#777d84',2);
+ // Small raised-looking studs on a 4-unit grid help show direction and movement.
+ const spacing=4,fromX=Math.floor((p.x-44)/spacing)*spacing,fromY=Math.floor((p.y-44)/spacing)*spacing;
+ for(let gx=fromX;gx<=p.x+44;gx+=spacing){for(let gy=fromY;gy<=p.y+44;gy+=spacing){
+   const q=worldToScreen(gx,gy,.035);if(!q||q.x<-8||q.x>W+8||q.y<-8||q.y>H+8)continue;
+   const size=clamp(q.scale*.16,1.1,3.8);ctx.fillStyle='rgba(71,77,84,.76)';ctx.fillRect(q.x-size*.55,q.y-size*.35+1,size*1.1,size*.86);
+   ctx.fillStyle='rgba(225,230,234,.58)';ctx.fillRect(q.x-size*.5,q.y-size*.48,size,size*.68);
+ }}
+}
+function avatarPoint(x,y,centerZ,lx,ly,lz,yaw,swing=0){
+ const c=Math.cos(yaw),s=Math.sin(yaw),cs=Math.cos(swing),ss=Math.sin(swing);
+ const ry=ly*cs-lz*ss,rz=ly*ss+lz*cs;
+ return [x+lx*c+ry*s,y+lx*s-ry*c,centerZ+rz];
+}
+function drawAvatarBox(x,y,centerZ,w,d,h,color,yaw,swing=0,offsetX=0,offsetY=0){
+ const hx=w/2,hy=d/2,hz=h/2;
+ const local=[[-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]];
+ const verts=local.map(v=>avatarPoint(x,y,centerZ,v[0]+offsetX,v[1]+offsetY,v[2],yaw,swing));
+ const faces=[
+  {v:[0,1,2,3],shade:.46},{v:[0,1,5,4],shade:.72},{v:[1,2,6,5],shade:.62},
+  {v:[3,2,6,7],shade:.96},{v:[0,3,7,4],shade:.68},{v:[4,5,6,7],shade:1.2}
+ ];
+ // Painter-sort the six faces so the visible sides of each block stay in front.
+ for(const f of faces){f.depth=f.v.reduce((sum,i)=>{const q=worldToCamera(...verts[i]);return sum+q.depth},0)/4}
+ faces.sort((a,b)=>b.depth-a.depth);
+ for(const f of faces)poly(f.v.map(i=>verts[i]),shade(color,f.shade));
+}
+function drawAvatar(x,y,aura,hue,name,isSelf,z=0,yaw=0,walkPhase=0,walkAmt=0,skinId=null){
+ const shirt=isSelf?'#2878d0':['#d94e58','#7454d4','#149d83','#dc8c2e','#398ec9'][Math.abs(Math.round(hue/60))%5];
+ const pants=isSelf?'#263e63':'#35404d',skin=isSelf?'#efc18f':['#f0bf91','#d69a70','#edc6a5','#a96f4b','#e1ae83'][Math.abs(Math.round(hue/45))%5];
+ const ownTier=isSelf?tierIndex:(()=>{let t=0;for(let i=0;i<tiers.length;i++)if(aura>=tiers[i].at)t=i;return t})();
+ const equippedSkin=(isSelf?equippedAuraSkin():auraSkinCatalog.find(s=>s.id===skinId)||null);
+ const auraColor=equippedSkin?equippedSkin.color:(isSelf?tiers[tierIndex].color:tiers[ownTier].color);
+ const auraScale=equippedSkin?equippedSkin.scale:tiers[ownTier].scale;
+ const auraPalette=equippedSkin?equippedSkin.colors:[auraColor];
+ const auraEffect=equippedSkin?equippedSkin.effect:tiers[ownTier].effect;
+ const visualRank=equippedSkin?Math.max(ownTier,Math.min(12,Math.floor(equippedSkin.scale))):ownTier;
+ const base=z,ground=worldToScreen(x,y,base+.03),mid=worldToScreen(x,y,base+1.58);
+ if(!ground||!mid)return;
+ const stride=Math.sin(walkPhase)*.58*walkAmt,glowR=mid.scale*Math.min(10.5,auraScale)*.82;
+ // Ground shadow and layered glow.
+ ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#17202a';ctx.beginPath();ctx.ellipse(ground.x,ground.y+mid.scale*.1,mid.scale*.72,mid.scale*.23,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ const glow=ctx.createRadialGradient(mid.x,mid.y,1,mid.x,mid.y,glowR);glow.addColorStop(0,auraColor+'88');glow.addColorStop(.42,auraColor+'38');glow.addColorStop(1,auraColor+'00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(mid.x,mid.y,glowR,0,Math.PI*2);ctx.fill();
+ // Classic Roblox/R6 proportions: two separate legs, a torso, two arms and a cubic head.
+ // Limbs swing from their shoulders/hips while the torso and head remain upright.
+ drawAvatarBox(x,y,base+.55,.58,.66,1.02,pants,yaw,-stride*.72,-.34);
+ drawAvatarBox(x,y,base+.55,.58,.66,1.02,pants,yaw,stride*.72,.34);
+ drawAvatarBox(x,y,base+1.67,1.22,.66,1.22,shirt,yaw,0);
+ drawAvatarBox(x,y,base+1.67,.46,.58,1.16,skin,yaw,stride,-.84);
+ drawAvatarBox(x,y,base+1.67,.46,.58,1.16,skin,yaw,-stride,.84);
+ drawAvatarBox(x,y,base+2.75,.9,.86,.92,skin,yaw,0);
+ // A simple hair cap and a rear hair block give each avatar a recognizable silhouette.
+ const hair=['#252a38','#3b241b','#583b26','#171b25','#7a4b2b'][Math.abs(Math.round(hue/55))%5];
+ drawAvatarBox(x,y,base+3.16,.96,.92,.2,hair,yaw,0);
+ drawAvatarBox(x,y,base+2.94,.96,.18,.42,hair,yaw,0);
+ // Face is placed on the front plane and rotates with the avatar, rather than floating in world space.
+ const faceY=.437,eyeZ=base+2.82;
+ for(const ex of [-.19,.19]){
+  const a=avatarPoint(x,y,base,ex-.035,faceY,2.82,yaw),b=avatarPoint(x,y,base,ex+.035,faceY,2.82,yaw);
+  const c=avatarPoint(x,y,base,ex+.035,faceY,2.895,yaw),d=avatarPoint(x,y,base,ex-.035,faceY,2.895,yaw);
+  poly([a,b,c,d],'#202b3a');
+ }
+ const m1=avatarPoint(x,y,base,-.1,faceY+.003,2.58,yaw),m2=avatarPoint(x,y,base,.1,faceY+.003,2.58,yaw);
+ line3(m1,m2,'#8e503c',Math.max(1,mid.scale*.018));
+ // A glowing platform ring and orbiting energy make each newly unlocked aura phase visibly different.
+ ellipseGround(x,y,1.02+auraScale*.34,.7+auraScale*.25,base+.04,auraColor,.82);
+ ctx.save();ctx.strokeStyle=auraColor;ctx.globalAlpha=.78;ctx.lineWidth=Math.max(1.2,mid.scale*.027);ctx.shadowBlur=14;ctx.shadowColor=auraColor;
+ ctx.beginPath();ctx.ellipse(mid.x,mid.y-mid.scale*.02,glowR*.74,glowR*.35,Math.sin(walkPhase*.2)*.08,0,Math.PI*2);ctx.stroke();ctx.restore();
+ const now=performance.now()*.001,orbitCount=Math.min(34,5+visualRank*3);
+ for(let i=0;i<orbitCount;i++){
+  const a=now*(.9+i*.025)+i*Math.PI*2/orbitCount,rr=(1.05+ownTier*.13)*(1+(i%2)*.2);
+  const q=worldToScreen(x+Math.cos(a)*rr,y+Math.sin(a)*rr,base+1.35+Math.sin(a*1.7)*.85);
+  if(q){ctx.save();ctx.globalAlpha=.75;ctx.shadowBlur=12;ctx.shadowColor=auraColor;ctx.fillStyle=auraPalette.length>1?auraPalette[i%auraPalette.length]:(ownTier>=6?skyColors[i%skyColors.length]:auraColor);ctx.beginPath();ctx.arc(q.x,q.y,Math.max(1.6,mid.scale*.055),0,Math.PI*2);ctx.fill();ctx.restore()}
+ }
+ // Electric phase: short animated lightning arcs around the body (original generated effect, not copied artwork).
+ if(visualRank>=2){
+  for(let bolt=0;bolt<3+Math.min(visualRank*2,16);bolt++){
+   const a=now*(1.1+bolt*.17)+bolt*Math.PI*2/(3+Math.min(ownTier*2,10)),rr=1.15+ownTier*.11;
+   let pts=[];for(let k=0;k<6;k++){const f=k/5,ang=a+f*.32+(k%2?0.15:-.08),r=rr+(k%2?.28:-.12);pts.push([x+Math.cos(ang)*r,y+Math.sin(ang)*r,base+.55+f*2.15])}
+   ctx.save();ctx.globalAlpha=.7;ctx.strokeStyle=ownTier>=6?skyColors[bolt%skyColors.length]:auraColor;ctx.shadowBlur=13;ctx.shadowColor=auraColor;ctx.lineWidth=Math.max(1,mid.scale*.018);ctx.beginPath();pts.forEach((v,i)=>{const q=worldToScreen(...v);if(q)i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.restore();
+  }
+ }
+ // Every aura phase has its own animated signature: vertical energy hoops, flames,
+ // solar rays, prismatic ribbons, orbiting stars and glitch flicker.
+ const hoopCount=Math.min(12,2+Math.floor(visualRank*.7));
+ for(let hoop=0;hoop<hoopCount;hoop++){
+  const spin=now*(hoop%2?-.8:.62)*(1+visualRank*.08)+hoop*2.1;
+  const rad=1.18+auraScale*.13+hoop*.09;
+  ctx.save();ctx.lineWidth=Math.max(1.1,mid.scale*(.018+hoop*.001));ctx.globalAlpha=.42+Math.sin(now*3+hoop)*.16;ctx.shadowBlur=13+ownTier*2;ctx.shadowColor=auraColor;ctx.beginPath();
+  for(let k=0;k<=48;k++){const f=k/48,a=f*Math.PI*2+spin,px=x+Math.cos(a)*rad,py=y+Math.sin(a)*rad*.42,pz=base+1.45+Math.sin(a*2+now*1.8+hoop)*(.48+hoop*.07);const q=worldToScreen(px,py,pz);if(q)k?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)}
+  ctx.strokeStyle=auraPalette.length>1?auraPalette[hoop%auraPalette.length]:(auraEffect==='rainbow'||auraEffect==='cosmic'?skyColors[hoop%skyColors.length]:auraColor);ctx.stroke();ctx.restore();
+ }
+ if(auraEffect==='rainbow'||auraEffect==='cosmic'||auraEffect==='plasma'||auraEffect==='eclipse'||auraEffect==='celestial'){
+  const bands=auraEffect==='rainbow'?9:Math.min(7,3+visualRank%5);
+  for(let band=0;band<bands;band++){
+   const pts=[];for(let k=0;k<42;k++){const f=k/41,a=f*Math.PI*2+now*(band%2?-.8:.65)+band*.48,rad=auraScale*(.42+band*.075)+Math.sin(a*3+now*2)*.12;pts.push([x+Math.cos(a)*rad,y+Math.sin(a)*rad*.52,base+.25+f*(2.2+auraScale*.12)+Math.sin(a*2+now)*.12])}
+   ctx.save();ctx.globalAlpha=auraEffect==='rainbow'?.76:.52;ctx.strokeStyle=auraPalette[band%auraPalette.length];ctx.shadowBlur=18+visualRank*1.4;ctx.shadowColor=ctx.strokeStyle;ctx.lineWidth=Math.max(1.4,mid.scale*(.025+band*.001));ctx.beginPath();pts.forEach((v,k)=>{const q=worldToScreen(...v);if(q)k?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.restore();
+  }
+ }
+ if(auraEffect==='frost'||auraEffect==='celestial'){
+  for(let i=0;i<Math.min(28,8+visualRank*2);i++){const a=now*.42+i*Math.PI*2/Math.min(28,8+visualRank*2),rr=auraScale*(.65+(i%3)*.12),q=worldToScreen(x+Math.cos(a)*rr,y+Math.sin(a)*rr,base+1.1+(i%5)*.42);if(q){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(now+i);ctx.strokeStyle=auraPalette[i%auraPalette.length];ctx.shadowBlur=12;ctx.shadowColor=ctx.strokeStyle;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(5,0);ctx.moveTo(0,-5);ctx.lineTo(0,5);ctx.stroke();ctx.restore()}}
+ }
+ if(auraEffect==='toxic'||auraEffect==='void'||auraEffect==='eclipse'){
+  ctx.save();ctx.globalAlpha=.45;ctx.strokeStyle=auraColor;ctx.shadowBlur=18;ctx.shadowColor=auraColor;ctx.lineWidth=Math.max(2,mid.scale*.05);ctx.beginPath();ctx.ellipse(mid.x,mid.y,glowR*(.7+Math.sin(now*2)*.08),glowR*(.28+Math.cos(now*1.7)*.06),now*.4,0,Math.PI*2);ctx.stroke();ctx.restore();
+ }
+ if(auraEffect==='leaf'||auraEffect==='flame'){
+  const wisps=auraEffect==='leaf'?7:Math.min(16,7+ownTier);
+  for(let w=0;w<wisps;w++){
+   const a=now*(auraEffect==='leaf'?.7:1.5)+w*Math.PI*2/wisps;
+   const pts=[];for(let k=0;k<13;k++){const f=k/12,ang=a+Math.sin(f*5+now*3+w)*.22,r=.76+ownTier*.12+Math.sin(f*8+now*4)*.2;pts.push([x+Math.cos(ang)*r,y+Math.sin(ang)*r*.6,base+.25+f*(auraEffect==='leaf'?1.9:3.0)])}
+   ctx.save();ctx.globalAlpha=.8;ctx.strokeStyle=auraEffect==='leaf'?'#c8ff8a':(w%2?'#ffb24a':auraColor);ctx.shadowBlur=14;ctx.shadowColor=ctx.strokeStyle;ctx.lineWidth=Math.max(1.2,mid.scale*.025);ctx.beginPath();pts.forEach((v,k)=>{const q=worldToScreen(...v);if(q)k?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y)});ctx.stroke();ctx.restore();
+  }
+ }
+ if(auraEffect==='wave'||auraEffect==='solar'||auraEffect==='rainbow'){
+  const rays=auraEffect==='solar'?20:12;
+  for(let n=0;n<rays;n++){
+   const a=now*(auraEffect==='solar'?.45:.8)+n*Math.PI*2/rays,rr=1.05+ownTier*.13;
+   const a3=[x+Math.cos(a)*rr,y+Math.sin(a)*rr,base+.35],b3=[x+Math.cos(a)*(rr+.55+Math.sin(now*3+n)*.16),y+Math.sin(a)*(rr+.55),base+1.3+Math.sin(a*2+now)*.85];
+   const A=worldToScreen(...a3),B=worldToScreen(...b3);if(A&&B){ctx.save();ctx.globalAlpha=.58;ctx.strokeStyle=auraEffect==='rainbow'?skyColors[n%skyColors.length]:auraColor;ctx.shadowBlur=16;ctx.shadowColor=ctx.strokeStyle;ctx.lineWidth=Math.max(1,mid.scale*.022);ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.stroke();ctx.restore()}
+  }
+ }
+ if(auraEffect==='cosmic'||auraEffect==='rainbow'){
+  for(let n=0;n<Math.min(28,8+ownTier*3);n++){
+   const a=now*(.32+n*.007)+n*2.399,r=1.2+((n*7)%11)*.18+ownTier*.1,z=base+.6+((n*13)%25)/10+Math.sin(now*2+n)*.22,q=worldToScreen(x+Math.cos(a)*r,y+Math.sin(a)*r,z);
+   if(q){ctx.save();ctx.globalAlpha=.5+.4*Math.sin(now*4+n);ctx.fillStyle=auraEffect==='cosmic'?(n%3?'#d7f4ff':'#fff4b0'):skyColors[n%skyColors.length];ctx.shadowBlur=15;ctx.shadowColor=ctx.fillStyle;ctx.beginPath();ctx.arc(q.x,q.y,Math.max(1.5,mid.scale*.065),0,Math.PI*2);ctx.fill();ctx.restore()}
+  }
+ }
+ if(auraEffect==='glitch'){
+  for(let n=0;n<8;n++){
+   const q=worldToScreen(x,y,base+.5+n*.34);if(!q)continue;const wobble=Math.sin(now*23+n*5)*mid.scale*.24;ctx.save();ctx.globalAlpha=.18+.22*Math.random();ctx.fillStyle=skyColors[n%skyColors.length];ctx.fillRect(q.x-mid.scale*.58+wobble,q.y,mid.scale*(1.05+Math.random()*.35),Math.max(2,mid.scale*.055));ctx.restore();
+  }
+ }
+ const tag=worldToScreen(x,y,base+3.55);
+ if(tag){ctx.font=`900 ${Math.max(10,Math.min(15,tag.scale*.46))}px system-ui`;ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#17232d';ctx.strokeText(name,tag.x,tag.y);ctx.fillStyle='#fff';ctx.fillText(name,tag.x,tag.y)}
+}
+function drawOrb(o,time){let q=worldToScreen(o.x,o.y,o.z+Math.sin(time*2+o.spin)*.25);if(!q)return;let r=Math.max(3,q.scale*.23);ctx.save();ctx.globalAlpha=.75;ctx.shadowBlur=18;ctx.shadowColor='#8efff1';ctx.fillStyle='#80ffe5';ctx.beginPath();ctx.arc(q.x,q.y,r*1.3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q.x-r*.25,q.y-r*.3,r*.45,0,Math.PI*2);ctx.fill();ctx.restore()}
+function render(time){cam=cameraBasis();drawWorld(time);let things=[];for(const b of bots)things.push({y:b.y,draw:()=>drawAvatar(b.x,b.y,b.aura,b.hue,b.name,false,0,Math.atan2(Math.cos(b.dir),-Math.sin(b.dir)),b.phase||0,.72)});for(const r of remote.values())things.push({y:r.y,draw:()=>drawAvatar(r.x,r.y,r.aura,r.hue,r.name,false,r.z||0,Number(r.yaw)||0,Number(r.phase)||0,.72,r.skin||null)});for(const o of orbs)if(o.active)things.push({y:o.y,draw:()=>drawOrb(o,time)});things.sort((a,b)=>a.y-b.y);things.forEach(t=>t.draw());drawAvatar(p.x,p.y,p.aura,0,username,true,p.z,p.yaw,p.walkPhase,p.walkAmt,equippedAuraId);
+// aura particles
+for(const v of particles){let q=worldToScreen(v.x,v.y,v.z);if(!q)continue;ctx.save();ctx.globalAlpha=clamp(v.life/v.max,0,1);ctx.shadowBlur=9;ctx.shadowColor=v.color;ctx.fillStyle=v.color;ctx.beginPath();ctx.arc(q.x,q.y,Math.max(1,v.size*q.scale/18),0,Math.PI*2);ctx.fill();ctx.restore()}
+// expansion rings
+for(const r of rings){let pts=[];for(let i=0;i<42;i++){let a=i/42*Math.PI*2;pts.push([r.x+Math.cos(a)*r.r,r.y+Math.sin(a)*r.r,.11])}let projected=pts.map(v=>worldToScreen(...v));if(projected.every(Boolean)){ctx.save();ctx.globalAlpha=Math.max(0,r.life);ctx.strokeStyle=r.color;ctx.lineWidth=3;ctx.beginPath();projected.forEach((v,i)=>i?ctx.lineTo(v.x,v.y):ctx.moveTo(v.x,v.y));ctx.closePath();ctx.stroke();ctx.restore()}}
+// small environmental sparkles
+if(tierIndex>=4){let c=tiers[tierIndex].color;for(let i=0;i<Math.min(12,tierIndex*2);i++){let a=time*.7+i*2.4,q=worldToScreen(p.x+Math.cos(a)*tiers[tierIndex].scale*1.5,p.y+Math.sin(a)*tiers[tierIndex].scale*1.5,1.5+Math.sin(a*1.7));if(q){ctx.fillStyle=tierIndex>=6?skyColors[i%skyColors.length]:c;ctx.globalAlpha=.7;ctx.beginPath();ctx.arc(q.x,q.y,2.2,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}}}
+}
+function update(dt,time){let oldTier=tierIndex;rate=currentRate();p.aura+=rate*dt;milestone();
+let f=(keys.KeyW||keys.w||keys.ArrowUp||keys.arrowup?1:0)-(keys.KeyS||keys.s||keys.ArrowDown||keys.arrowdown?1:0),s=(keys.KeyD||keys.d||keys.ArrowRight||keys.arrowright?1:0)-(keys.KeyA||keys.a||keys.ArrowLeft||keys.arrowleft?1:0);let len=Math.hypot(f,s)||1;f/=len;s/=len;let speed=(keys.ShiftLeft||keys.ShiftRight||keys.shift?11:7.4)*((window.__SKYPORT_GAME_UPGRADES?.effects?.movementSpeed)||1);if(p.meditating)speed=0;let fwX=Math.sin(p.yaw),fwY=-Math.cos(p.yaw),rtX=Math.cos(p.yaw),rtY=Math.sin(p.yaw);const moveX=fwX*f+rtX*s,moveY=fwY*f+rtY*s,moving=Math.hypot(moveX,moveY)>.01&&speed>0;p.x+=moveX*speed*dt;p.y+=moveY*speed*dt;p.x=clamp(p.x,-32,32);p.y=clamp(p.y,-33,27);p.walkPhase+=dt*(moving?10:0);p.walkAmt=clamp(p.walkAmt+(moving?dt*5:-dt*5),0,1);
+if((keys.Space||keys.Spacebar||keys[' '])&&p.z<=0.001){p.vz=8.8;keys.Space=false}p.vz-=19*dt;p.z+=p.vz*dt;if(p.z<0){p.z=0;p.vz=0}
+for(const o of orbs){if(o.active&&Math.hypot(p.x-o.x,p.y-o.y)<1.35){o.active=false;p.aura+=25*((window.__SKYPORT_GAME_UPGRADES?.effects?.crystalBonus)||1);addParticles(o.x,o.y,1.1,'#8effe8',24,4);notify('+25 AURA','Crystal collected');setTimeout(()=>{o.x=randomOrb().x;o.y=randomOrb().y;o.z=.5+Math.random()*1.2;o.active=true},1700)}}
+for(const b of bots){b.walk+=dt;b.phase=(b.phase||0)+dt*5;if(b.walk>4+Math.random()*5){b.walk=0;b.dir=Math.random()*Math.PI*2}b.x+=Math.cos(b.dir)*dt*.7;b.y+=Math.sin(b.dir)*dt*.7;b.x=clamp(b.x,-28,28);b.y=clamp(b.y,-30,25);b.aura+=dt*(1+b.id.length*.04)}
+for(const v of particles){v.x+=v.vx*dt;v.y+=v.vy*dt;v.z+=v.vz*dt;v.vz-=4*dt;v.life-=dt}particles=particles.filter(v=>v.life>0);
+for(const r of rings){r.r+=dt*15;r.life-=dt*.8}rings=rings.filter(r=>r.life>0);
+for(const [id,r] of remote)if(performance.now()-(r.seen||0)>6500)remote.delete(id);
+if(time-lastUi>.13){lastUi=time;renderHUD()}
+if(time-lastSync>.18){lastSync=time;syncState()}
+if(time-lastSave>4){lastSave=time;try{localStorage.setItem('skyport_aura_'+username.toLowerCase(),String(Math.floor(p.aura)));localStorage.setItem('skyport_aura_rebirths_'+username.toLowerCase(),String(rebirths));if(adminBaseMultiplier!==null)localStorage.setItem('skyport_aura_base_multiplier_'+username.toLowerCase(),String(adminBaseMultiplier))}catch(e){}}if(time-lastCloudSave>15&&bridge&&typeof bridge.saveAuraFarmProgress==='function'){lastCloudSave=time;bridge.saveAuraFarmProgress({aura:p.aura,rebirths:rebirths,baseMultiplier:adminBaseMultiplier}).catch(()=>{});if(typeof bridge.submitGameLeaderboardScore==='function')bridge.submitGameLeaderboardScore('aurafarm',p.aura).catch(()=>{})}
+}
+function renderHUD(){rate=currentRate();$('aura').textContent=fmt(p.aura);$('rate').textContent=fmt(rate);const level=levelFromAura(),nextLevel=level+1,levelFloor=auraForLevel(level),nextLevelAura=auraForLevel(nextLevel);$('levelText').textContent='Level '+fmt(level);$('levelProgressText').textContent=fmt(Math.max(0,nextLevelAura-p.aura))+' aura to Level '+fmt(nextLevel);$('levelProgress').style.width=(clamp((p.aura-levelFloor)/Math.max(1,nextLevelAura-levelFloor),0,1)*100)+'%';$('rank').textContent=tiers[tierIndex].name;$('tierDesc').textContent=tiers[tierIndex].desc+(equippedAuraSkin()?' · '+equippedAuraSkin().name+' '+shopFormat(equippedAuraSkin().multiplier)+'×':'');$('tierOrb').style.background=`radial-gradient(circle at 35% 30%,#fff,${tiers[tierIndex].color} 35%,#111b3d 90%)`;$('tierOrb').style.boxShadow=`0 0 24px ${tiers[tierIndex].color}88`;
+let next=tiers[tierIndex+1];if(next){let prev=tiers[tierIndex].at,ratio=clamp((p.aura-prev)/(next.at-prev),0,1);$('progress').style.width=(ratio*100)+'%';$('nextTier').textContent=`${fmt(p.aura)} / ${fmt(next.at)} · Next: ${next.name}`}else{$('progress').style.width='100%';$('nextTier').textContent='MAX EVOLUTION — keep collecting!'}
+$('meditate').classList.toggle('primary',p.meditating);$('meditate').querySelector('span').textContent=p.meditating?'Meditating · '+fmt(meditationMultiplier())+'×':fmt(meditationMultiplier())+'× aura / sec';$('meditate').querySelector('strong').textContent=p.meditating?'☯ Meditating [G]':'☯ Meditate [G]';$('pulse').disabled=performance.now()<pulseReady;
+let lines=[{name:username,aura:p.aura,color:tiers[tierIndex].color},...Array.from(remote.values()).map(r=>({name:r.name,aura:r.aura,color:`hsl(${r.hue},90%,65%)`})),...bots.map(b=>({name:b.name,aura:b.aura,color:`hsl(${b.hue},90%,65%)`}))].sort((a,b)=>b.aura-a.aura).slice(0,5);$('leaderboard').textContent='';for(const x of lines){let row=document.createElement('div');row.className='playerrow';let dot=document.createElement('i');dot.className='playerdot';dot.style.color=x.color;dot.style.background=x.color;let nm=document.createElement('b');nm.textContent=x.name;let score=document.createElement('span');score.textContent=fmt(x.aura);row.append(dot,nm,score);$('leaderboard').append(row)}$('playerCount').textContent=1+remote.size;$('rebirthInfo').textContent=`Rebirths: ${rebirths} · x${fmt(adminBaseMultiplier===null?Math.pow(2,rebirths):adminBaseMultiplier)}`;const rebirthLevel=rebirthRequirement();$('rebirthGoal').textContent=`Next rebirth at Level ${fmt(rebirthLevel)} · ${fmt(auraForLevel(rebirthLevel))} aura`;$('rebirthButton').disabled=level<rebirthLevel;$('rebirthButton').textContent=level>=rebirthLevel?'REBIRTH READY':'REBIRTH';$('roomStatus').textContent=isRoom?`Room · ${1+remote.size} here`:'Solo realm';$('roomButton').textContent=isRoom?'Room active':'Create room';$('codeRow').hidden=!isRoom;$('roomCode').textContent=roomCode||'------';$('netStatus').textContent=bridge?'Friend sync ready':'Local preview';}
+function syncState(){if(!bridge||!isRoom)return;bridge.broadcast({kind:'state',room:roomCode,player:{name:username,x:p.x,y:p.y,z:p.z,aura:p.aura,hue:(tierIndex*53+155)%360,yaw:p.yaw,phase:p.walkPhase,skin:equippedAuraId,stamp:Date.now()}})}
+function showChat(name,phrase){let m=document.createElement('div');m.className='chatmsg';let b=document.createElement('b');b.textContent=name+': ';let t=document.createElement('span');t.textContent=phrase;m.append(b,t);$('chatlog').append(m);while($('chatlog').children.length>5)$('chatlog').firstChild.remove()}
+function sendPhrase(phrase){showChat(username,phrase);if(bridge&&isRoom)bridge.broadcast({kind:'chat',room:roomCode,phrase})}
+if(bridge&&bridge.subscribe){bridge.subscribe(msg=>{let d=msg&&msg.payload;if(!d||!isRoom||d.room!==roomCode)return;if(d.kind==='state'&&d.player&&d.player.name){let v=d.player;let old=remote.get(msg.from)||{};remote.set(msg.from,{...old,name:String(v.name).slice(0,16),x:Number(v.x)||0,y:Number(v.y)||0,z:Number(v.z)||0,aura:Number(v.aura)||0,hue:Number(v.hue)||190,yaw:Number(v.yaw)||0,phase:Number(v.phase)||0,skin:String(v.skin||''),seen:performance.now()})}else if(d.kind==='chat'&&typeof d.phrase==='string'){const allowed=['Let\'s train!','Nice aura!','Follow me!','Great work!'];if(allowed.includes(d.phrase))showChat(msg.name||msg.from,d.phrase)}else if(d.kind==='leave'){remote.delete(msg.from)}renderHUD()})}
+function makeCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='AURA';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
+function startRoom(code){roomCode=String(code||makeCode()).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);isRoom=true;remote.clear();if(bridge&&bridge.broadcast)bridge.broadcast({kind:'hello',room:roomCode,player:{name:username,x:p.x,y:p.y,aura:p.aura}});try{window.parent.postMessage({sp:'room',game:'aurafarm',code:roomCode},'*')}catch(e){}renderHUD();notify('ROOM READY',`Share ${roomCode} with accepted Skyport friends`)}
+window.autoJoin=function(code){startRoom(code);return true};
+function inviteFriend(){if(!isRoom){notify('CREATE A ROOM FIRST','Then invite accepted friends.');return}let box=$('friendsModal');box.hidden=false;let list=$('inviteList');list.textContent='';let friends=bridge&&bridge.friends?bridge.friends():[];if(!friends.length){let p=document.createElement('p');p.textContent='No accepted Skyport friends are available yet. Add friends in Skyport first.';list.append(p);return}friends.forEach(f=>{let row=document.createElement('div');row.className='friend';let nm=document.createElement('b');nm.textContent=f.name;let st=document.createElement('small');st.style.color=f.online?'#70ffc0':'#9baecb';st.textContent=f.online?'Online':'Offline';let b=document.createElement('button');b.className='btn primary';b.textContent='Invite';b.disabled=!f.online;b.onclick=()=>{let ok=bridge&&bridge.invite?bridge.invite(f.id,roomCode):false;b.textContent=ok?'Sent':'Unavailable';b.disabled=true};row.append(nm,st,b);list.append(row)})}
+function shopFormat(n){if(!Number.isFinite(n))return 'MAX';return Math.floor(n).toLocaleString()}
+function renderShopState(st){
+ lastShopState=st;
+ meditationUpgradeLevel=Math.min(MAX_MEDITATION_UPGRADE_LEVEL,Math.max(0,Math.floor(Number(st.level)||0)));
+ $('shopBalance').textContent=shopFormat(st.balance)+' ✦';
+ const current=meditationMultiplier(),atMax=current>=MAX_MEDITATION_MULTIPLIER;
+ $('shopCurrent').textContent=shopFormat(current)+'×';
+ const next=atMax?MAX_MEDITATION_MULTIPLIER:Math.min(MAX_MEDITATION_MULTIPLIER,current*2),rawCost=100*Math.pow(2,meditationUpgradeLevel),cost=atMax?Number.MAX_SAFE_INTEGER:(!Number.isFinite(rawCost)||rawCost>=Number.MAX_SAFE_INTEGER?Number.MAX_SAFE_INTEGER:Math.max(1,Math.ceil(rawCost)));
+ $('shopNext').textContent=shopFormat(next)+'×';$('shopPrice').textContent=atMax?'NUMERIC LIMIT':shopFormat(cost)+' ✦';
+ const btn=$('buyMeditationUpgrade');btn.disabled=shopBusy||atMax||!Number.isSafeInteger(cost)||Number(st.balance)<cost||!bridge||typeof bridge.buyAuraFarmMeditationUpgrade!=='function';
+ btn.textContent=atMax?'MAX MULTIPLIER REACHED':Number(st.balance)<cost?'NOT ENOUGH COINS':'BUY PERMANENT BOOST';
+}
+function skinFormat(n){return Number(n)>=1e6?(Number(n)/1e6).toFixed(Number(n)%1e6===0?0:1)+'M':Number(n)>=1000?(Number(n)/1000).toFixed(Number(n)%1000===0?0:1)+'K':String(n)}
+function renderAuraSkinCollection(st){
+ ownedAuraSkins=Array.isArray(st.ownedAuras)?st.ownedAuras.filter(id=>auraSkinCatalog.some(s=>s.id===id)):[];
+ equippedAuraId=auraSkinCatalog.some(s=>s.id===st.equippedAuraId)?st.equippedAuraId:'';
+ $('auraOwnedCount').textContent=ownedAuraSkins.length+' / 20 owned';
+ $('equippedAuraLabel').textContent='Equipped: '+(equippedAuraSkin()?equippedAuraSkin().name:'Default');
+ const grid=$('auraSkinGrid');grid.textContent='';
+ auraSkinCatalog.forEach(s=>{
+  const owned=ownedAuraSkins.includes(s.id),equipped=equippedAuraId===s.id,card=document.createElement('div');card.className='skinCard'+(equipped?' isEquipped':'')+(s.id==='rainbow'?' rainbow':'');
+  const preview=document.createElement('div');preview.className='skinPreview';preview.style.setProperty('--skin-color',s.color);preview.style.setProperty('--skin-bg',s.colors.length>1?'linear-gradient(110deg,'+s.colors.join(',')+')':`radial-gradient(circle at 50% 50%,${s.color}88,#071328 78%)`);
+  const name=document.createElement('b');name.textContent=(s.id==='rainbow'?'🌈 ':'')+s.name;
+  const meta=document.createElement('div');meta.className='skinMeta';meta.textContent=skinFormat(s.multiplier)+'× aura · Size '+s.scale.toFixed(2)+' · '+skinFormat(s.price)+' coins';
+  const btn=document.createElement('button');btn.className='skinBuy'+(owned?' equip':'');btn.textContent=equipped?'EQUIPPED':owned?'EQUIP':`BUY · ${skinFormat(s.price)} ✦`;btn.disabled=skinShopBusy||equipped||(!owned&&Number(st.balance)<s.price);btn.dataset.skin=s.id;btn.dataset.action=owned?'equip':'buy';
+  btn.addEventListener('click',()=>owned?equipAuraSkin(s.id,btn):buyAuraSkin(s.id,btn));
+  card.append(preview,name,meta,btn);grid.append(card);
+ });
+ const inv=$('auraInventory');inv.textContent='';
+ if(!ownedAuraSkins.length){const empty=document.createElement('span');empty.className='inventoryEmpty';empty.textContent='Your inventory is empty. Buy an aura above to collect it.';inv.append(empty)}
+ ownedAuraSkins.forEach(id=>{const s=auraSkinCatalog.find(v=>v.id===id);if(!s)return;const chip=document.createElement('div');chip.className='inventoryChip';chip.style.setProperty('--skin-color',s.color);const dot=document.createElement('i'),name=document.createElement('b'),btn=document.createElement('button');name.textContent=s.name;btn.textContent=equippedAuraId===id?'EQUIPPED':'EQUIP';btn.disabled=skinShopBusy||equippedAuraId===id;btn.onclick=()=>equipAuraSkin(id,btn);chip.append(dot,name,btn);inv.append(chip)});
+ if(equippedAuraId){const unequip=document.createElement('button');unequip.className='skinBuy';unequip.style.width='auto';unequip.textContent='UNEQUIP';unequip.disabled=skinShopBusy;unequip.onclick=()=>equipAuraSkin('',unequip);inv.append(unequip)}
+}
+async function reloadAuraCollection(){try{if(!bridge||typeof bridge.getAuraFarmShopState!=='function')throw new Error('Open this game from Skyport while signed in.');const st=await bridge.getAuraFarmShopState();renderShopState(st);renderAuraSkinCollection(st);return st}catch(e){$('auraSkinStatus').textContent=e.message||'Could not load your aura inventory.';throw e}}
+async function buyAuraSkin(id,btn){if(skinShopBusy)return;skinShopBusy=true;btn.disabled=true;const status=$('auraSkinStatus');status.textContent='Checking Skyport balance…';status.style.color='#b8cbe5';try{if(!bridge||typeof bridge.buyAuraFarmSkin!=='function')throw new Error('Open Aura Farm from Skyport while signed in.');const result=await bridge.buyAuraFarmSkin(id);if(!result||!result.ok)throw new Error(result&&result.message||'Aura purchase failed.');ownedAuraSkins=result.ownedAuras||ownedAuraSkins;equippedAuraId=result.equippedAuraId||'';const st=await bridge.getAuraFarmShopState();renderShopState(st);renderAuraSkinCollection(st);status.textContent='Purchased '+result.name+'! It is now in your inventory. Equip it whenever you like.';status.style.color='#83e6a3';notify('AURA COLLECTED',result.name+' added to your inventory')}catch(e){status.textContent=e.message||'Purchase failed. No coins were taken.';status.style.color='#ff9b9b'}finally{skinShopBusy=false;try{const st=await bridge.getAuraFarmShopState();renderAuraSkinCollection(st);renderShopState(st)}catch(e){}}}
+async function equipAuraSkin(id,btn){if(skinShopBusy)return;skinShopBusy=true;if(btn)btn.disabled=true;const status=$('auraSkinStatus');status.textContent='Saving your equipped aura…';status.style.color='#b8cbe5';try{if(!bridge||typeof bridge.equipAuraFarmSkin!=='function')throw new Error('Open Aura Farm from Skyport while signed in.');const result=await bridge.equipAuraFarmSkin(id);if(!result||!result.ok)throw new Error(result&&result.message||'Could not equip that aura.');equippedAuraId=result.equippedAuraId||'';const st=await bridge.getAuraFarmShopState();renderShopState(st);renderAuraSkinCollection(st);renderHUD();status.textContent=equippedAuraSkin()?equippedAuraSkin().name+' equipped! Its '+shopFormat(equippedAuraSkin().multiplier)+'× multiplier is active.':'Default aura equipped.';status.style.color='#83e6a3';notify('AURA EQUIPPED',equippedAuraSkin()?equippedAuraSkin().name+' · '+shopFormat(equippedAuraSkin().multiplier)+'× production':'Back to your evolution aura')}catch(e){status.textContent=e.message||'Could not equip aura.';status.style.color='#ff9b9b'}finally{skinShopBusy=false;try{const st=await bridge.getAuraFarmShopState();renderAuraSkinCollection(st);renderShopState(st)}catch(e){}}}
+async function refreshShop(){
+ const status=$('shopStatus');status.textContent='Loading your account…';status.style.color='#b8cbe5';
+ $('shopBalance').textContent='…';$('shopCurrent').textContent=shopFormat(meditationMultiplier())+'×';
+ if(!bridge||typeof bridge.getAuraFarmShopState!=='function'){
+   status.textContent='Open Aura Farm from Skyport and sign in to use your coin balance.';status.style.color='#ffce79';
+   $('buyMeditationUpgrade').disabled=true;return;
+ }
+ try{const st=await bridge.getAuraFarmShopState();renderShopState(st);renderAuraSkinCollection(st);status.textContent=meditationMultiplier()>=MAX_MEDITATION_MULTIPLIER?'This upgrade is at the numeric limit of the browser wallet.':'Meditation upgrades have no fixed level cap. Prices double each time.';status.style.color='#a9c8e6';$('auraSkinStatus').textContent='Choose an aura to buy, or equip one from your inventory.';$('auraSkinStatus').style.color='#a9c8e6';}
+ catch(e){status.textContent=(e&&e.message)||'Could not load your Skyport wallet. Try again.';status.style.color='#ff9b9b';$('buyMeditationUpgrade').disabled=true;}
+}
+function gameIsAdmin(){try{return !!(bridge&&typeof bridge.isAuraFarmAdmin==='function'&&bridge.isAuraFarmAdmin())}catch(e){return false}}
+function refreshGameAdmin(){if(!gameIsAdmin())return;$('adminCurrentMultiplier').textContent='×'+shopFormat(adminBaseMultiplier===null?Math.pow(2,rebirths):adminBaseMultiplier);$('adminMultiplierInput').value=String(adminBaseMultiplier===null?Math.pow(2,rebirths):adminBaseMultiplier);$('adminGameStatus').textContent='Admin controls are connected to your Skyport account.';$('adminGameStatus').style.color='#a9c8e6'}
+$('gameAdminButton').hidden=!gameIsAdmin();
+$('gameAdminButton').onclick=()=>{if(!gameIsAdmin()){notify('ADMIN ACCESS REQUIRED','Sign in to Skyport with an admin account.');return}unlockGamePointerLock();$('gameAdminModal').hidden=false;refreshGameAdmin()};
+$('closeGameAdmin').onclick=()=>{$('gameAdminModal').hidden=true};
+$('gameAdminModal').onclick=e=>{if(e.target===$('gameAdminModal'))$('gameAdminModal').hidden=true};
+$('applyAdminMultiplier').onclick=async()=>{const btn=$('applyAdminMultiplier'),status=$('adminGameStatus'),v=Number($('adminMultiplierInput').value);if(!gameIsAdmin()){status.textContent='Admin access required.';status.style.color='#ff9292';return}if(!Number.isFinite(v)||v<1||v>100000000000000){status.textContent='Enter a multiplier from 1 to 100,000,000,000,000.';status.style.color='#ff9292';return}btn.disabled=true;status.textContent='Saving multiplier…';try{const r=await bridge.setAuraFarmAdminMultiplier(v);if(!r||!r.ok)throw new Error(r&&r.message||'Could not save multiplier.');adminBaseMultiplier=r.multiplier;try{localStorage.setItem('skyport_aura_base_multiplier_'+username.toLowerCase(),String(adminBaseMultiplier))}catch(e){}refreshGameAdmin();renderHUD();status.textContent='Multiplier set to ×'+shopFormat(adminBaseMultiplier)+'.';status.style.color='#83e6a3';notify('ADMIN MULTIPLIER UPDATED','Base multiplier: ×'+shopFormat(adminBaseMultiplier))}catch(e){status.textContent=e.message||'Could not save multiplier.';status.style.color='#ff9292'}finally{btn.disabled=false}};
+$('resetAdminStats').onclick=async()=>{const btn=$('resetAdminStats'),status=$('adminGameStatus');if(!gameIsAdmin()){status.textContent='Admin access required.';status.style.color='#ff9292';return}if(!confirm('Reset your Aura Farm aura and rebirths? Your base rate will return to 1 aura/sec and meditation upgrades to 2×. Your Skyport coins and owned aura skins will stay.'))return;btn.disabled=true;status.textContent='Resetting Aura Farm stats…';try{const r=await bridge.resetAuraFarmProgress();if(!r||!r.ok)throw new Error(r&&r.message||'Could not reset stats.');p.aura=0;rebirths=0;adminBaseMultiplier=1;meditationUpgradeLevel=0;tierIndex=0;boostUntil=0;p.meditating=false;try{localStorage.setItem('skyport_aura_'+username.toLowerCase(),'0');localStorage.setItem('skyport_aura_rebirths_'+username.toLowerCase(),'0');localStorage.setItem('skyport_aura_base_multiplier_'+username.toLowerCase(),'1')}catch(e){}renderHUD();refreshGameAdmin();status.textContent='Aura and rebirths reset. Base rate is 1 aura/sec; meditation starts at 2×. Your coins and owned skins were kept.';status.style.color='#83e6a3';notify('AURA FARM RESET','Base earning rate restored to 1 aura/sec')}catch(e){status.textContent=e.message||'Could not reset stats.';status.style.color='#ff9292'}finally{btn.disabled=false}};
+$('shopButton').onclick=()=>{unlockGamePointerLock();$('shopModal').hidden=false;refreshShop()};
+$('closeShop').onclick=()=>{$('shopModal').hidden=true;unlockGamePointerLock();};
+$('shopModal').onclick=e=>{if(e.target===$('shopModal')){$('shopModal').hidden=true;unlockGamePointerLock();}};
+$('buyMeditationUpgrade').onclick=async()=>{
+ if(shopBusy)return;shopBusy=true;const btn=$('buyMeditationUpgrade'),status=$('shopStatus');btn.disabled=true;btn.textContent='PURCHASING…';status.textContent='Checking your Skyport balance…';status.style.color='#b8cbe5';
+ try{
+  if(!bridge||typeof bridge.buyAuraFarmMeditationUpgrade!=='function')throw new Error('Open Aura Farm from Skyport and sign in to purchase upgrades.');
+  const result=await bridge.buyAuraFarmMeditationUpgrade();
+  if(!result||!result.ok)throw new Error((result&&result.message)||'Purchase could not be completed.');
+  meditationUpgradeLevel=Math.max(0,Math.floor(Number(result.level)||0));
+  renderShopState(result);status.textContent='PURCHASED! Your permanent meditation boost is now '+shopFormat(meditationMultiplier())+'×. '+shopFormat(result.cost)+' coins spent.';status.style.color='#83e6a3';
+  notify('✦ PERMANENT BOOST UNLOCKED',shopFormat(meditationMultiplier())+'× aura while meditating');
+  renderHUD();
+ }catch(e){status.textContent=(e&&e.message)||'Purchase failed. No coins were taken.';status.style.color='#ff9b9b';}
+ finally{shopBusy=false;const b=$('buyMeditationUpgrade');if($('shopModal').hidden)return;if(lastShopState)renderShopState(lastShopState);}
+};
+$('roomButton').onclick=()=>{if(!isRoom)startRoom();else notify('ROOM IS ACTIVE',`Code ${roomCode} · invite a friend from the panel`)};$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText(roomCode);$('copyCode').textContent='Copied';setTimeout(()=>$('copyCode').textContent='Copy',1200)}catch(e){notify('ROOM CODE',roomCode)}};$('friendsButton').onclick=()=>{unlockGamePointerLock();inviteFriend()};$('closeFriends').onclick=()=> $('friendsModal').hidden=true;
+$('meditate').onclick=()=>{p.meditating=!p.meditating;if(p.meditating){addParticles(p.x,p.y,1,tiers[tierIndex].color,20,2);notify('MEDITATION ON','Double aura production while you focus.')}else notify('MEDITATION OFF','Keep exploring the realm.');renderHUD()};
+$('pulse').onclick=()=>{if(performance.now()<pulseReady)return;p.aura+=50;boostUntil=performance.now()+10000;pulseReady=performance.now()+16000;addParticles(p.x,p.y,1.5,tiers[tierIndex].color,100,9);rings.push({x:p.x,y:p.y,r:1,life:1.8,color:tiers[tierIndex].color});notify('AURA PULSE!','+50 aura and 3× production for 10 seconds');milestone();renderHUD()};
+$('rebirthButton').onclick=()=>{const goal=rebirthRequirement(),level=levelFromAura();if(level<goal){notify('REBIRTH NOT READY',`Reach Level ${fmt(goal)} first. You are Level ${fmt(level)}.`);return}p.aura=0;rebirths++;if(adminBaseMultiplier!==null)adminBaseMultiplier=Math.min(Number.MAX_VALUE,adminBaseMultiplier*2);tierIndex=0;boostUntil=0;p.meditating=false;addParticles(p.x,p.y,1.4,'#ffe27a',150,11);rings.push({x:p.x,y:p.y,r:1,life:2,color:'#ffe27a'});try{localStorage.setItem('skyport_aura_'+username.toLowerCase(),'0');localStorage.setItem('skyport_aura_rebirths_'+username.toLowerCase(),String(rebirths));if(adminBaseMultiplier!==null)localStorage.setItem('skyport_aura_base_multiplier_'+username.toLowerCase(),String(adminBaseMultiplier))}catch(e){}if(bridge&&bridge.saveAuraFarmProgress)bridge.saveAuraFarmProgress({aura:p.aura,rebirths:rebirths,baseMultiplier:adminBaseMultiplier}).catch(()=>{});notify('✦ REBIRTH COMPLETE',`Permanent multiplier increased to x${fmt(Math.pow(2,rebirths))}!`);renderHUD()};
+$('help').onclick=()=>{unlockGamePointerLock();$('helpModal').hidden=false};$('closeHelp').onclick=()=> $('helpModal').hidden=true;$('helpModal').onclick=e=>{if(e.target===$('helpModal'))$('helpModal').hidden=true};$('friendsModal').onclick=e=>{if(e.target===$('friendsModal'))$('friendsModal').hidden=true};
+document.querySelectorAll('[data-phrase]').forEach(b=>b.onclick=()=>sendPhrase(b.dataset.phrase));
+const moveCodes=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ShiftLeft','ShiftRight']);
+function gameHasPointerLock(){return document.pointerLockElement===canvas;}
+function requestGamePointerLock(){
+ try{canvas.focus({preventScroll:true});window.focus();if(canvas.requestPointerLock){const result=canvas.requestPointerLock();if(result&&typeof result.catch==='function')result.catch(()=>notify('MOUSE LOCK BLOCKED','Try clicking PLAY again, or use mouse drag.'));}else notify('POINTER LOCK UNAVAILABLE','Use mouse drag to look around.');}
+ catch(err){notify('MOUSE LOCK BLOCKED','Use mouse drag to look around.');}
+}
+function refreshPointerLockUI(){const locked=gameHasPointerLock();document.body.classList.toggle('pointer-locked',locked);canvas.style.cursor=locked?'none':'crosshair';$('hint').textContent=locked?'MOUSE LOCKED · WASD MOVE · ESC UNLOCK':'CLICK ARENA TO LOCK MOUSE · WASD MOVE · ESC UNLOCK';mouseDown=false;}
+function unlockGamePointerLock(){try{if(document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock()}catch(e){}mouseDown=false;keys={};}
+canvas.addEventListener('click',()=>{if(!gameHasPointerLock()&&!modalIsOpen())requestGamePointerLock();});
+function modalIsOpen(){return !$('shopModal').hidden||!$('friendsModal').hidden||!$('helpModal').hidden;}
+canvas.addEventListener('pointerdown',e=>{if(!gameHasPointerLock()){mouseDown=true;lastMX=e.clientX;lastMY=e.clientY;if(canvas.setPointerCapture){try{canvas.setPointerCapture(e.pointerId)}catch(_){}}}});
+document.addEventListener('pointermove',e=>{if(gameHasPointerLock()){p.yaw+=(e.movementX||0)*.0028;}else if(mouseDown){p.yaw+=(e.clientX-lastMX)*.006;lastMX=e.clientX;lastMY=e.clientY;}});
+document.addEventListener('pointerup',()=>mouseDown=false);document.addEventListener('pointercancel',()=>mouseDown=false);
+document.addEventListener('pointerlockchange',refreshPointerLockUI);
+document.addEventListener('pointerlockerror',()=>notify('MOUSE LOCK BLOCKED','Your browser denied pointer lock. Click the arena again, or drag to look.'));
+function onGameKeyDown(e){
+ if(modalIsOpen())return;
+ if(e.target&&/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+ const code=e.code||'',key=(e.key||'').toLowerCase();
+ if(moveCodes.has(code)){e.preventDefault();keys[code]=true;keys[key]=true;}
+ if(e.repeat)return;
+ if(code==='KeyG'||key==='g')$('meditate').click();
+ if(code==='KeyQ'||key==='q')$('pulse').click();
+ if(code==='Escape'){p.meditating=false;keys={};mouseDown=false;renderHUD();}
+}
+function onGameKeyUp(e){keys[e.code]=false;keys[(e.key||'').toLowerCase()]=false;}
+document.addEventListener('keydown',onGameKeyDown,true);
+document.addEventListener('keyup',onGameKeyUp,true);
+window.addEventListener('blur',()=>{keys={};mouseDown=false;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keys={};mouseDown=false;}});
+const padKeys={'up':'KeyW','down':'KeyS','left':'KeyA','right':'KeyD'};document.querySelectorAll('.mobilepad button').forEach(b=>{let k=padKeys[b.dataset.key];b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;try{b.setPointerCapture(e.pointerId)}catch(_){}});['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,()=>keys[k]=false))});
+const FRAME_MS=1000/60;let prev=performance.now(),frameAccumulator=0;function loop(now){frameAccumulator+=Math.min(100,now-prev);prev=now;let steps=0;while(frameAccumulator>=FRAME_MS&&steps<4){update(FRAME_MS/1000,now-((steps)*FRAME_MS));frameAccumulator-=FRAME_MS;steps++;}if(frameAccumulator>FRAME_MS*4)frameAccumulator=FRAME_MS*4;render(now*.001);requestAnimationFrame(loop)}
+renderHUD();refreshPointerLockUI();if(bridge&&typeof bridge.getAuraFarmShopState==='function'){bridge.getAuraFarmShopState().then(function(st){meditationUpgradeLevel=Math.min(MAX_MEDITATION_UPGRADE_LEVEL,Math.max(0,Math.floor(Number(st.level)||0)));ownedAuraSkins=Array.isArray(st.ownedAuras)?st.ownedAuras:[];equippedAuraId=String(st.equippedAuraId||'');if(Number.isFinite(Number(st.farmAura)))p.aura=Math.max(0,Number(st.farmAura));if(Number.isFinite(Number(st.farmRebirths)))rebirths=Math.max(0,Math.floor(Number(st.farmRebirths)));if(st.baseMultiplier!==null&&st.baseMultiplier!==undefined&&Number.isFinite(Number(st.baseMultiplier)))adminBaseMultiplier=Math.max(1,Math.min(Number.MAX_VALUE,Number(st.baseMultiplier)));$('gameAdminButton').hidden=!gameIsAdmin();renderHUD()}).catch(function(){})}if(bridge)notify('WELCOME TO AURA FARM',`You're playing as ${username}`);else notify('SOLO PREVIEW','Sign in to Skyport to play with accepted friends');requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

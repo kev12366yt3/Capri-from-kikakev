@@ -1,0 +1,1803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>
+(function(){
+  'use strict';
+  var seed = {};
+  try { seed = JSON.parse(window.name || '{}') || {}; } catch (_) { seed = {}; }
+  window.__SKYPORT_STARTUP = seed;
+  window.__SKYPORT_GAME_UPGRADES = seed.upgrades || { gameId: '', levels: {}, effects: {} };
+  var pending = Object.create(null), listeners = Object.create(null), nextId = 0;
+  function rpc(method, args) {
+    return new Promise(function(resolve, reject) {
+      var id = 'sp_' + (++nextId) + '_' + Date.now();
+      var timer = setTimeout(function(){ delete pending[id]; reject(new Error('Skyport connection timed out. Reopen the game and try again.')); }, 15000);
+      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      try { window.parent.postMessage({ sp: 'skyport-rpc', id: id, method: method, args: args || [] }, '*'); }
+      catch (e) { clearTimeout(timer); delete pending[id]; reject(e); }
+    });
+  }
+  window.addEventListener('message', function(event){
+    var d = event.data || {};
+    if (d.sp === 'skyport-rpc-result' && pending[d.id]) {
+      var p = pending[d.id]; clearTimeout(p.timer); delete pending[d.id];
+      if (d.ok) p.resolve(d.result); else p.reject(new Error(d.error || 'Skyport request failed.'));
+    } else if (d.sp === 'skyport-rpc-event' && listeners[d.token]) {
+      try { listeners[d.token](d.payload); } catch (_) {}
+    } else if (d.sp === 'skyport-init') {
+      seed = Object.assign(seed, d);
+      window.__SKYPORT_STARTUP = seed;
+      if (d.upgrades) window.__SKYPORT_GAME_UPGRADES = d.upgrades;
+      applySkyportStartup();
+    }
+  });
+  var bridge = {};
+    bridge.getMotorbikeState = function(){ return rpc('getMotorbikeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyMotorbikeUpgrade = function(){ return rpc('buyMotorbikeUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardMotorbikeCoins = function(){ return rpc('awardMotorbikeCoins', Array.prototype.slice.call(arguments)); };
+  bridge.getGokuUpgradeState = function(){ return rpc('getGokuUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyGokuUpgrade = function(){ return rpc('buyGokuUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.getAuraFarmShopState = function(){ return rpc('getAuraFarmShopState', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmMeditationUpgrade = function(){ return rpc('buyAuraFarmMeditationUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmSkin = function(){ return rpc('buyAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.equipAuraFarmSkin = function(){ return rpc('equipAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.saveAuraFarmProgress = function(){ return rpc('saveAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.setAuraFarmAdminMultiplier = function(){ return rpc('setAuraFarmAdminMultiplier', Array.prototype.slice.call(arguments)); };
+  bridge.resetAuraFarmProgress = function(){ return rpc('resetAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.getTerritorialUpgradeState = function(){ return rpc('getTerritorialUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyTerritorialUpgrade = function(){ return rpc('buyTerritorialUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardTerritorialWin = function(){ return rpc('awardTerritorialWin', Array.prototype.slice.call(arguments)); };
+  bridge.submitGameLeaderboardScore = function(){ return rpc('submitGameLeaderboardScore', Array.prototype.slice.call(arguments)); };
+  bridge.send = function(){ return rpc('send', Array.prototype.slice.call(arguments)); };
+  bridge.broadcast = function(){ return rpc('broadcast', Array.prototype.slice.call(arguments)); };
+  bridge.invite = function(){ return rpc('invite', Array.prototype.slice.call(arguments)); };
+
+  bridge.user = function(){ return String(seed.username || 'Player').slice(0,16); };
+  bridge.friends = function(){ return Array.isArray(seed.friends) ? seed.friends : []; };
+  bridge.isAuraFarmAdmin = function(){ return !!seed.isAdmin; };
+  bridge.subscribe = function(fn){
+    if (typeof fn !== 'function') return function(){};
+    var token = 'sub_' + (++nextId) + '_' + Date.now();
+    listeners[token] = fn;
+    rpc('__subscribe', [token]).catch(function(){});
+    return function(){ delete listeners[token]; rpc('__unsubscribe', [token]).catch(function(){}); };
+  };
+  window.SkyportAuraFarmBridge = bridge;
+  function applySkyportStartup(){
+    var n = String(seed.username || '').slice(0,16), code = String(seed.joinCode || '').trim();
+    if (n) { var name = document.getElementById('mp-name'); if (name) name.value = n; }
+    if (!code) return;
+    var tries = 0;
+    (function joinWhenReady(){
+      if (typeof window.autoJoin === 'function') { try { window.autoJoin(code); } catch (_) {} return; }
+      if (document.getElementById('mp-room') && document.getElementById('mp-join')) {
+        var room = document.getElementById('mp-room'), join = document.getElementById('mp-join');
+        room.value = code; join.click(); return;
+      }
+      if (++tries < 60) setTimeout(joinWhenReady, 100);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySkyportStartup, { once: true });
+  else setTimeout(applySkyportStartup, 0);
+})();
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tournament of Power: UI Goku vs Full Power Jiren (v13)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #090612;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 1020px;
+            height: 570px;
+            border: 3px solid #3a2d5c;
+            border-radius: 10px;
+            box-shadow: 0 0 40px rgba(138, 43, 226, 0.5);
+            overflow: hidden;
+            background: #0d091a;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            padding: 16px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .hud-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 14px;
+        }
+        .fighter-hud {
+            width: 42%;
+            background: rgba(15, 10, 30, 0.82);
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(4px);
+        }
+        .fighter-header {
+            display: flex;
+            justify-content: space-between;
+            font-weight: 800;
+            font-size: 14px;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+        }
+        .goku-name { color: #a5f3fc; text-shadow: 0 0 8px #38bdf8; }
+        .goku-blue-name { color: #60a5fa; text-shadow: 0 0 12px #2563eb; }
+        .jiren-name { color: #fca5a5; text-shadow: 0 0 8px #ef4444; }
+        .bar-container {
+            width: 100%;
+            height: 16px;
+            background: #1e1b2e;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 6px;
+            border: 1px solid #3f385c;
+        }
+        .hp-bar {
+            height: 100%;
+            width: 100%;
+            transition: width 0.08s ease-out;
+        }
+        #goku-hp { background: linear-gradient(90deg, #0284c7, #38bdf8, #e0f2fe); }
+        #jiren-hp { background: linear-gradient(90deg, #fef08a, #ef4444, #991b1b); float: right; }
+        
+        .sub-hud {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+        .badge {
+            padding: 2px 7px;
+            border-radius: 4px;
+            background: #1e1b2e;
+            border: 1px solid #4c1d95;
+            color: #c4b5fd;
+        }
+        .badge.ready {
+            background: #064e3b;
+            border-color: #10b981;
+            color: #6ee7b7;
+        }
+        .badge.active {
+            background: #7c2d12;
+            border-color: #f97316;
+            color: #fed7aa;
+        }
+        .badge.blue-active {
+            background: #1e3a8a;
+            border-color: #3b82f6;
+            color: #93c5fd;
+            box-shadow: 0 0 8px #3b82f6;
+        }
+
+        .center-hud {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .vs-box {
+            background: rgba(15, 10, 30, 0.85);
+            border: 2px solid #6d28d9;
+            padding: 6px 16px;
+            border-radius: 8px;
+            font-size: 20px;
+            font-weight: 900;
+            color: #e9d5ff;
+            text-shadow: 0 0 10px #a855f7;
+            letter-spacing: 1px;
+        }
+        #stage-badge {
+            background: rgba(153, 27, 27, 0.85);
+            border: 1px solid #f87171;
+            color: #fecaca;
+            font-size: 11px;
+            font-weight: 800;
+            padding: 3px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            text-align: center;
+        }
+
+        .controls-hint {
+            text-align: center;
+            background: rgba(10, 7, 20, 0.85);
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-size: 12px;
+            color: #cbd5e1;
+            align-self: center;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            line-height: 1.5;
+        }
+        .key {
+            display: inline-block;
+            background: #2e264a;
+            border: 1px solid #5b4b8a;
+            border-radius: 4px;
+            padding: 0 5px;
+            font-weight: bold;
+            color: #fff;
+            margin: 0 1px;
+        }
+
+        #overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 6, 18, 0.9);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            backdrop-filter: blur(6px);
+            text-align: center;
+            padding: 24px;
+        }
+        #overlay-screen h1 {
+            font-size: 40px;
+            font-weight: 900;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #e0f2fe, #60a5fa, #fca5a5);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+        }
+        #overlay-screen p {
+            color: #cbd5e1;
+            font-size: 15px;
+            max-width: 720px;
+            margin-bottom: 18px;
+            line-height: 1.55;
+        }
+        .stage-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            max-width: 780px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        .stage-card {
+            background: rgba(30, 27, 46, 0.85);
+            border: 1px solid #4c1d95;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stage-card h3 {
+            color: #fca5a5;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+        .stage-card .hp-tag {
+            color: #fde047;
+            font-weight: 800;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+        .stage-card .rate-tag {
+            color: #93c5fd;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .btn-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        button {
+            background: linear-gradient(135deg, #2563eb, #6d28d9);
+            color: white;
+            border: none;
+            padding: 13px 26px;
+            font-size: 15px;
+            font-weight: 800;
+            border-radius: 8px;
+            cursor: pointer;
+            letter-spacing: 0.8px;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+            transition: transform 0.15s, box-shadow 0.15s;
+            pointer-events: auto;
+        }
+        button:hover {
+            transform: scale(1.04);
+            box-shadow: 0 0 30px rgba(96, 165, 250, 0.9);
+        }
+        button.btn-pvp {
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+            box-shadow: 0 0 20px rgba(220, 38, 38, 0.5);
+        }
+        button.btn-pvp:hover {
+            box-shadow: 0 0 30px rgba(239, 68, 68, 0.9);
+        }
+        .hidden {
+            display: none !important;
+        }
+    </style>
+
+<style id="skyport-ultra-visual-polish">
+html,body{background:#070b16!important}
+canvas{filter:saturate(1.10) contrast(1.045) brightness(1.012);image-rendering:auto}
+button{transition:filter .14s ease,transform .14s ease,box-shadow .14s ease}
+button:not(:disabled):hover{filter:brightness(1.12) saturate(1.12);transform:translateY(-1px)}
+button:disabled{filter:saturate(.55);opacity:.6}
+:focus-visible{outline:2px solid #8deaff!important;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  .panel,.menu,.modal,.overlay,.settings-box{box-shadow:0 12px 34px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.055)}
+}
+</style>
+
+
+<style id="goku-skyport-upgrade-style">
+#goku-aura-shop{width:min(94vw,960px);max-height:78vh;overflow:auto;padding:18px;border:1px solid rgba(125,211,252,.45);border-radius:18px;background:linear-gradient(145deg,rgba(14,20,43,.98),rgba(31,14,58,.98));box-shadow:0 18px 65px #000b,0 0 35px #2563eb35;color:#f8fafc;text-align:left}
+#goku-aura-shop .shop-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#goku-aura-shop .shop-head h2{font-size:clamp(19px,3vw,27px);color:#bfdbfe;margin:0}
+#goku-aura-shop .shop-balance{font-weight:900;color:#fde68a;background:#2a2341;border:1px solid #facc1555;padding:8px 12px;border-radius:11px;white-space:nowrap}
+#goku-aura-shop .shop-status{min-height:24px;margin:8px 0 12px;color:#cbd5e1;font-size:13px;text-align:center}
+#goku-aura-shop .shop-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#goku-aura-shop .shop-card{background:linear-gradient(155deg,#182746,#17142e);border:1px solid #6474b766;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+#goku-aura-shop .shop-card h3{font-size:14px;color:#93c5fd;letter-spacing:.05em;margin:0}
+#goku-aura-shop .shop-value{font-size:clamp(19px,3vw,27px);font-weight:950;color:#fff;overflow-wrap:anywhere;text-shadow:0 0 12px #60a5fa55}
+#goku-aura-shop .shop-level{font-size:12px;color:#a5b4fc}
+#goku-aura-shop .shop-card p{font-size:12px;line-height:1.45;color:#cbd5e1;min-height:52px;margin:0}
+#goku-aura-shop .shop-cost{font-size:12px;color:#fde68a;font-weight:800;margin-top:auto}
+#goku-aura-shop .shop-card button,#goku-aura-shop #goku-shop-close{width:100%;padding:10px 12px;font-size:13px;border-radius:10px}
+#goku-aura-shop .shop-card button:disabled{opacity:.5;cursor:not-allowed;filter:grayscale(.5)}
+#goku-aura-shop #goku-shop-close{margin-top:14px;background:linear-gradient(135deg,#475569,#334155)}
+@media(max-width:760px){#goku-aura-shop{max-height:82vh;padding:13px}#goku-aura-shop .shop-cards{grid-template-columns:1fr}#goku-aura-shop .shop-card{padding:12px}#goku-aura-shop .shop-card p{min-height:0}}
+</style>
+
+
+<style id="skyport-motion-polish">
+@keyframes skyportSoftEnter{from{opacity:.0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skyportGlowBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
+button{transition:transform .14s ease,filter .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975)}
+#menu,#overlay,#screen,#startScreen,#titleScreen,#setupScreen{animation:skyportSoftEnter .35s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <canvas id="gameCanvas" width="1020" height="570"></canvas>
+    
+    <div id="ui-layer">
+        <div class="hud-top">
+            <!-- Goku HUD -->
+            <div class="fighter-hud">
+                <div class="fighter-header">
+                    <span id="goku-title" class="goku-name">P1: Mastered UI Goku</span>
+                    <span id="goku-hp-text">100,000 / 100,000</span>
+                </div>
+                <div class="bar-container">
+                    <div id="goku-hp" class="hp-bar"></div>
+                </div>
+                <div class="sub-hud">
+                    <span id="goku-rush-badge" class="badge ready">RUSH [H]: READY</span>
+                    <span id="goku-blue-badge" class="badge ready">BLUE AURA 5X [U]: READY</span>
+                </div>
+            </div>
+
+            <!-- Center Stage Indicator (No Timer) -->
+            <div class="center-hud">
+                <div class="vs-box">VS</div>
+                <div id="stage-badge">1P: STAGE 1 JIREN</div>
+            </div>
+
+            <!-- Jiren HUD -->
+            <div class="fighter-hud">
+                <div class="fighter-header">
+                    <span id="jiren-hp-text">100,000 / 100,000</span>
+                    <span id="jiren-title" class="jiren-name">CPU: Stage 1 Jiren</span>
+                </div>
+                <div class="bar-container">
+                    <div id="jiren-hp" class="hp-bar"></div>
+                </div>
+                <div class="sub-hud">
+                    <span id="jiren-mode-badge" class="badge">50% BEATABLE BOSS</span>
+                    <span id="jiren-rush-badge" class="badge ready">RUSH: READY</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-hint" id="controls-bar">
+            <strong>P1 Goku:</strong> Move <span class="key">A</span><span class="key">D</span> | Jump <span class="key">W</span> | Hold to Spam: Punch <span class="key">J</span>, Ki <span class="key">K</span>, Kamehameha <span class="key">L</span> | Dodge <span class="key">Space</span> | 5s Rush <span class="key">H</span> | <strong>5x Blue Power-Up <span class="key">U</span></strong>
+        </div>
+    </div>
+
+    <div id="overlay-screen">
+        <h1 id="screen-title">Tournament of Power (v13)</h1>
+        <p id="screen-desc">
+            <strong>100,000 HP • Unlimited Ki & Stamina • No Time Limit • Hold Abilities to Rapid-Fire Spam!</strong><br>
+            Press <span class="key">U</span> to ignite Goku's <strong>Blue Aura Power-Up (5x Damage)</strong> and battle through 3 Jiren Boss Stages!
+        </p>
+
+        <div class="stage-grid" id="stage-info-grid">
+            <div class="stage-card">
+                <h3>STAGE 1: AWAKENED JIREN</h3>
+                <div class="hp-tag">100,000 HP</div>
+                <div class="rate-tag">50% Beatable Difficulty</div>
+            </div>
+            <div class="stage-card">
+                <h3>STAGE 2: FULL POWER JIREN</h3>
+                <div class="hp-tag">1,000,000 HP</div>
+                <div class="rate-tag">75% Beatable Difficulty</div>
+            </div>
+            <div class="stage-card">
+                <h3>FINAL STAGE: LIMIT BREAKER</h3>
+                <div class="hp-tag">100,000,000 HP</div>
+                <div class="rate-tag">90% Beatable Difficulty</div>
+            </div>
+        </div>
+
+        <div class="btn-row" id="menu-buttons">
+            <button id="btn-1p">1 PLAYER (ENDLESS JIREN GAUNTLET)</button>
+            <button id="btn-2p" class="btn-pvp">2 PLAYERS (LOCAL VS)</button>
+            <button id="btn-aura-shop">✨ GOKU AURA UPGRADE HALL</button>
+        </div>
+        <section id="goku-aura-shop" class="hidden" aria-label="Goku Aura Upgrade Hall">
+            <div class="shop-head">
+                <h2>⚡ GOKU AURA UPGRADE HALL</h2>
+                <div class="shop-balance">Skyport Coins: <span id="goku-shop-balance">Loading…</span> ✦</div>
+            </div>
+            <div id="goku-shop-status" class="shop-status" role="status" aria-live="polite">Connecting to your Skyport wallet…</div>
+            <div class="shop-cards">
+                <article class="shop-card">
+                    <h3>BASE POWER MULTIPLIER</h3>
+                    <div class="shop-value" id="goku-power-value">1×</div>
+                    <div class="shop-level" id="goku-power-level">Level 0 / ∞</div>
+                    <p>Boost Goku’s punch, ki blast, beam and rush damage. Every level keeps increasing the multiplier.</p>
+                    <div class="shop-cost" id="goku-power-cost">Next: —</div>
+                    <button id="goku-power-buy" type="button">Upgrade Power</button>
+                </article>
+                <article class="shop-card">
+                    <h3>SPEED MULTIPLIER</h3>
+                    <div class="shop-value" id="goku-speed-value">1×</div>
+                    <div class="shop-level" id="goku-speed-level">Level 0 / ∞</div>
+                    <p>Increase Goku’s movement and rush travel speed with no fixed upgrade-level cap.</p>
+                    <div class="shop-cost" id="goku-speed-cost">Next: —</div>
+                    <button id="goku-speed-buy" type="button">Upgrade Speed</button>
+                </article>
+                <article class="shop-card">
+                    <h3>CONSECUTIVE PUNCH COOLDOWN</h3>
+                    <div class="shop-value" id="goku-punch-value">12 frames</div>
+                    <div class="shop-level" id="goku-punch-level">Level 0 / ∞</div>
+                    <p>Reduce the delay between held punches. Higher levels let Goku punch more rapidly.</p>
+                    <div class="shop-cost" id="goku-punch-cost">Next: —</div>
+                    <button id="goku-punch-buy" type="button">Upgrade Punch Speed</button>
+                </article>
+            </div>
+            <button id="goku-shop-close" type="button">← BACK TO MENU</button>
+        </section>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const gokuHpBar = document.getElementById('goku-hp');
+    const gokuHpText = document.getElementById('goku-hp-text');
+    const gokuTitle = document.getElementById('goku-title');
+    const gokuRushBadge = document.getElementById('goku-rush-badge');
+    const gokuBlueBadge = document.getElementById('goku-blue-badge');
+
+    const jirenHpBar = document.getElementById('jiren-hp');
+    const jirenHpText = document.getElementById('jiren-hp-text');
+    const jirenTitle = document.getElementById('jiren-title');
+    const jirenRushBadge = document.getElementById('jiren-rush-badge');
+    const jirenModeBadge = document.getElementById('jiren-mode-badge');
+
+    const stageBadge = document.getElementById('stage-badge');
+    const controlsBar = document.getElementById('controls-bar');
+
+    const overlayScreen = document.getElementById('overlay-screen');
+    const screenTitle = document.getElementById('screen-title');
+    const screenDesc = document.getElementById('screen-desc');
+    const stageInfoGrid = document.getElementById('stage-info-grid');
+    const menuButtons = document.getElementById('menu-buttons');
+    const gokuAuraShop = document.getElementById('goku-aura-shop');
+    const gokuUpgradeStats = { powerMultiplier: 1, speedMultiplier: 1, punchCooldownFrames: 12, powerLevel: 0, speedLevel: 0, punchLevel: 0, balance: 0 };
+    let gokuMenuTitleBackup = '';
+    let gokuMenuDescBackup = '';
+
+    const GRAVITY = 0.65;
+    const FLOOR_Y = 485;
+    const STAGE_LEFT = 45;
+    const STAGE_RIGHT = 975;
+
+    const JIREN_STAGES = [
+        {
+            stage: 1,
+            name: 'Stage 1: Awakened Jiren',
+            badge: '1P: STAGE 1 (50% BEATABLE)',
+            modeText: '50% BEATABLE • 100K HP',
+            hp: 100000,
+            dodgeChance: 0.50,
+            aggression: 0.14,
+            speed: 6.4,
+            dmgMult: 1.0
+        },
+        {
+            stage: 2,
+            name: 'Stage 2: Full Power Jiren',
+            badge: '1P: STAGE 2 (75% BEATABLE)',
+            modeText: '75% BEATABLE • 1M HP',
+            hp: 1000000,
+            dodgeChance: 0.25,
+            aggression: 0.18,
+            speed: 7.0,
+            dmgMult: 1.25
+        },
+        {
+            stage: 3,
+            name: 'Final Stage: Limit Breaker Jiren',
+            badge: '1P: FINAL STAGE (90% BEATABLE)',
+            modeText: '90% BEATABLE • 100M HP',
+            hp: 100000000,
+            dodgeChance: 0.10,
+            aggression: 0.22,
+            speed: 7.6,
+            dmgMult: 1.5
+        }
+    ];
+
+    // Goku's aura changes every time he beats Jiren (1P only)
+    const AURA_TIERS = [
+        { name: 'UI BASE AURA',     hex: '#e0f2fe', c0: 'rgba(224,242,254,0.55)', c1: 'rgba(192,132,252,0.25)', c2: 'rgba(56,189,248,0)' },
+        { name: 'GOLDEN AURA',      hex: '#facc15', c0: 'rgba(254,249,195,0.75)', c1: 'rgba(250,204,21,0.45)',  c2: 'rgba(202,138,4,0)' },
+        { name: 'FLAME ORANGE AURA',hex: '#f97316', c0: 'rgba(254,215,170,0.75)', c1: 'rgba(249,115,22,0.45)',  c2: 'rgba(194,65,12,0)' },
+        { name: 'EMERALD AURA',     hex: '#22c55e', c0: 'rgba(187,247,208,0.75)', c1: 'rgba(34,197,94,0.45)',   c2: 'rgba(21,128,61,0)' },
+        { name: 'ROSE AURA',        hex: '#ec4899', c0: 'rgba(251,207,232,0.75)', c1: 'rgba(236,72,153,0.45)',  c2: 'rgba(157,23,77,0)' },
+        { name: 'VIOLET AURA',      hex: '#a855f7', c0: 'rgba(233,213,255,0.75)', c1: 'rgba(168,85,247,0.45)',  c2: 'rgba(107,33,168,0)' }
+    ];
+    function getAuraTier(idx) {
+        if (idx < AURA_TIERS.length) return AURA_TIERS[idx];
+        const h = (idx * 53) % 360;
+        return {
+            name: 'TRANSCENDENT AURA',
+            hex: `hsl(${h},90%,60%)`,
+            c0: `hsla(${h},100%,85%,0.8)`,
+            c1: `hsla(${h},90%,55%,0.45)`,
+            c2: `hsla(${h},90%,35%,0)`
+        };
+    }
+    function gokuAura() {
+        return getAuraTier(isTwoPlayer ? 0 : currentStageIndex);
+    }
+
+    // Endless stages: after stage 3, every new stage gives Jiren 100x the previous HP.
+    // Keeps going until Goku dies or the player resets.
+    function getStageCfg(idx) {
+        if (idx < JIREN_STAGES.length) return JIREN_STAGES[idx];
+        const last = JIREN_STAGES[JIREN_STAGES.length - 1];
+        const extra = idx - (JIREN_STAGES.length - 1); // 1 for stage 4, 2 for stage 5...
+        const stageNum = idx + 1;
+        const hp = last.hp * Math.pow(100, extra);
+        return {
+            stage: stageNum,
+            name: `Stage ${stageNum}: Transcended Jiren`,
+            badge: `1P: STAGE ${stageNum} (HP x${formatNumber(Math.pow(100, extra))})`,
+            modeText: `ENDLESS • ${formatNumber(hp)} HP`,
+            hp,
+            dodgeChance: Math.max(0.03, last.dodgeChance - 0.02 * extra),
+            aggression: Math.min(0.45, last.aggression + 0.02 * extra),
+            speed: Math.min(9.5, last.speed + 0.2 * extra),
+            dmgMult: last.dmgMult + 0.25 * extra
+        };
+    }
+
+    let gameRunning = false;
+    let isTwoPlayer = false;
+    let currentStageIndex = 0;
+    let lastTimestamp = 0;
+    let screenShake = 0;
+    let particles = [];
+    let projectiles = [];
+    let beams = [];
+    let floatingTexts = [];
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playSound(type) {
+        try {
+            if (!audioCtx) audioCtx = new AudioCtx();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'punch') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(45, now + 0.08);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === 'ki') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(180, now + 0.12);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            } else if (type === 'beam') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.linearRampToValueAtTime(90, now + 0.35);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } else if (type === 'dodge') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(750, now);
+                osc.frequency.exponentialRampToValueAtTime(1250, now + 0.1);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'powerup') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.45);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                osc.start(now);
+                osc.stop(now + 0.45);
+            }
+        } catch (e) {}
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+        keys[e.code] = true;
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+            e.preventDefault();
+        }
+    });
+    window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+    });
+
+    function formatNumber(num) {
+        return Math.ceil(num).toLocaleString();
+    }
+
+    function spawnParticles(x, y, color, count, speed = 7) {
+        if (particles.length > 260) return;
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const vel = Math.random() * speed + 1;
+            particles.push({
+                x, y,
+                vx: Math.cos(angle) * vel,
+                vy: Math.sin(angle) * vel,
+                size: Math.random() * 4 + 2,
+                color,
+                alpha: 1,
+                decay: Math.random() * 0.035 + 0.025
+            });
+        }
+    }
+
+    function addFloatingText(text, x, y, color, size = 18) {
+        if (floatingTexts.length > 45) floatingTexts.shift();
+        floatingTexts.push({
+            text, x: x + (Math.random() - 0.5) * 30, y,
+            vy: -1.8,
+            alpha: 1,
+            color,
+            size
+        });
+    }
+
+    class Fighter {
+        constructor(options) {
+            this.name = options.name;
+            this.isGoku = options.isGoku;
+            this.x = options.x;
+            this.y = FLOOR_Y;
+            this.vx = 0;
+            this.vy = 0;
+            this.facing = options.facing;
+            
+            this.maxHp = options.maxHp;
+            this.hp = this.maxHp;
+            this.speed = options.speed;
+            this.jumpForce = -15.5;
+            this.isGrounded = true;
+
+            this.meleeCooldown = 0;
+            this.kiCooldown = 0;
+            this.beamCooldown = 0;
+            this.isAttacking = false;
+            this.attackTimer = 0;
+            this.hitstun = 0;
+
+            this.isDodging = false;
+            this.aiReflexDodgeChance = 0.50;
+
+            this.rushActiveMs = 0;
+            this.rushCooldownMs = 0;
+
+            this.bluePowerActive = false;
+            this.powerToggleDebounce = 0;
+            this.dmgMultiplier = 1;
+
+            this.afterimages = [];
+            this.auraTimer = 0;
+        }
+
+        reset(x, facing, customHp = 100000, customDodge = 0.50, customSpeed = 7.5, customDmgMult = 1) {
+            this.x = x;
+            this.y = FLOOR_Y;
+            this.vx = 0;
+            this.vy = 0;
+            this.facing = facing;
+            this.maxHp = customHp;
+            this.hp = customHp;
+            this.speed = customSpeed;
+            this.aiReflexDodgeChance = customDodge;
+            this.dmgMultiplier = customDmgMult;
+            this.meleeCooldown = 0;
+            this.kiCooldown = 0;
+            this.beamCooldown = 0;
+            this.isAttacking = false;
+            this.hitstun = 0;
+            this.isDodging = false;
+            this.rushActiveMs = 0;
+            this.rushCooldownMs = 0;
+            this.bluePowerActive = false;
+            this.powerToggleDebounce = 0;
+            this.afterimages = [];
+        }
+
+        getDamageScale() {
+            // Every time Goku beats Jiren (1P) his damage goes x10: stage 1 = 1x, stage 2 = 10x, stage 3 = 100x, ...
+            const stage3Boost = (this.isGoku && !isTwoPlayer) ? Math.pow(10, currentStageIndex) : 1;
+            const baseUpgrade = this.isGoku ? gokuUpgradeStats.powerMultiplier * ((window.__SKYPORT_GAME_UPGRADES?.effects?.powerMultiplier)||1) : 1;
+            if (this.isGoku && this.bluePowerActive) {
+                return 5.0 * stage3Boost * baseUpgrade;
+            }
+            return this.dmgMultiplier * stage3Boost * baseUpgrade;
+        }
+
+        update(opponent, dtMs) {
+            this.auraTimer += 0.18;
+
+            if (this.meleeCooldown > 0) this.meleeCooldown--;
+            if (this.kiCooldown > 0) this.kiCooldown--;
+            if (this.beamCooldown > 0) this.beamCooldown--;
+            if (this.hitstun > 0) this.hitstun--;
+            if (this.powerToggleDebounce > 0) this.powerToggleDebounce--;
+            if (this.attackTimer > 0) {
+                this.attackTimer--;
+                if (this.attackTimer === 0) this.isAttacking = false;
+            }
+
+            if (this.rushActiveMs > 0) {
+                this.rushActiveMs = Math.max(0, this.rushActiveMs - dtMs);
+                this.isAttacking = true;
+                this.attackTimer = 4;
+
+                const dist = Math.abs(opponent.x - this.x);
+                this.facing = opponent.x >= this.x ? 1 : -1;
+                if (dist > 55) {
+                    this.vx = this.facing * 14 * (this.isGoku ? gokuUpgradeStats.speedMultiplier : 1);
+                } else {
+                    this.vx = this.facing * 2;
+                    const rawDmg = Math.round(80 * dtMs * this.getDamageScale());
+                    opponent.takeRushDamage(rawDmg, this.facing, this.isGoku ? (this.bluePowerActive ? '#3b82f6' : '#38bdf8') : '#ef4444');
+                }
+
+                if (this.rushActiveMs === 0) {
+                    this.rushCooldownMs = 0;
+                }
+            } else if (this.rushCooldownMs > 0) {
+                this.rushCooldownMs = Math.max(0, this.rushCooldownMs - dtMs);
+            }
+
+            if (this.hitstun === 0 && !this.isAttacking && this.rushActiveMs === 0) {
+                this.facing = opponent.x >= this.x ? 1 : -1;
+            }
+
+            if (this.isGoku) {
+                this.handleP1Input(opponent);
+            } else if (isTwoPlayer) {
+                this.handleP2Input(opponent);
+            } else {
+                this.handleBossAI(opponent);
+            }
+
+            this.x += this.vx;
+            this.y += this.vy;
+
+            if (!this.isGrounded) {
+                this.vy += GRAVITY;
+            }
+
+            if (this.y >= FLOOR_Y) {
+                this.y = FLOOR_Y;
+                this.vy = 0;
+                this.isGrounded = true;
+            }
+
+            if (this.x < STAGE_LEFT) this.x = STAGE_LEFT;
+            if (this.x > STAGE_RIGHT) this.x = STAGE_RIGHT;
+
+            if (this.isDodging || this.rushActiveMs > 0 || this.bluePowerActive || Math.abs(this.vx) > 6) {
+                if (Math.random() < 0.65) {
+                    this.afterimages.push({
+                        x: this.x,
+                        y: this.y,
+                        facing: this.facing,
+                        alpha: 0.55
+                    });
+                }
+            }
+            for (let i = this.afterimages.length - 1; i >= 0; i--) {
+                this.afterimages[i].alpha -= 0.06;
+                if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
+            }
+
+            if (Math.random() < (this.bluePowerActive ? 0.85 : 0.5)) {
+                let auraColor = '#ef4444';
+                if (this.isGoku) {
+                    auraColor = this.bluePowerActive ? '#3b82f6' : gokuAura().hex;
+                }
+                particles.push({
+                    x: this.x + (Math.random() - 0.5) * 52,
+                    y: this.y - Math.random() * 92,
+                    vx: (Math.random() - 0.5) * 2,
+                    vy: -Math.random() * 4 - 1.5,
+                    size: Math.random() * 3.5 + 1.5,
+                    color: auraColor,
+                    alpha: 0.9,
+                    decay: 0.035
+                });
+            }
+        }
+
+        triggerRush() {
+            if (this.rushActiveMs === 0 && this.rushCooldownMs === 0) {
+                this.rushActiveMs = 5000;
+                playSound('powerup');
+                const label = this.bluePowerActive ? '5X BLUE CONSECUTIVE RUSH!' : '5S CONSECUTIVE RUSH!';
+                addFloatingText(label, this.x, this.y - 120, this.isGoku ? '#60a5fa' : '#f87171', 20);
+            }
+        }
+
+        toggleBluePowerUp() {
+            if (!this.isGoku || this.powerToggleDebounce > 0) return;
+            this.bluePowerActive = !this.bluePowerActive;
+            this.powerToggleDebounce = 18;
+            if (this.bluePowerActive) {
+                playSound('powerup');
+                screenShake = 14;
+                spawnParticles(this.x, this.y - 48, '#3b82f6', 35, 11);
+                addFloatingText('BLUE AURA: 5X DAMAGE!', this.x, this.y - 125, '#60a5fa', 22);
+            } else {
+                addFloatingText('UI BASE AURA', this.x, this.y - 115, '#e0f2fe', 16);
+            }
+        }
+
+        handleP1Input(opponent) {
+            if (keys['KeyU']) {
+                this.toggleBluePowerUp();
+            }
+
+            if (keys['KeyH']) {
+                this.triggerRush();
+            }
+
+            if (this.rushActiveMs > 0) return;
+
+            this.isDodging = Boolean(keys['Space']);
+
+            if (this.hitstun > 0 && !this.isDodging) {
+                this.vx *= 0.85;
+                return;
+            }
+
+            this.vx = 0;
+            const upgradedMoveSpeed = this.speed * gokuUpgradeStats.speedMultiplier * ((window.__SKYPORT_GAME_UPGRADES?.effects?.speedMultiplier)||1);
+            if (keys['KeyA']) this.vx = -upgradedMoveSpeed;
+            if (keys['KeyD']) this.vx = upgradedMoveSpeed;
+
+            if (keys['KeyW'] && this.isGrounded) {
+                this.vy = this.jumpForce;
+                this.isGrounded = false;
+                spawnParticles(this.x, this.y, this.bluePowerActive ? '#3b82f6' : '#bae6fd', 8, 4);
+            }
+
+            const pColor = this.bluePowerActive ? '#3b82f6' : '#38bdf8';
+            const bCore = this.bluePowerActive ? '#dbeafe' : '#e0f2fe';
+            const bOuter = this.bluePowerActive ? '#1d4ed8' : '#0284c7';
+
+            if (keys['KeyJ'] && this.meleeCooldown === 0) {
+                this.performMelee(opponent, 420, pColor);
+            }
+
+            if (keys['KeyK'] && this.kiCooldown === 0) {
+                this.performKiBlast(360, pColor);
+            }
+
+            if (keys['KeyL'] && this.beamCooldown === 0) {
+                this.performBeam(1250, bCore, bOuter);
+            }
+        }
+
+        handleP2Input(opponent) {
+            if (keys['Numpad0'] || keys['Digit0']) {
+                this.triggerRush();
+            }
+
+            if (this.rushActiveMs > 0) return;
+
+            this.isDodging = Boolean(keys['ShiftRight'] || keys['Numpad4']);
+
+            if (this.hitstun > 0 && !this.isDodging) {
+                this.vx *= 0.85;
+                return;
+            }
+
+            this.vx = 0;
+            if (keys['ArrowLeft']) this.vx = -this.speed;
+            if (keys['ArrowRight']) this.vx = this.speed;
+
+            if (keys['ArrowUp'] && this.isGrounded) {
+                this.vy = this.jumpForce;
+                this.isGrounded = false;
+                spawnParticles(this.x, this.y, '#fca5a5', 8, 4);
+            }
+
+            if ((keys['Numpad1'] || keys['Digit1']) && this.meleeCooldown === 0) {
+                this.performMelee(opponent, 450, '#f87171');
+            }
+
+            if ((keys['Numpad2'] || keys['Digit2']) && this.kiCooldown === 0) {
+                this.performKiBlast(390, '#ef4444');
+            }
+
+            if ((keys['Numpad3'] || keys['Digit3']) && this.beamCooldown === 0) {
+                this.performBeam(1350, '#fef08a', '#dc2626');
+            }
+        }
+
+        handleBossAI(opponent) {
+            const stageCfg = getStageCfg(currentStageIndex);
+
+            if (this.rushActiveMs === 0 && this.rushCooldownMs === 0 && Math.random() < 0.012) {
+                this.triggerRush();
+            }
+            if (this.rushActiveMs > 0) return;
+
+            const incomingThreat = opponent.isAttacking || opponent.rushActiveMs > 0 ||
+                projectiles.some(p => p.owner !== this && Math.abs(p.x - this.x) < 150) ||
+                beams.some(b => b.owner !== this);
+            this.isDodging = incomingThreat && (Math.random() < this.aiReflexDodgeChance);
+
+            if (this.hitstun > 0 && !this.isDodging) {
+                this.vx *= 0.85;
+                return;
+            }
+
+            const dist = Math.abs(opponent.x - this.x);
+            this.vx = 0;
+
+            if (dist > 105) {
+                this.vx = this.facing * this.speed;
+                if (this.isGrounded && Math.random() < 0.025) {
+                    this.vy = this.jumpForce;
+                    this.isGrounded = false;
+                }
+            } else {
+                if (this.meleeCooldown === 0 && Math.random() < stageCfg.aggression) {
+                    this.performMelee(opponent, 450, '#f87171');
+                }
+            }
+
+            if (dist > 140 && this.kiCooldown === 0 && Math.random() < 0.08) {
+                this.performKiBlast(390, '#ef4444');
+            }
+
+            if (dist > 190 && this.beamCooldown === 0 && Math.random() < 0.03) {
+                this.performBeam(1350, '#fef08a', '#dc2626');
+            }
+        }
+
+        performMelee(opponent, baseDamage, color) {
+            this.isAttacking = true;
+            this.attackTimer = 7;
+            this.meleeCooldown = this.isGoku ? Math.max(1, gokuUpgradeStats.punchCooldownFrames / ((window.__SKYPORT_GAME_UPGRADES?.effects?.punchSpeed)||1)) : 0;
+            this.vx = this.facing * 7;
+            playSound('punch');
+
+            const finalDmg = Math.round(baseDamage * this.getDamageScale());
+            const reach = 95;
+            const dist = Math.abs(opponent.x - this.x);
+            const yDiff = Math.abs(opponent.y - this.y);
+
+            if (dist <= reach && yDiff < 75 && Math.sign(opponent.x - this.x) === this.facing) {
+                opponent.takeDamage(finalDmg, this.facing * 7, color);
+            }
+        }
+
+        performKiBlast(baseDamage, color) {
+            this.isAttacking = true;
+            this.attackTimer = 6;
+            this.kiCooldown = 0;
+            playSound('ki');
+
+            const finalDmg = Math.round(baseDamage * this.getDamageScale());
+
+            projectiles.push({
+                owner: this,
+                x: this.x + this.facing * 35,
+                y: this.y - 52 + (Math.random() - 0.5) * 18,
+                vx: this.facing * 16,
+                radius: this.bluePowerActive ? 13 : 10,
+                damage: finalDmg,
+                color
+            });
+        }
+
+        performBeam(baseDamage, coreColor, outerColor) {
+            this.isAttacking = true;
+            this.attackTimer = 14;
+            this.beamCooldown = 0;
+            screenShake = 10;
+            playSound('beam');
+
+            const finalDmg = Math.round(baseDamage * this.getDamageScale());
+
+            beams.push({
+                owner: this,
+                x: this.x + this.facing * 40,
+                y: this.y - 52,
+                facing: this.facing,
+                height: this.bluePowerActive ? 54 : 42,
+                duration: 14,
+                maxDuration: 14,
+                damage: finalDmg,
+                hasHit: false,
+                coreColor,
+                outerColor
+            });
+        }
+
+        takeRushDamage(amount, dir, effectColor) {
+            if (this.isDodging) {
+                if (Math.random() < 0.25) {
+                    this.x += (Math.random() > 0.5 ? 1 : -1) * 45;
+                    playSound('dodge');
+                    spawnParticles(this.x, this.y - 45, '#e0f2fe', 6, 5);
+                    addFloatingText('DODGE!', this.x, this.y - 105, '#7dd3fc', 15);
+                }
+                return;
+            }
+
+            this.hp = Math.max(0, this.hp - amount);
+            this.vx = dir * 2;
+            screenShake = 6;
+
+            if (Math.random() < 0.45) {
+                spawnParticles(this.x, this.y - 48, effectColor, 5, 8);
+                addFloatingText(`-${formatNumber(amount)}`, this.x, this.y - 95, '#fde047', 16);
+                playSound('punch');
+            }
+        }
+
+        takeDamage(amount, knockbackX, effectColor) {
+            if (this.isDodging) {
+                this.x += (Math.random() > 0.5 ? 1 : -1) * 48;
+                if (this.x < STAGE_LEFT) this.x = STAGE_LEFT + 30;
+                if (this.x > STAGE_RIGHT) this.x = STAGE_RIGHT - 30;
+                playSound('dodge');
+                spawnParticles(this.x, this.y - 45, '#e0f2fe', 10, 6);
+                addFloatingText('DODGE!', this.x, this.y - 105, '#7dd3fc', 16);
+                return;
+            }
+
+            this.hp = Math.max(0, this.hp - amount);
+            this.hitstun = 6;
+            this.vx = knockbackX;
+            this.vy = -2.5;
+            this.isGrounded = false;
+            screenShake = Math.min(16, amount / 100);
+
+            spawnParticles(this.x, this.y - 48, effectColor, 12, 7);
+            addFloatingText(`-${formatNumber(amount)}`, this.x, this.y - 100, this.bluePowerActive ? '#93c5fd' : '#ffffff', 17);
+        }
+
+        draw() {
+            this.afterimages.forEach(img => {
+                ctx.save();
+                ctx.globalAlpha = img.alpha * 0.45;
+                this.drawCharacterModel(img.x, img.y, img.facing, true);
+                ctx.restore();
+            });
+
+            ctx.save();
+            const pulse = Math.sin(this.auraTimer) * (this.bluePowerActive ? 10 : 6);
+            const radius = (this.bluePowerActive ? 88 : 72) + pulse;
+            const gradient = ctx.createRadialGradient(
+                this.x, this.y - 48, 10,
+                this.x, this.y - 48, radius
+            );
+            if (this.isGoku) {
+                if (this.bluePowerActive) {
+                    gradient.addColorStop(0, 'rgba(147, 197, 253, 0.78)');
+                    gradient.addColorStop(0.5, 'rgba(37, 99, 235, 0.48)');
+                    gradient.addColorStop(1, 'rgba(29, 78, 216, 0)');
+                } else {
+                    const at = gokuAura();
+                    gradient.addColorStop(0, at.c0);
+                    gradient.addColorStop(0.5, at.c1);
+                    gradient.addColorStop(1, at.c2);
+                }
+            } else {
+                gradient.addColorStop(0, 'rgba(254, 202, 202, 0.55)');
+                gradient.addColorStop(0.5, 'rgba(239, 68, 68, 0.35)');
+                gradient.addColorStop(1, 'rgba(153, 27, 27, 0)');
+            }
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y - 48, radius, 0, Math.PI * 2);
+            ctx.fill();
+            // Fine animated aura filaments for a stronger anime power-up silhouette.
+            ctx.globalCompositeOperation = 'lighter';
+            const auraColor = this.isGoku ? (this.bluePowerActive ? '#9bd7ff' : '#61d9ff') : '#ff8b91';
+            ctx.strokeStyle = auraColor;
+            ctx.lineWidth = 2.1;
+            ctx.shadowColor = auraColor;
+            ctx.shadowBlur = 10;
+            for (let ai = 0; ai < 9; ai++) {
+                const a = this.auraTimer * 1.35 + ai * (Math.PI * 2 / 9);
+                const r1 = radius * (0.58 + 0.04 * Math.sin(this.auraTimer * 2 + ai));
+                const r2 = radius * (0.94 + 0.05 * Math.cos(this.auraTimer * 1.7 + ai));
+                const x1 = this.x + Math.cos(a) * r1;
+                const y1 = this.y - 48 + Math.sin(a) * r1;
+                const x2 = this.x + Math.cos(a + 0.10) * r2;
+                const y2 = this.y - 48 + Math.sin(a + 0.10) * r2;
+                ctx.beginPath(); ctx.moveTo(x1, y1);
+                ctx.quadraticCurveTo(this.x + Math.cos(a + 0.20) * radius * 1.12, this.y - 48 + Math.sin(a + 0.20) * radius * 1.12, x2, y2);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            if (this.rushActiveMs > 0) {
+                ctx.save();
+                const flurryColor = this.isGoku ? (this.bluePowerActive ? '#60a5fa' : '#38bdf8') : '#f87171';
+                ctx.fillStyle = flurryColor;
+                ctx.shadowColor = flurryColor;
+                ctx.shadowBlur = 15;
+                for (let f = 0; f < 6; f++) {
+                    const fx = this.x + this.facing * (25 + Math.random() * 55);
+                    const fy = this.y - 30 - Math.random() * 55;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Character-specific aura halo and rotating energy arcs.
+            if (this.bluePowerActive || this.rushActiveMs > 0 || this.auraTimer > 0) {
+                const active = this.bluePowerActive || this.rushActiveMs > 0;
+                const col = this.isGoku ? (this.bluePowerActive ? '#60a5fa' : '#38bdf8') : '#f87171';
+                const pulse = 1 + Math.sin(performance.now() * .009 + this.x * .01) * .08;
+                ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = active ? .62 : .32;
+                ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = active ? 28 : 15; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(this.x, FLOOR_Y - 4, 48 * pulse, 12 * pulse, 0, 0, Math.PI * 2); ctx.stroke();
+                for (let k=0;k<3;k++){const a=performance.now()*.0025+k*Math.PI*2/3;ctx.beginPath();ctx.ellipse(this.x+Math.cos(a)*9,this.y-52+Math.sin(a)*9,34+k*8,58+k*10,a*.18, a, a+Math.PI*1.15);ctx.stroke();}
+                ctx.restore();
+            }
+
+            ctx.save();
+            if (this.isDodging) {
+                ctx.globalAlpha = 0.65;
+                ctx.shadowColor = '#38bdf8';
+                ctx.shadowBlur = 20;
+            } else if (this.bluePowerActive) {
+                ctx.shadowColor = '#3b82f6';
+                ctx.shadowBlur = 24;
+            }
+            this.drawCharacterModel(this.x, this.y, this.facing, false);
+            ctx.restore();
+        }
+
+        drawCharacterModel(x, y, facing, isGhost) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(facing, 1);
+
+            if (this.isGoku) {
+                ctx.fillStyle = isGhost ? (this.bluePowerActive ? '#3b82f6' : '#38bdf8') : '#ea580c';
+                ctx.fillRect(-14, -45, 11, 45);
+                ctx.fillRect(3, -45, 11, 45);
+
+                ctx.fillStyle = '#1d4ed8';
+                ctx.fillRect(-15, -48, 30, 7);
+                ctx.fillRect(-15, -12, 12, 12);
+                ctx.fillRect(3, -12, 12, 12);
+
+                ctx.fillStyle = isGhost ? '#bae6fd' : '#fed7aa';
+                ctx.fillRect(-15, -78, 30, 30);
+
+                ctx.beginPath();
+                ctx.arc(0, -88, 12, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = this.bluePowerActive ? '#60a5fa' : '#f8fafc';
+                ctx.beginPath();
+                ctx.moveTo(-14, -92);
+                ctx.lineTo(-24, -102);
+                ctx.lineTo(-10, -104);
+                ctx.lineTo(-14, -118);
+                ctx.lineTo(0, -108);
+                ctx.lineTo(12, -118);
+                ctx.lineTo(10, -102);
+                ctx.lineTo(22, -98);
+                ctx.lineTo(12, -90);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = this.bluePowerActive ? '#93c5fd' : '#e2e8f0';
+                ctx.fillRect(4, -90, 5, 3);
+
+                ctx.fillStyle = isGhost ? '#bae6fd' : '#fed7aa';
+                if (this.isAttacking || this.rushActiveMs > 0) {
+                    ctx.fillRect(10, -74, 34, 10);
+                } else {
+                    ctx.fillRect(-6, -72, 12, 24);
+                }
+            } else {
+                ctx.fillStyle = isGhost ? '#ef4444' : '#18181b';
+                ctx.fillRect(-18, -46, 15, 46);
+                ctx.fillRect(3, -46, 15, 46);
+
+                ctx.fillStyle = '#f4f4f5';
+                ctx.fillRect(-18, -14, 15, 14);
+                ctx.fillRect(3, -14, 15, 14);
+
+                ctx.fillStyle = isGhost ? '#fca5a5' : '#a1a1aa';
+                ctx.beginPath();
+                ctx.moveTo(-24, -84);
+                ctx.lineTo(24, -84);
+                ctx.lineTo(18, -46);
+                ctx.lineTo(-18, -46);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(0, -95, 13, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(4, -97, 6, 4);
+
+                ctx.fillStyle = isGhost ? '#fca5a5' : '#a1a1aa';
+                if (this.isAttacking || this.rushActiveMs > 0) {
+                    ctx.fillRect(14, -80, 38, 14);
+                } else {
+                    ctx.fillRect(-8, -78, 15, 28);
+                }
+            }
+
+            ctx.restore();
+        }
+    }
+
+    const goku = new Fighter({
+        name: 'MUI Goku',
+        isGoku: true,
+        x: 240,
+        facing: 1,
+        maxHp: 100000,
+        speed: 8.2
+    });
+
+    const jiren = new Fighter({
+        name: 'Full Power Jiren',
+        isGoku: false,
+        x: 780,
+        facing: -1,
+        maxHp: 100000,
+        speed: 7.2
+    });
+
+    function drawBackground() {
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        skyGrad.addColorStop(0, '#090514');
+        skyGrad.addColorStop(0.5, '#1e1035');
+        skyGrad.addColorStop(1, '#2e1065');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const starTime = performance.now() * 0.001;
+        const nebulaA = ctx.createRadialGradient(canvas.width * 0.24, 175, 8, canvas.width * 0.24, 175, 260);
+        nebulaA.addColorStop(0, 'rgba(75,105,255,0.22)'); nebulaA.addColorStop(1, 'rgba(75,105,255,0)');
+        ctx.fillStyle = nebulaA; ctx.fillRect(0, 0, canvas.width, 390);
+        const nebulaB = ctx.createRadialGradient(canvas.width * 0.78, 205, 5, canvas.width * 0.78, 205, 230);
+        nebulaB.addColorStop(0, 'rgba(255,75,145,0.16)'); nebulaB.addColorStop(1, 'rgba(255,75,145,0)');
+        ctx.fillStyle = nebulaB; ctx.fillRect(0, 0, canvas.width, 390);
+        for (let i = 0; i < 150; i++) {
+            const sx = (i * 97.31) % canvas.width;
+            const sy = (i * 53.17) % 390;
+            const twinkle = 0.42 + (Math.sin(starTime * (0.7 + (i % 5) * 0.16) + i) + 1) * 0.28;
+            ctx.globalAlpha = twinkle;
+            ctx.fillStyle = i % 13 === 0 ? '#b9e8ff' : '#ffffff';
+            const size = i % 17 === 0 ? 3 : (i % 4 === 0 ? 2 : 1.25);
+            ctx.fillRect(sx, sy, size, size);
+        }
+        ctx.globalAlpha = 1;
+
+        // Animated cosmic lightning filaments, drawn sparsely for low-cost spectacle.
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 5; i++) {
+            const phase = starTime * (0.7 + i * .11) + i * 2.1;
+            const x = canvas.width * (.12 + i * .19) + Math.sin(phase) * 18;
+            const y = 70 + (i % 3) * 75;
+            ctx.strokeStyle = i % 2 ? 'rgba(255,90,150,.18)' : 'rgba(85,185,255,.2)';
+            ctx.lineWidth = 1.4; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 9;
+            ctx.beginPath(); ctx.moveTo(x, y);
+            for (let j = 1; j < 7; j++) ctx.lineTo(x + Math.sin(phase + j * 1.7) * (8 + j * 2), y + j * 15);
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#18122b';
+        ctx.fillRect(110, 310, 35, 175);
+        ctx.fillRect(865, 280, 45, 205);
+        ctx.fillRect(495, 240, 30, 245);
+
+        ctx.fillStyle = '#272042';
+        ctx.fillRect(20, FLOOR_Y, canvas.width - 40, 85);
+
+        ctx.fillStyle = '#7c3aed';
+        ctx.fillRect(20, FLOOR_Y, canvas.width - 40, 5);
+    }
+
+    function updateBadge(el, keyLabel, activeMs, cooldownMs) {
+        if (activeMs > 0) {
+            el.textContent = `${keyLabel}: ACTIVE (${(activeMs / 1000).toFixed(1)}s)`;
+            el.className = 'badge active';
+        } else {
+            el.textContent = `${keyLabel}: READY`;
+            el.className = 'badge ready';
+        }
+    }
+
+    function updateHUD() {
+        gokuHpBar.style.width = `${(goku.hp / goku.maxHp) * 100}%`;
+        gokuHpText.textContent = `${formatNumber(goku.hp)} / ${formatNumber(goku.maxHp)}`;
+        updateBadge(gokuRushBadge, 'RUSH [H]', goku.rushActiveMs, goku.rushCooldownMs);
+
+        if (goku.bluePowerActive) {
+            gokuTitle.textContent = 'P1: BLUE POWER-UP GOKU (5X)';
+            gokuTitle.className = 'goku-blue-name';
+            gokuBlueBadge.textContent = 'BLUE AURA 5X [U]: ACTIVE';
+            gokuBlueBadge.className = 'badge blue-active';
+        } else {
+            gokuTitle.textContent = 'P1: Mastered UI Goku';
+            gokuTitle.className = 'goku-name';
+            gokuBlueBadge.textContent = 'BLUE AURA 5X [U]: OFF';
+            gokuBlueBadge.className = 'badge ready';
+        }
+
+        jirenHpBar.style.width = `${(jiren.hp / jiren.maxHp) * 100}%`;
+        jirenHpText.textContent = `${formatNumber(jiren.hp)} / ${formatNumber(jiren.maxHp)}`;
+        updateBadge(jirenRushBadge, isTwoPlayer ? 'RUSH' : 'CPU RUSH', jiren.rushActiveMs, jiren.rushCooldownMs);
+    }
+
+
+    function getSkyportGokuBridge() {
+        try {
+            if (window.parent && window.parent !== window && window.SkyportAuraFarmBridge) return window.SkyportAuraFarmBridge;
+            if (window.SkyportAuraFarmBridge) return window.SkyportAuraFarmBridge;
+        } catch (e) {}
+        return null;
+    }
+
+    function applyGokuUpgradeSnapshot(state) {
+        if (!state) return;
+        gokuUpgradeStats.powerMultiplier = Number(state.powerMultiplier) || 1;
+        gokuUpgradeStats.speedMultiplier = Number(state.speedMultiplier) || 1;
+        gokuUpgradeStats.punchCooldownFrames = Math.max(1, Number(state.punchCooldownFrames) || 12);
+        gokuUpgradeStats.powerLevel = Number(state.powerLevel) || 0;
+        gokuUpgradeStats.speedLevel = Number(state.speedLevel) || 0;
+        gokuUpgradeStats.punchLevel = Number(state.punchLevel) || 0;
+        gokuUpgradeStats.balance = Number(state.balance) || 0;
+    }
+
+    function shopText(id, text) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+    }
+
+    function renderGokuUpgradeShop(state, statusText) {
+        applyGokuUpgradeSnapshot(state);
+        shopText('goku-shop-balance', formatNumber(state.balance));
+        shopText('goku-power-value', formatNumber(state.powerMultiplier) + '×');
+        shopText('goku-power-level', `Level ${state.powerLevel} / ${state.powerMaxLevel}`);
+        shopText('goku-power-cost', state.powerCost == null ? 'MAXIMUM REACHED' : `Next upgrade: ${formatNumber(state.powerCost)} Sky Coins`);
+        shopText('goku-speed-value', Number(state.speedMultiplier).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '×');
+        shopText('goku-speed-level', `Level ${state.speedLevel} / ${state.speedMaxLevel}`);
+        shopText('goku-speed-cost', state.speedCost == null ? 'MAXIMUM REACHED' : `Next upgrade: ${formatNumber(state.speedCost)} Sky Coins`);
+        shopText('goku-punch-value', `${state.punchCooldownFrames} frames`);
+        shopText('goku-punch-level', `Level ${state.punchLevel} / ${state.punchMaxLevel}`);
+        shopText('goku-punch-cost', state.punchCost == null ? 'MAXIMUM REACHED' : `Next upgrade: ${formatNumber(state.punchCost)} Sky Coins`);
+        const loggedIn = true;
+        const powerBtn = document.getElementById('goku-power-buy');
+        const speedBtn = document.getElementById('goku-speed-buy');
+        const punchBtn = document.getElementById('goku-punch-buy');
+        if (powerBtn) { powerBtn.disabled = state.powerCost == null || state.balance < state.powerCost; powerBtn.textContent = state.powerCost == null ? 'MAX POWER' : 'Upgrade Power'; }
+        if (speedBtn) { speedBtn.disabled = state.speedCost == null || state.balance < state.speedCost; speedBtn.textContent = state.speedCost == null ? 'MAX SPEED' : 'Upgrade Speed'; }
+        if (punchBtn) { punchBtn.disabled = state.punchCost == null || state.balance < state.punchCost; punchBtn.textContent = state.punchCost == null ? 'MAX PUNCH SPEED' : 'Upgrade Punch Speed'; }
+        shopText('goku-shop-status', statusText || `Purchases use your shared Skyport Coins wallet (${state.source === 'shared' ? 'online wallet' : 'saved browser wallet'}).`);
+    }
+
+    async function loadGokuUpgradeStats() {
+        const bridge = getSkyportGokuBridge();
+        if (!bridge || typeof bridge.getGokuUpgradeState !== 'function') {
+            shopText('goku-shop-status', 'Open Goku vs Jiren from a signed-in Skyport account to connect your Skyport Coins.');
+            return null;
+        }
+        const state = await bridge.getGokuUpgradeState();
+        applyGokuUpgradeSnapshot(state);
+        return state;
+    }
+
+    async function refreshGokuUpgradeShop() {
+        shopText('goku-shop-status', 'Loading your Skyport Coins and upgrade levels…');
+        const buttons = ['goku-power-buy', 'goku-speed-buy', 'goku-punch-buy'];
+        buttons.forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
+        try {
+            const state = await loadGokuUpgradeStats();
+            if (state) renderGokuUpgradeShop(state);
+        } catch (error) {
+            shopText('goku-shop-status', error && error.message ? error.message : 'Could not load the Skyport wallet. Please retry.');
+        }
+    }
+
+    function openGokuUpgradeShop() {
+        gokuMenuTitleBackup = screenTitle.textContent;
+        gokuMenuDescBackup = screenDesc.innerHTML;
+        screenTitle.textContent = 'GOKU AURA UPGRADE HALL';
+        screenDesc.textContent = 'Power up Goku using the same Skyport Coins shown in your Skyport wallet.';
+        stageInfoGrid.classList.add('hidden');
+        menuButtons.classList.add('hidden');
+        gokuAuraShop.classList.remove('hidden');
+        refreshGokuUpgradeShop();
+    }
+
+    function closeGokuUpgradeShop() {
+        gokuAuraShop.classList.add('hidden');
+        stageInfoGrid.classList.remove('hidden');
+        menuButtons.classList.remove('hidden');
+        if (gokuMenuTitleBackup) screenTitle.textContent = gokuMenuTitleBackup;
+        if (gokuMenuDescBackup) screenDesc.innerHTML = gokuMenuDescBackup;
+    }
+
+    async function buyGokuShopUpgrade(type) {
+        const ids = { power: 'goku-power-buy', speed: 'goku-speed-buy', punch: 'goku-punch-buy' };
+        const btn = document.getElementById(ids[type]);
+        if (btn) btn.disabled = true;
+        shopText('goku-shop-status', 'Purchasing with Skyport Coins…');
+        try {
+            const bridge = getSkyportGokuBridge();
+            if (!bridge || typeof bridge.buyGokuUpgrade !== 'function') throw new Error('Open this game from a signed-in Skyport account to spend Skyport Coins.');
+            const state = await bridge.buyGokuUpgrade(type);
+            renderGokuUpgradeShop(state, `Purchased! ${formatNumber(state.cost)} Skyport Coins deducted. New balance: ${formatNumber(state.balance)} ✦`);
+        } catch (error) {
+            shopText('goku-shop-status', error && error.message ? error.message : 'Purchase failed. Please try again.');
+            await refreshGokuUpgradeShop();
+        }
+    }
+
+    function bindGokuShopMenuButton() {
+        const button = document.getElementById('btn-aura-shop');
+        if (button) button.addEventListener('click', openGokuUpgradeShop);
+    }
+
+    function showVictoryOrStageScreen(title, desc, showNextStageBtn = false) {
+        if(!isTwoPlayer && /DEFEATED/i.test(String(title))){try{const lbBridge=getSkyportGokuBridge();if(lbBridge&&lbBridge.submitGameLeaderboardScore)lbBridge.submitGameLeaderboardScore('goku',currentStageIndex+1).catch(()=>{});}catch(e){}}
+        gameRunning = false;
+        screenTitle.textContent = title;
+        screenDesc.innerHTML = desc;
+        stageInfoGrid.classList.remove('hidden');
+
+        if (showNextStageBtn) {
+            const nextStage = getStageCfg(currentStageIndex + 1);
+            menuButtons.innerHTML = `
+                <button id="btn-next-stage">FIGHT ${nextStage.name.toUpperCase()} (${formatNumber(nextStage.hp)} HP)</button>
+                <button id="btn-restart-1p" class="btn-pvp">RESET TO STAGE 1</button>
+                <button id="btn-aura-shop">✨ GOKU AURA UPGRADE HALL</button>
+            `;
+            document.getElementById('btn-next-stage').addEventListener('click', () => {
+                start1PStage(currentStageIndex + 1);
+            });
+            document.getElementById('btn-restart-1p').addEventListener('click', () => {
+                start1PStage(0);
+            });
+            bindGokuShopMenuButton();
+        } else {
+            menuButtons.innerHTML = `
+                <button id="btn-1p">1 PLAYER (ENDLESS JIREN GAUNTLET)</button>
+                <button id="btn-2p" class="btn-pvp">2 PLAYERS (LOCAL VS)</button>
+                <button id="btn-aura-shop">✨ GOKU AURA UPGRADE HALL</button>
+            `;
+            document.getElementById('btn-1p').addEventListener('click', () => start1PStage(0));
+            document.getElementById('btn-2p').addEventListener('click', () => start2PGame());
+            bindGokuShopMenuButton();
+        }
+
+        overlayScreen.classList.remove('hidden');
+    }
+
+    let gokuLastFrameAt = 0;
+    function gameLoop(timestamp) {
+        if (!gameRunning) return;
+        // Keep frame-based combat effects consistent at a 60 FPS target.
+        if (gokuLastFrameAt && timestamp - gokuLastFrameAt < 15.9) { requestAnimationFrame(gameLoop); return; }
+        gokuLastFrameAt = timestamp;
+        const dtMs = Math.min(33.34, timestamp - lastTimestamp);
+        lastTimestamp = timestamp;
+
+        goku.update(jiren, dtMs);
+        jiren.update(goku, dtMs);
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+            const p = projectiles[i];
+            p.x += p.vx;
+
+            const target = p.owner === goku ? jiren : goku;
+            if (Math.abs(p.x - target.x) < 34 && Math.abs(p.y - (target.y - 48)) < 50) {
+                target.takeDamage(p.damage, Math.sign(p.vx) * 6, p.color);
+                projectiles.splice(i, 1);
+                continue;
+            }
+
+            if (p.x < 0 || p.x > canvas.width) {
+                projectiles.splice(i, 1);
+            }
+        }
+
+        for (let i = beams.length - 1; i >= 0; i--) {
+            const b = beams[i];
+            b.duration--;
+
+            const target = b.owner === goku ? jiren : goku;
+            const inX = b.facing === 1 ? (target.x > b.x) : (target.x < b.x);
+            const inY = Math.abs(b.y - (target.y - 48)) < 52;
+
+            if (!b.hasHit && inX && inY) {
+                target.takeDamage(b.damage, b.facing * 14, b.outerColor);
+                b.hasHit = true;
+            }
+
+            if (b.duration <= 0) {
+                beams.splice(i, 1);
+            }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const pt = particles[i];
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.alpha -= pt.decay;
+            if (pt.alpha <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            const ft = floatingTexts[i];
+            ft.y += ft.vy;
+            ft.alpha -= 0.03;
+            if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+        }
+
+        if (jiren.hp <= 0) {
+            updateHUD();
+            if (!isTwoPlayer) {
+                const cleared = getStageCfg(currentStageIndex);
+                const next = getStageCfg(currentStageIndex + 1);
+                showVictoryOrStageScreen(
+                    `${cleared.name.toUpperCase()} DEFEATED!`,
+                    `You shattered ${cleared.name}'s ${formatNumber(cleared.hp)} HP! Next up: <strong>${next.name}</strong> with <strong>${formatNumber(next.hp)} HP</strong> (${next.modeText})!`,
+                    true
+                );
+            } else {
+                showVictoryOrStageScreen('PLAYER 1 (GOKU) WINS!', 'Mastered Ultra Instinct Goku defeated Player 2 Jiren!');
+            }
+            return;
+        }
+
+        if (goku.hp <= 0) {
+            updateHUD();
+            showVictoryOrStageScreen(
+                isTwoPlayer ? 'PLAYER 2 (JIREN) WINS!' : 'JIREN WINS!',
+                'Jiren overwhelmed Goku! Remember to press <strong>U</strong> for the <strong>5x Blue Aura Power-Up</strong> and hold <strong>Space</strong> to Auto-Dodge!'
+            );
+            return;
+        }
+
+        ctx.save();
+        if (screenShake > 0) {
+            const dx = (Math.random() - 0.5) * screenShake;
+            const dy = (Math.random() - 0.5) * screenShake;
+            ctx.translate(dx, dy);
+            screenShake *= 0.85;
+            if (screenShake < 0.5) screenShake = 0;
+        }
+
+        drawBackground();
+        goku.draw();
+        jiren.draw();
+
+        projectiles.forEach(p => {
+            ctx.save();
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 15;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        });
+
+        beams.forEach(b => {
+            ctx.save();
+            const alpha = b.duration / b.maxDuration;
+            ctx.globalAlpha = alpha;
+            const startX = b.x;
+            const endX = b.facing === 1 ? canvas.width : 0;
+            const beamW = endX - startX;
+
+            ctx.fillStyle = b.outerColor;
+            ctx.shadowColor = b.outerColor;
+            ctx.shadowBlur = 25;
+            ctx.fillRect(startX, b.y - b.height / 2, beamW, b.height);
+
+            ctx.fillStyle = b.coreColor;
+            ctx.fillRect(startX, b.y - b.height / 4, beamW, b.height / 2);
+            ctx.restore();
+        });
+
+        particles.forEach(pt => {
+            ctx.save();
+            ctx.globalAlpha = pt.alpha;
+            ctx.fillStyle = pt.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        });
+
+        floatingTexts.forEach(ft => {
+            ctx.save();
+            ctx.globalAlpha = ft.alpha;
+            ctx.font = `bold ${ft.size}px sans-serif`;
+            ctx.fillStyle = ft.color;
+            ctx.textAlign = 'center';
+            ctx.fillText(ft.text, ft.x, ft.y);
+            ctx.restore();
+        });
+
+        ctx.restore();
+        updateHUD();
+        requestAnimationFrame(gameLoop);
+    }
+
+    function start1PStage(stageIdx) {
+        isTwoPlayer = false;
+        currentStageIndex = stageIdx;
+        const cfg = getStageCfg(stageIdx);
+
+        goku.reset(240, 1, 100000, 0, 8.2, 1);
+        jiren.reset(780, -1, cfg.hp, cfg.dodgeChance, cfg.speed, cfg.dmgMult);
+
+        jirenTitle.textContent = `CPU: ${cfg.name}`;
+        jirenModeBadge.textContent = cfg.modeText;
+        stageBadge.textContent = cfg.badge;
+
+        controlsBar.innerHTML = `
+            <strong>P1 Goku:</strong> Move <span class="key">A</span><span class="key">D</span> | Jump <span class="key">W</span> | Hold to Spam: Punch <span class="key">J</span>, Ki <span class="key">K</span>, Kamehameha <span class="key">L</span> | Dodge <span class="key">Space</span> | 5s Rush <span class="key">H</span> | <strong>5x Blue Power-Up <span class="key">U</span></strong>
+        `;
+
+        launchMatch();
+
+        if (stageIdx > 0) {
+            const at = getAuraTier(stageIdx);
+            addFloatingText(`${at.name}! DAMAGE x${formatNumber(Math.pow(10, stageIdx))}`, goku.x, goku.y - 140, at.hex, 24);
+        }
+    }
+
+    function start2PGame() {
+        isTwoPlayer = true;
+        goku.reset(240, 1, 100000, 0, 8.2, 1);
+        jiren.reset(780, -1, 100000, 0, 8.2, 1);
+
+        jirenTitle.textContent = 'P2: Full Power Jiren';
+        jirenModeBadge.textContent = '2P LOCAL VS • 100K HP';
+        stageBadge.textContent = '2P LOCAL VS MODE';
+
+        controlsBar.innerHTML = `
+            <strong>P1 Goku:</strong> <span class="key">A</span><span class="key">D</span> Move, <span class="key">W</span> Jump, <span class="key">J</span><span class="key">K</span><span class="key">L</span> Spam, <span class="key">Space</span> Dodge, <span class="key">H</span> Rush, <span class="key">U</span> 5x Blue &nbsp;|&nbsp;
+            <strong>P2 Jiren:</strong> <span class="key">←</span><span class="key">→</span> Move, <span class="key">↑</span> Jump, <span class="key">1</span><span class="key">2</span><span class="key">3</span> Spam, <span class="key">R-Shift</span> Dodge, <span class="key">0</span> Rush
+        `;
+
+        launchMatch();
+    }
+
+    function launchMatch() {
+        particles = [];
+        projectiles = [];
+        beams = [];
+        floatingTexts = [];
+        overlayScreen.classList.add('hidden');
+        gameRunning = true;
+        lastTimestamp = performance.now();
+        updateHUD();
+        requestAnimationFrame(gameLoop);
+    }
+
+    document.getElementById('btn-1p').addEventListener('click', () => start1PStage(0));
+    document.getElementById('btn-2p').addEventListener('click', () => start2PGame());
+    bindGokuShopMenuButton();
+    document.getElementById('goku-shop-close').addEventListener('click', closeGokuUpgradeShop);
+    document.getElementById('goku-power-buy').addEventListener('click', () => buyGokuShopUpgrade('power'));
+    document.getElementById('goku-speed-buy').addEventListener('click', () => buyGokuShopUpgrade('speed'));
+    document.getElementById('goku-punch-buy').addEventListener('click', () => buyGokuShopUpgrade('punch'));
+    loadGokuUpgradeStats().catch(() => {});
+
+    drawBackground();
+</script>
+</body>
+</html>

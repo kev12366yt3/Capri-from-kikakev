@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>
+(function(){
+  'use strict';
+  var seed = {};
+  try { seed = JSON.parse(window.name || '{}') || {}; } catch (_) { seed = {}; }
+  window.__SKYPORT_STARTUP = seed;
+  window.__SKYPORT_GAME_UPGRADES = seed.upgrades || { gameId: '', levels: {}, effects: {} };
+  var pending = Object.create(null), listeners = Object.create(null), nextId = 0;
+  function rpc(method, args) {
+    return new Promise(function(resolve, reject) {
+      var id = 'sp_' + (++nextId) + '_' + Date.now();
+      var timer = setTimeout(function(){ delete pending[id]; reject(new Error('Skyport connection timed out. Reopen the game and try again.')); }, 15000);
+      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      try { window.parent.postMessage({ sp: 'skyport-rpc', id: id, method: method, args: args || [] }, '*'); }
+      catch (e) { clearTimeout(timer); delete pending[id]; reject(e); }
+    });
+  }
+  window.addEventListener('message', function(event){
+    var d = event.data || {};
+    if (d.sp === 'skyport-rpc-result' && pending[d.id]) {
+      var p = pending[d.id]; clearTimeout(p.timer); delete pending[d.id];
+      if (d.ok) p.resolve(d.result); else p.reject(new Error(d.error || 'Skyport request failed.'));
+    } else if (d.sp === 'skyport-rpc-event' && listeners[d.token]) {
+      try { listeners[d.token](d.payload); } catch (_) {}
+    } else if (d.sp === 'skyport-init') {
+      seed = Object.assign(seed, d);
+      window.__SKYPORT_STARTUP = seed;
+      if (d.upgrades) window.__SKYPORT_GAME_UPGRADES = d.upgrades;
+      applySkyportStartup();
+    }
+  });
+  var bridge = {};
+    bridge.getMotorbikeState = function(){ return rpc('getMotorbikeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyMotorbikeUpgrade = function(){ return rpc('buyMotorbikeUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardMotorbikeCoins = function(){ return rpc('awardMotorbikeCoins', Array.prototype.slice.call(arguments)); };
+  bridge.getGokuUpgradeState = function(){ return rpc('getGokuUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyGokuUpgrade = function(){ return rpc('buyGokuUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.getAuraFarmShopState = function(){ return rpc('getAuraFarmShopState', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmMeditationUpgrade = function(){ return rpc('buyAuraFarmMeditationUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmSkin = function(){ return rpc('buyAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.equipAuraFarmSkin = function(){ return rpc('equipAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.saveAuraFarmProgress = function(){ return rpc('saveAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.setAuraFarmAdminMultiplier = function(){ return rpc('setAuraFarmAdminMultiplier', Array.prototype.slice.call(arguments)); };
+  bridge.resetAuraFarmProgress = function(){ return rpc('resetAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.getTerritorialUpgradeState = function(){ return rpc('getTerritorialUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyTerritorialUpgrade = function(){ return rpc('buyTerritorialUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardTerritorialWin = function(){ return rpc('awardTerritorialWin', Array.prototype.slice.call(arguments)); };
+  bridge.submitGameLeaderboardScore = function(){ return rpc('submitGameLeaderboardScore', Array.prototype.slice.call(arguments)); };
+  bridge.send = function(){ return rpc('send', Array.prototype.slice.call(arguments)); };
+  bridge.broadcast = function(){ return rpc('broadcast', Array.prototype.slice.call(arguments)); };
+  bridge.invite = function(){ return rpc('invite', Array.prototype.slice.call(arguments)); };
+
+  bridge.user = function(){ return String(seed.username || 'Player').slice(0,16); };
+  bridge.friends = function(){ return Array.isArray(seed.friends) ? seed.friends : []; };
+  bridge.isAuraFarmAdmin = function(){ return !!seed.isAdmin; };
+  bridge.subscribe = function(fn){
+    if (typeof fn !== 'function') return function(){};
+    var token = 'sub_' + (++nextId) + '_' + Date.now();
+    listeners[token] = fn;
+    rpc('__subscribe', [token]).catch(function(){});
+    return function(){ delete listeners[token]; rpc('__unsubscribe', [token]).catch(function(){}); };
+  };
+  window.SkyportAuraFarmBridge = bridge;
+  function applySkyportStartup(){
+    var n = String(seed.username || '').slice(0,16), code = String(seed.joinCode || '').trim();
+    if (n) { var name = document.getElementById('mp-name'); if (name) name.value = n; }
+    if (!code) return;
+    var tries = 0;
+    (function joinWhenReady(){
+      if (typeof window.autoJoin === 'function') { try { window.autoJoin(code); } catch (_) {} return; }
+      if (document.getElementById('mp-room') && document.getElementById('mp-join')) {
+        var room = document.getElementById('mp-room'), join = document.getElementById('mp-join');
+        room.value = code; join.click(); return;
+      }
+      if (++tries < 60) setTimeout(joinWhenReady, 100);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySkyportStartup, { once: true });
+  else setTimeout(applySkyportStartup, 0);
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D Split-Screen Motorbike Tag</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #0d1117; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #hud {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; display: none;
+  }
+  .divider {
+    position: absolute; top: 0; left: 50%; width: 4px; height: 100%;
+    background: #111; transform: translateX(-50%); box-shadow: 0 0 12px rgba(0,0,0,0.8);
+  }
+  .panel {
+    position: absolute; top: 14px; width: 46%; display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  #p1-panel { left: 2%; }
+  #p2-panel { right: 2%; }
+
+  .card {
+    background: rgba(15, 20, 30, 0.78); backdrop-filter: blur(6px);
+    border: 2px solid rgba(255,255,255,0.15); border-radius: 10px;
+    padding: 10px 14px; min-width: 165px;
+  }
+  .p1-accent { border-color: #3b82f6; }
+  .p2-accent { border-color: #ef4444; }
+  .it-badge {
+    display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 800;
+    font-size: 13px; letter-spacing: 0.5px; margin-bottom: 4px;
+  }
+  .status-it { background: #facc15; color: #111; box-shadow: 0 0 12px #facc15; }
+  .status-runner { background: #10b981; color: #fff; }
+  .status-immune { background: #6366f1; color: #fff; }
+
+  .stat-row { font-size: 13px; color: #cbd5e1; margin-top: 3px; display: flex; justify-content: space-between; gap: 12px; }
+  .stat-val { font-weight: 700; color: #fff; }
+
+  .boost-wrap {
+    width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; margin-top: 6px; overflow: hidden;
+  }
+  .boost-fill { height: 100%; width: 100%; transition: width 0.05s linear; }
+  #p1-boost { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+  #p2-boost { background: linear-gradient(90deg, #dc2626, #f87171); }
+
+  #top-center {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 20, 30, 0.88); border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 12px; padding: 8px 20px; text-align: center; z-index: 5;
+  }
+  #timer-display { font-size: 26px; font-weight: 900; letter-spacing: 1px; color: #f8fafc; }
+  #mode-label { font-size: 11px; text-transform: uppercase; color: #94a3b8; letter-spacing: 1px; }
+
+  .flash-overlay {
+    position: absolute; top: 0; width: 50%; height: 100%; pointer-events: none;
+    opacity: 0; transition: opacity 0.35s ease-out;
+  }
+  #p1-flash { left: 0; box-shadow: inset 0 0 80px 25px rgba(250, 204, 21, 0.75); }
+  #p2-flash { right: 0; box-shadow: inset 0 0 80px 25px rgba(250, 204, 21, 0.75); }
+
+  .stunt-popup {
+    position: absolute; bottom: 80px; width: 50%; text-align: center;
+    font-size: 20px; font-weight: 800; color: #fde047; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+    opacity: 0; transition: opacity 0.25s;
+  }
+  #p1-popup { left: 0; }
+  #p2-popup { right: 0; }
+
+  .controls-hint {
+    position: absolute; bottom: 12px; background: rgba(0,0,0,0.55);
+    padding: 5px 12px; border-radius: 6px; font-size: 12px; color: #cbd5e1;
+  }
+  #p1-hint { left: 16px; }
+  #p2-hint { right: 16px; }
+
+  #menu, #gameover {
+    position: absolute; inset: 0; background: rgba(10, 14, 23, 0.88);
+    backdrop-filter: blur(8px); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; z-index: 20; text-align: center; padding: 20px;
+  }
+  #gameover { display: none; }
+  #menu { overflow-y:auto; justify-content:flex-start; }
+  #garage { width:min(620px,100%); margin:0 auto 16px; padding:14px; border:3px solid #1b1b1b; background:rgba(12,22,34,.96); text-align:left; }
+  #garage h2 { color:#fcee4b; margin-bottom:8px; }
+  .garage-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 0; border-top:1px solid #475569; flex-wrap:wrap; }
+  .garage-row button { padding:9px 12px; font-size:13px; }
+  #wallet { color:#86efac; font-size:20px; font-weight:900; margin:8px 0; }
+  #garage-note { color:#a7f3d0; min-height:18px; font-size:12px; margin-top:8px; }
+  .ride-tuning { margin-top:12px; padding:12px; background:rgba(255,255,255,.045); border:1px solid #64748b; }
+  .ride-tuning h3 { margin:0 0 8px; color:#93c5fd; font-size:15px; }
+  .ride-tuning-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .ride-tuning label { display:flex; flex-direction:column; gap:5px; color:#cbd5e1; font-size:12px; }
+  .ride-tuning input { width:100%; min-width:0; padding:10px; background:#101820; color:#fff; border:2px solid #64748b; font:700 17px monospace; }
+  .ride-tuning small { color:#94a3b8; font-size:11px; }
+  .range-line{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;}
+  .range-line input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:12px;padding:0;border:0;border-radius:999px;background:linear-gradient(90deg,#2563eb,#22c55e);cursor:pointer;touch-action:pan-y;}
+  .range-line input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#f8fafc;border:3px solid #2563eb;box-shadow:0 0 0 3px #2563eb55;}
+  .range-line input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f8fafc;border:3px solid #2563eb;box-shadow:0 0 0 3px #2563eb55;}
+  .range-line output{min-width:78px;text-align:right;color:#f8fafc;font:800 14px monospace;}
+  .map-picker{width:min(620px,100%);margin:0 auto 16px;padding:14px;background:rgba(12,22,34,.96);border:3px solid #1b1b1b;text-align:left;}
+  .map-picker h3{color:#fde047;margin:0 0 8px;font-size:16px;}
+  .map-picker select{width:100%;padding:12px;background:#101820;color:#fff;border:2px solid #64748b;font:700 16px monospace;}
+  .map-picker p{color:#a7f3d0;font-size:12px;margin-top:7px;}
+  @media(max-width:520px){ .ride-tuning-grid{grid-template-columns:1fr;} }
+
+  h1 { font-size: 42px; font-weight: 900; margin-bottom: 8px; background: linear-gradient(90deg, #60a5fa, #facc15, #f87171); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  p.sub { color: #94a3b8; max-width: 560px; margin-bottom: 24px; line-height: 1.5; }
+
+  .controls-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 620px; width: 100%; margin-bottom: 24px;
+  }
+  .ctrl-box {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 10px; padding: 14px; text-align: left;
+  }
+  .ctrl-box h3 { margin-bottom: 6px; font-size: 16px; }
+  .ctrl-box p { font-size: 13px; color: #cbd5e1; margin: 3px 0; }
+
+  .mode-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  button {
+    background: #2563eb; color: #fff; border: none; padding: 14px 26px;
+    font-size: 16px; font-weight: 700; border-radius: 10px; cursor: pointer;
+    transition: transform 0.12s, background 0.15s; box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  }
+  button:hover { background: #1d4ed8; transform: translateY(-2px); }
+  button.alt { background: #eab308; color: #111; }
+  button.alt:hover { background: #ca8a04; }
+  button.sec { background: #334155; }
+  button.sec:hover { background: #475569; }
+
+  body, html, button, .card, h1, p, .stat-row { font-family: 'Courier New', Consolas, monospace !important; font-weight: 700; }
+  canvas { image-rendering: auto; filter: none; transform: none; }
+  .card, #top-center { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  #menu, #gameover { backdrop-filter: none !important; background: rgba(10,14,23,0.94) !important; }
+  .card, #top-center, .controls-hint, .ctrl-box { border-radius: 0 !important; background: rgba(60,60,60,0.88) !important; border: 3px solid #1b1b1b !important; box-shadow: inset 3px 3px 0 #8b8b8b, inset -3px -3px 0 #373737; }
+  .it-badge { border-radius: 0 !important; }
+  .boost-wrap, .boost-fill { border-radius: 0 !important; }
+  #p1-boost { background: #3fb6ff !important; } #p2-boost { background: #ff4a3d !important; }
+  h1 { background: none !important; -webkit-text-fill-color: #fcee4b !important; color: #fcee4b; text-shadow: 4px 4px 0 #3f3a00; letter-spacing: 2px; }
+  button { border-radius: 0 !important; background: #7d7d7d !important; color: #fff !important; border: 3px solid #1b1b1b !important; box-shadow: inset 3px 3px 0 #b5b5b5, inset -3px -3px 0 #4a4a4a !important; text-shadow: 2px 2px 0 #3f3f3f; }
+  button:hover { background: #5f7fcf !important; transform: none !important; }
+  button.alt { background: #b8943f !important; } button.sec { background: #5b8a3a !important; }
+  #fps { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); font: 700 13px monospace; color: #7dff9b; text-shadow: 0 0 3px #000; z-index: 12; pointer-events: none; }
+  #how, #netmenu, #wait { position: fixed; inset: 0; background: #0a0e17; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 22; text-align: center; padding: 20px; }
+  #netmenu, #wait { display: none; }
+  #how small { font-size: 12px; font-weight: 400; opacity: .85; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #roomCode { width: 100%; background: transparent; border: 0; text-align: center; font-size: 32px; font-weight: 900; letter-spacing: 6px; color: #fcee4b; outline: 0; font-family: inherit; user-select: text; -webkit-user-select: text; cursor: text; }
+  #joinCode { width: 100%; background: #0a0e17; color: #fff; border: 3px solid #1b1b1b; padding: 10px; font-size: 22px; letter-spacing: 6px; text-align: center; text-transform: uppercase; margin: 6px 0 10px; font-family: inherit; user-select: text; -webkit-user-select: text; }
+</style>
+
+<style id="skyport-ultra-visual-polish">
+html,body{background:#070b16!important}
+canvas{filter:saturate(1.10) contrast(1.045) brightness(1.012);image-rendering:auto}
+button{transition:filter .14s ease,transform .14s ease,box-shadow .14s ease}
+button:not(:disabled):hover{filter:brightness(1.12) saturate(1.12);transform:translateY(-1px)}
+button:disabled{filter:saturate(.55);opacity:.6}
+:focus-visible{outline:2px solid #8deaff!important;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+  .panel,.menu,.modal,.overlay,.settings-box{box-shadow:0 12px 34px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.055)}
+}
+</style>
+
+
+<style id="skyport-motion-polish">
+@keyframes skyportSoftEnter{from{opacity:.0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skyportGlowBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
+button{transition:transform .14s ease,filter .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975)}
+#menu,#overlay,#screen,#startScreen,#titleScreen,#setupScreen{animation:skyportSoftEnter .35s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="hud">
+  <div class="divider"></div>
+  <div id="p1-flash" class="flash-overlay"></div>
+  <div id="p2-flash" class="flash-overlay"></div>
+
+  <div id="top-center">
+    <div id="mode-label">TAG ARENA</div>
+    <div id="timer-display">02:00</div>
+  </div>
+
+  <div id="p1-panel" class="panel">
+    <div class="card p1-accent">
+      <div><span id="p1-role" class="it-badge status-it">IT - CHASER</span></div>
+      <div class="stat-row"><span>Safe Time:</span><span id="p1-safe" class="stat-val">0.0s</span></div>
+      <div class="stat-row"><span>Stunt Score:</span><span id="p1-score" class="stat-val">0</span></div>
+      <div class="stat-row"><span>Speed:</span><span id="p1-speed" class="stat-val">0 km/h</span></div>
+      <div class="boost-wrap"><div id="p1-boost" class="boost-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="p2-panel" class="panel">
+    <div class="card p2-accent" style="margin-left:auto;">
+      <div><span id="p2-role" class="it-badge status-runner">RUNNER</span></div>
+      <div class="stat-row"><span>Safe Time:</span><span id="p2-safe" class="stat-val">0.0s</span></div>
+      <div class="stat-row"><span>Stunt Score:</span><span id="p2-score" class="stat-val">0</span></div>
+      <div class="stat-row"><span>Speed:</span><span id="p2-speed" class="stat-val">0 km/h</span></div>
+      <div class="boost-wrap"><div id="p2-boost" class="boost-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="p1-popup" class="stunt-popup"></div>
+  <div id="p2-popup" class="stunt-popup"></div>
+
+  <div id="p1-hint" class="controls-hint">P1: <b>WASD</b> Drive • <b>V</b> Boost • <b>C</b> Cam</div>
+  <div id="p2-hint" class="controls-hint">P2: <b>Arrows</b> Drive • <b>R-Shift</b> Boost • <b>M</b> Cam</div>
+</div>
+
+<div id="fps">FPS --</div>
+
+<div id="how">
+  <h1>PLAY MODE</h1>
+  <p class="sub">Play with a friend on one keyboard, or race against a custom-sized AI pack.</p>
+  <div class="mode-btns">
+    <button id="kbBtn">Same keyboard<br><small>2 players + optional AI bots</small></button>
+    <button class="alt" id="sepBtn">Separately<br><small>own screens, join with a code</small></button>
+  </div>
+</div>
+
+<div id="netmenu">
+  <h1>PLAY SEPARATELY</h1>
+  <p class="sub">Create a room and share the code, or join a friend's room. Each player gets their own full screen.</p>
+  <div class="controls-grid">
+    <div class="ctrl-box" style="border-color:#3b82f6;">
+      <h3 style="color:#60a5fa;">Create a room</h3>
+      <p>You are Player 1 (blue) and pick the match length. The host runs the AI riders for everyone.</p>
+      <label for="onlineBotCount" style="display:block;margin:8px 0 4px;color:#bbf7d0;font-weight:800">AI RIDERS IN ONLINE ROOM (0–100)</label>
+      <input id="onlineBotCount" type="number" min="0" max="100" step="1" value="6" inputmode="numeric" aria-label="AI riders in online room" style="width:100%;padding:10px;background:#101820;color:#fff;border:2px solid #64748b;font:700 18px monospace">
+      <p id="onlineBotNote" style="font-size:12px;color:#a7f3d0;margin:5px 0">6 AI riders will join the host's race.</p>
+      <label for="host-map-select" style="display:block;margin:10px 0 4px;color:#bbf7d0;font-weight:800">HOST MAP</label>
+      <select id="host-map-select" style="width:100%;padding:10px;background:#101820;color:#fff;border:2px solid #64748b;font:700 16px monospace">
+        <option value="stunt">Expanded Stunt Arena</option>
+        <option value="playroom">Kids Playroom</option>
+        <option value="racetrack">Grand Prix Race Track</option>
+      </select>
+      <p id="host-map-note" style="font-size:12px;color:#a7f3d0;margin:5px 0">The host chooses the map for everyone in the room.</p>
+      <button id="createBtn" style="margin-top:10px">Create room</button>
+    </div>
+    <div class="ctrl-box" style="border-color:#ef4444;">
+      <h3 style="color:#f87171;">Join a room</h3>
+      <input id="joinCode" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Room code">
+      <button id="joinBtn">Join</button>
+    </div>
+  </div>
+  <p class="sub" id="netMsg" style="min-height:1.4em;margin:0 0 14px"></p>
+  <button class="sec" id="netBack">Back</button>
+</div>
+
+<div id="wait">
+  <h1>CONNECTED</h1>
+  <p class="sub" id="waitMsg">Waiting for the host to start...</p>
+  <button class="sec" id="waitLeave">Leave room</button>
+</div>
+
+<div id="menu">
+  <h1>3D MOTORBIKE TAG</h1>
+  <p class="sub">Race through the stunt arena! Choose how many AI riders join the chase. The glowing gold <b>IT</b> rider tags others; runners earn Safe Time!</p>
+
+  <div id="netBox" style="display:none;background:rgba(0,0,0,.35);border:3px solid #1b1b1b;padding:12px;margin-bottom:16px;max-width:420px;width:100%">
+    <div style="font-size:13px;color:#cbd5e1">Room code (share it with your friend)</div>
+    <input id="roomCode" readonly value="..." aria-label="Room code" onfocus="this.select()">
+    <button class="sec" id="copyCode" style="margin-top:8px;padding:8px 16px;font-size:14px">Copy code</button>
+    <div id="netStatus" style="font-size:13px;color:#cbd5e1;margin-top:8px"></div>
+  </div>
+  <p class="sub" id="netControls" style="display:none">Controls: <b>WASD</b> or <b>Arrows</b> drive &bull; <b>V</b> or <b>Shift</b> boost &bull; <b>C</b> camera. Everything shows on your own screen. If you are IT, ram the other rider to pass the tag!</p>
+  <div class="controls-grid">
+    <div class="ctrl-box" style="border-color:#3b82f6;">
+      <h3 style="color:#60a5fa;">Player 1 (Left Screen)</h3>
+      <p><b>W / S</b> — Accelerate / Brake & Reverse</p>
+      <p><b>A / D</b> — Steer (Lean & Mid-Air Spin)</p>
+      <p><b>V</b> — Nitro Boost | <b>C</b> — Camera View</p>
+    </div>
+    <div class="ctrl-box" style="border-color:#ef4444;">
+      <h3 style="color:#f87171;">Player 2 (Right Screen)</h3>
+      <p><b>Up / Down</b> — Accelerate / Brake & Reverse</p>
+      <p><b>Left / Right</b> — Steer (Lean & Mid-Air Spin)</p>
+      <p><b>Right Shift</b> — Nitro Boost | <b>M</b> — Camera View</p>
+    </div>
+  </div>
+
+  <div class="ctrl-box" id="botPicker" style="max-width:420px;width:100%;margin:0 auto 18px;text-align:left;border-color:#22c55e">
+    <h3 style="color:#86efac">AI BOT COUNT</h3>
+    <p>Choose how many computer-controlled riders join the race (0–100). Bots drive, boost, chase the IT rider and try to escape.</p>
+    <input id="botCount" type="number" min="0" max="100" step="1" value="6" inputmode="numeric" aria-label="Number of AI motorbike bots" style="width:100%;margin-top:8px;padding:12px;background:#101820;color:#fff;border:2px solid #64748b;font:700 20px monospace">
+    <p id="botCountNote" style="margin-top:6px;color:#a7f3d0">6 AI riders ready</p>
+  </div>
+
+
+  <div class="map-picker">
+    <h3>🗺️ HOST MAP SELECTION</h3>
+    <label for="map-select" style="display:block;color:#cbd5e1;font-size:12px;margin-bottom:7px">Choose the arena for your next match</label>
+    <select id="map-select" aria-label="Choose Motorbike Tag map">
+      <option value="stunt">Expanded Stunt Arena</option>
+      <option value="playroom">Kids Playroom</option>
+      <option value="racetrack">Grand Prix Race Track</option>
+    </select>
+    <p id="map-select-note">Huge stunt arena with oversized ramps and a 4× playable area.</p>
+  </div>
+
+  <div id="garage">
+    <h2>🏁 RIDER GARAGE</h2>
+    <div id="wallet">Loading Skyport Coins…</div>
+    <div class="garage-row"><div><b>Nitro Speed</b><br><small id="speed-level">Level 0 · +0% boost speed</small></div><button id="buy-speed" onclick="buyGarageUpgrade('speed')">Buy · 250 ✦</button></div>
+    <div class="garage-row"><div><b>Nitro Fuel Tank</b><br><small id="fuel-level">Level 0 · 100 fuel capacity</small></div><button id="buy-fuel" onclick="buyGarageUpgrade('fuel')">Buy · 200 ✦</button></div>
+    <div class="garage-row"><div><b>Base Speed</b><br><small id="base-speed-level">Level 0 · +0% base speed</small></div><button id="buy-base-speed" onclick="buyGarageUpgrade('baseSpeed')">Buy · 300 ✦</button></div>
+    <div class="ride-tuning">
+      <h3>⚙️ SAFE SPEED LIMITS</h3>
+      <div class="ride-tuning-grid">
+        <label>Maximum road speed
+          <div class="range-line"><input id="max-road-speed" type="range" min="60" max="180" step="5" value="110"><output id="max-road-speed-value">110 km/h</output></div>
+          <small>Slide to set a safe top speed from 60 to 180 km/h.</small>
+        </label>
+        <label>Maximum nitro boost
+          <div class="range-line"><input id="max-nitro-boost" type="range" min="1" max="2.5" step="0.05" value="1.5"><output id="max-nitro-boost-value">1.50×</output></div>
+          <small>Slide to set nitro strength from 1.00× to 2.50×.</small>
+        </label>
+      </div>
+      <button id="apply-ride-limits" class="sec" type="button" style="margin-top:10px;padding:9px 14px;font-size:13px">Apply speed limits</button>
+      <small id="ride-limit-note" style="display:block;margin-top:8px">These limits keep upgrade boosts inside safe handling ranges.</small>
+    </div>
+    <p id="garage-note">All upgrades are unlimited. Uses your shared Skyport Coins.</p>
+  </div>
+
+  <div class="mode-btns">
+    <button class="mb" onclick="startGame(120)">2-Minute Tag Match</button>
+    <button class="alt mb" onclick="startGame(180)">3-Minute Tag Match</button>
+    <button class="sec mb" onclick="startGame(0)">Endless Free-Tag</button>
+    <button id="menuBack">Back</button>
+  </div>
+</div>
+
+<div id="gameover">
+  <h1 id="winner-title">PLAYER 1 WINS!</h1>
+  <p id="winner-summary" class="sub"></p>
+  <div class="mode-btns">
+    <button onclick="returnToMenu()">Play Again</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let RES = Math.min(1.25, Math.max(1.0, window.devicePixelRatio || 1));
+const RES_MAX = Math.min(1.25, Math.max(1.0, window.devicePixelRatio || 1));
+const TARGET_FPS = 60, FRAME_INTERVAL = 1000 / TARGET_FPS;
+let lastFrameAt = 0;
+let adaptT = 0, adaptF = 0, fpsLast = 0, fpsN = 0; // native-resolution render with adaptive headroom around a 60 FPS target
+let width = canvas.width = Math.floor(window.innerWidth * RES);
+let height = canvas.height = Math.floor(window.innerHeight * RES);
+window.addEventListener('resize', () => {
+  width = canvas.width = Math.floor(window.innerWidth * RES);
+  height = canvas.height = Math.floor(window.innerHeight * RES);
+});
+
+// Input tracking
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (net.mode !== 'local' && ALIAS[e.code]) keys[ALIAS[e.code]] = true;
+  if (e.code === 'KeyC' && gameState === 'playing') { const b = net.mode === 'local' ? p1 : myBike(); b.camMode = (b.camMode + 1) % 3; }
+  if (e.code === 'KeyM' && gameState === 'playing' && net.mode === 'local') p2.camMode = (p2.camMode + 1) % 3;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; if (net.mode !== 'local' && ALIAS[e.code]) keys[ALIAS[e.code]] = false; });
+
+// 3D Vector Math Helpers
+function sub3(a, b) { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+function add3(a, b) { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+function dot3(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+function cross3(a, b) {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x
+  };
+}
+function norm3(v) {
+  const len = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / len, y: v.y / len, z: v.z / len };
+}
+
+// Rotate point around Y (yaw), X (pitch), Z (roll) in local bike space -> world space
+function transformBikePoint(lx, ly, lz, bike) {
+  // 1. Roll around Z
+  const cr = Math.cos(bike.roll), sr = Math.sin(bike.roll);
+  let x1 = lx * cr - ly * sr;
+  let y1 = lx * sr + ly * cr;
+  let z1 = lz;
+
+  // 2. Pitch around X
+  const cp = Math.cos(bike.pitch), sp = Math.sin(bike.pitch);
+  let x2 = x1;
+  let y2 = y1 * cp - z1 * sp;
+  let z2 = y1 * sp + z1 * cp;
+
+  // 3. Yaw around Y
+  const cy = Math.cos(bike.yaw), sy = Math.sin(bike.yaw);
+  let x3 = x2 * cy + z2 * sy;
+  let y3 = y2;
+  let z3 = -x2 * sy + z2 * cy;
+
+  return { x: x3 + bike.x, y: y3 + bike.y, z: z3 + bike.z };
+}
+
+// Directional Sunlight for 3D Shading
+const SUN_DIR = norm3({ x: 0.55, y: 0.85, z: -0.45 });
+
+const shadeCache = {};
+function shadeCached(hex, l) { const q = Math.round(l * 24), k = hex + q; return shadeCache[k] || (shadeCache[k] = shadeColor(hex, q / 24)); }
+function shadeColor(hex, intensity) {
+  const num = parseInt(hex.replace('#', ''), 16);
+  let r = (num >> 16) & 255;
+  let g = (num >> 8) & 255;
+  let b = num & 255;
+  r = Math.min(255, Math.max(0, Math.round(r * intensity)));
+  g = Math.min(255, Math.max(0, Math.round(g * intensity)));
+  b = Math.min(255, Math.max(0, Math.round(b * intensity)));
+  return `rgb(${r},${g},${b})`;
+}
+
+// ---- Minecraft-style 16x16 block textures, generated in code ----
+const TEXS = {};
+function texRand(seed) { let v = seed; return () => (v = (v * 16807) % 2147483647) / 2147483647; }
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function px(rgb, f) { return `rgb(${Math.min(255, rgb[0] * f | 0)},${Math.min(255, rgb[1] * f | 0)},${Math.min(255, rgb[2] * f | 0)})`; }
+function makeTex(base, amt, seed, special) {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'), r = texRand(seed), rgb = hexRgb(base);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    let f = 1 + (r() - 0.5) * amt;
+    if (special) f *= special(x, y);
+    g.fillStyle = px(rgb, f); g.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
+const NAMED = {
+  planks: () => makeTex('#b8945f', 0.14, 3, (x, y) => (y % 4 === 3 ? 0.72 : ((x + (y >> 2) * 5) % 8 === 7 ? 0.8 : 1))),
+  gold: () => makeTex('#fcd34d', 0.12, 5, (x, y) => (x === 0 || y === 0 || x === 15 || y === 15 ? 1.12 : (x + y) % 6 === 0 ? 0.88 : 1)),
+  dirt: () => makeTex('#8b5a2b', 0.35, 7),
+  stone: () => makeTex('#8b8b8b', 0.25, 9),
+  cobble: () => makeTex('#7a7a7a', 0.2, 11, (x, y) => ((x * 7 + y * 13) % 11 === 0 || (x + y * 3) % 9 === 0 ? 0.65 : 1)),
+  brick: () => makeTex('#9a9a9a', 0.12, 13, (x, y) => (y % 8 === 7 || (x + (y >> 3) * 4) % 8 === 7 ? 0.62 : 1))
+};
+const SKIN = '#b97a57', HAIR = '#4a3320';
+function rawTex(fn) {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'), r = texRand(23);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = fn(x, y, 1 + (r() - 0.5) * 0.12); g.fillRect(x, y, 1, 1); }
+  return c;
+}
+NAMED.skin = () => makeTex(SKIN, 0.12, 19);
+NAMED.hair = () => makeTex(HAIR, 0.3, 17);
+NAMED.steveSide = () => rawTex((x, y, f) => px(hexRgb(y < 5 || (y < 7 && x < 4) ? HAIR : SKIN), f));
+NAMED.steveFace = () => rawTex((x, y, f) => {
+  if (y < 4 || (y < 6 && (x < 2 || x > 13))) return px(hexRgb(HAIR), f);
+  if (y >= 8 && y <= 9 && ((x >= 2 && x <= 5) || (x >= 10 && x <= 13))) return (x === 3 || x === 4 || x === 11 || x === 12) ? '#3b3fa8' : '#f1f1f1';
+  if (y >= 10 && y <= 11 && x >= 7 && x <= 8) return px(hexRgb('#8f5a3d'), f);
+  if (y === 13 && x >= 5 && x <= 10) return px(hexRgb('#5a2e22'), f);
+  return px(hexRgb(SKIN), f);
+});
+function getTex(key) {
+  if (!TEXS[key]) TEXS[key] = NAMED[key] ? NAMED[key]() : makeTex(key, 0.2, key.length * 31 + key.charCodeAt(1));
+  return TEXS[key];
+}
+function texTri(img, a, b, c, u0, v0, u1, v1, u2, v2) {
+  const det = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);
+  if (Math.abs(det) < 1e-6) return;
+  const A = ((b.x - a.x) * (v2 - v0) - (c.x - a.x) * (v1 - v0)) / det;
+  const C = ((c.x - a.x) * (u1 - u0) - (b.x - a.x) * (u2 - u0)) / det;
+  const B = ((b.y - a.y) * (v2 - v0) - (c.y - a.y) * (v1 - v0)) / det;
+  const D = ((c.y - a.y) * (u1 - u0) - (b.y - a.y) * (u2 - u0)) / det;
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.closePath(); ctx.clip();
+  ctx.setTransform(A, B, C, D, a.x - A * u0 - C * v0, a.y - B * u0 - D * v0);
+  ctx.drawImage(img, 0, 0);
+  ctx.restore();
+}
+function drawTexQuad(poly) {
+  const q = poly.screenPts;
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const p of q) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+  if (poly.area < (poly.tex.startsWith('steve') ? 90 : NAMED[poly.tex] ? 300 : 700)) return;   // small faces stay flat colour
+  ctx.imageSmoothingEnabled = false;
+  const img = getTex(poly.tex);
+  texTri(img, q[0], q[1], q[2], 0, 0, 16, 0, 16, 16);
+  texTri(img, q[0], q[2], q[3], 0, 0, 16, 16, 0, 16);
+  if (Math.abs(poly.light - 1) > 0.03) {          // apply sun shading on top of the texture
+    ctx.fillStyle = poly.light < 1 ? `rgba(0,0,0,${Math.min(0.6, 1 - poly.light)})` : `rgba(255,255,255,${(poly.light - 1) * 0.45})`;
+    ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); for (let i = 1; i < 4; i++) ctx.lineTo(q[i].x, q[i].y); ctx.closePath(); ctx.fill();
+  }
+}
+
+// Arena & Ramps
+const ARENA_HALF = 840; // 2x wider and 2x longer = 4x total playable area
+const ramps = [
+  { x: 0, z: 90, w: 36, l: 48, h: 12, dir: 0 },       // Faces +Z
+  { x: 0, z: -90, w: 36, l: 48, h: 12, dir: Math.PI }, // Faces -Z
+  { x: 140, z: 0, w: 36, l: 48, h: 13, dir: Math.PI / 2 },
+  { x: -140, z: 0, w: 36, l: 48, h: 13, dir: -Math.PI / 2 },
+  { x: 180, z: 180, w: 42, l: 54, h: 15, dir: -Math.PI * 0.75 },
+  { x: -180, z: 180, w: 42, l: 54, h: 15, dir: Math.PI * 0.75 },
+  { x: 180, z: -180, w: 42, l: 54, h: 15, dir: -Math.PI * 0.25 },
+  { x: -180, z: -180, w: 42, l: 54, h: 15, dir: Math.PI * 0.25 },
+  // Center Mega Double Ramp
+  { x: 0, z: -18, w: 30, l: 34, h: 9, dir: 0 },
+  { x: 0, z: 18, w: 30, l: 34, h: 9, dir: Math.PI }
+];
+// Four outer stunt districts fill the expanded arena while keeping the centre clear.
+for (const [ox, oz] of [[-470,-470],[470,-470],[-470,470],[470,470]]) {
+  ramps.push(
+    { x: ox, z: oz + 58, w: 34, l: 48, h: 12, dir: 0 },
+    { x: ox + 76, z: oz - 18, w: 38, l: 50, h: 14, dir: Math.PI / 2 }
+  );
+}
+// Make every stunt ramp substantially larger while preserving the expanded 4× arena.
+for (const r of ramps) { r.w *= 1.42; r.l *= 1.45; r.h *= 1.5; }
+
+// Arena Pillars for cover & juking in Tag
+const pillars = [
+  { x: 85, z: 85, r: 10, h: 32 },
+  { x: -85, z: 85, r: 10, h: 32 },
+  { x: 85, z: -85, r: 10, h: 32 },
+  { x: -85, z: -85, r: 10, h: 32 },
+  { x: 240, z: 0, r: 12, h: 38 },
+  { x: -240, z: 0, r: 12, h: 38 },
+  { x: 0, z: 240, r: 12, h: 38 },
+  { x: 0, z: -240, r: 12, h: 38 }
+];
+// Extra obstacle clusters in the four new outer districts.
+for (const [ox, oz] of [[-470,-470],[470,-470],[-470,470],[470,470]]) {
+  pillars.push(
+    { x: ox - 125, z: oz - 105, r: 11, h: 34 },
+    { x: ox + 145, z: oz + 115, r: 13, h: 40 },
+    { x: ox - 145, z: oz + 135, r: 9, h: 28 }
+  );
+}
+
+// Keep clean base copies only after both default arrays exist.
+const STUNT_RAMPS = ramps.map(r => ({ ...r }));
+const STUNT_PILLARS = pillars.map(p => ({ ...p }));
+let activeMapId = 'stunt';
+let selectedMapId = 'stunt';
+const MAP_DESCRIPTIONS = {
+  stunt: 'Huge stunt arena with oversized ramps and a 4× playable area.',
+  playroom: 'A colourful indoor playroom with soft-block towers, toy obstacles and giant slides.',
+  racetrack: 'A wide Grand Prix circuit with painted lanes, safety barriers and big jump ramps.'
+};
+function prepareMapRamps() {
+  for (const r of ramps) { r.cosDir = Math.cos(r.dir); r.sinDir = Math.sin(r.dir); r.hw = r.w * 0.5; r.hl = r.l * 0.5; }
+}
+function applyMapPreset(mapId) {
+  const key = ['stunt','playroom','racetrack'].includes(mapId) ? mapId : 'stunt';
+  activeMapId = key;
+  ramps.splice(0, ramps.length, ...STUNT_RAMPS.map(r => ({ ...r })));
+  pillars.splice(0, pillars.length, ...STUNT_PILLARS.map(p => ({ ...p })));
+  if (key === 'playroom') {
+    ramps.splice(0, ramps.length,
+      {x:-190,z:-120,w:74,l:104,h:28,dir:0}, {x:190,z:120,w:74,l:104,h:28,dir:Math.PI},
+      {x:0,z:260,w:66,l:92,h:24,dir:Math.PI}, {x:0,z:-260,w:66,l:92,h:24,dir:0},
+      {x:310,z:0,w:62,l:86,h:23,dir:-Math.PI/2}, {x:-310,z:0,w:62,l:86,h:23,dir:Math.PI/2},
+      {x:360,z:360,w:58,l:82,h:22,dir:Math.PI/4}, {x:-360,z:-360,w:58,l:82,h:22,dir:-Math.PI*0.75}
+    );
+    pillars.splice(0, pillars.length);
+    const toyColors=['#fb7185','#60a5fa','#fbbf24','#34d399','#a78bfa','#f97316','#22d3ee'];
+    const toys=[[-130,-50,22,20],[-70,95,18,28],[90,-95,24,24],[150,70,20,34],[0,0,28,18],[-250,250,22,26],[250,-250,24,30],[-390,60,18,22],[390,-60,18,22],[-120,390,24,24],[120,-390,24,24]];
+    toys.forEach((v,i)=>pillars.push({x:v[0],z:v[1],r:v[2],h:v[3],color:toyColors[i%toyColors.length],tex:null}));
+    for(let i=-5;i<=5;i++){
+      pillars.push({x:i*115,z:-650,r:22,h:30,color:toyColors[(i+10)%toyColors.length],tex:null});
+      pillars.push({x:i*115,z:650,r:22,h:30,color:toyColors[(i+13)%toyColors.length],tex:null});
+    }
+  } else if (key === 'racetrack') {
+    ramps.splice(0, ramps.length,
+      {x:0,z:-390,w:58,l:92,h:24,dir:0},{x:0,z:390,w:58,l:92,h:24,dir:Math.PI},
+      {x:390,z:0,w:58,l:92,h:22,dir:Math.PI/2},{x:-390,z:0,w:58,l:92,h:22,dir:-Math.PI/2},
+      {x:260,z:-260,w:54,l:80,h:20,dir:Math.PI/4},{x:-260,z:260,w:54,l:80,h:20,dir:-Math.PI*0.75}
+    );
+    pillars.splice(0, pillars.length);
+    for(let i=0;i<28;i++){
+      const a=i/28*Math.PI*2, x=Math.cos(a)*610, z=Math.sin(a)*455;
+      pillars.push({x,z,r:13,h:12,color:i%2?'#ef4444':'#f8fafc',tex:null});
+    }
+    for(let i=-4;i<=4;i++){
+      pillars.push({x:i*100,z:-300,r:10,h:18,color:'#facc15',tex:null});
+      pillars.push({x:i*100,z:300,r:10,h:18,color:'#facc15',tex:null});
+    }
+  }
+  prepareMapRamps();
+  try { localStorage.setItem('skyport_motorbike_selected_map', key); } catch (_) {}
+  const localSelect=document.getElementById('map-select'); if(localSelect) localSelect.value=key;
+  const hostSelect=document.getElementById('host-map-select'); if(hostSelect) hostSelect.value=key;
+  const note=document.getElementById('map-select-note'); if(note) note.textContent=MAP_DESCRIPTIONS[key];
+  const hostNote=document.getElementById('host-map-note'); if(hostNote) hostNote.textContent=MAP_DESCRIPTIONS[key]+' The host selection is shared with joined players.';
+}
+prepareMapRamps();
+try { const savedMap=localStorage.getItem('skyport_motorbike_selected_map'); if(savedMap) activeMapId=savedMap; } catch (_) {}
+
+function getRampHeightAt(wx, wz) {
+  let maxH = 0;
+  let slopePitch = 0;
+  for (const r of ramps) {
+    const dx = wx - r.x;
+    const dz = wz - r.z;
+    const c = r.cosDir, s = r.sinDir;
+    const lx = dx * c - dz * s;
+    const lz = dx * s + dz * c;
+    const hw = r.w * 0.5;
+    const hl = r.l * 0.5;
+    if (Math.abs(lx) <= hw && Math.abs(lz) <= hl) {
+      // lz goes from -hl (low end) to +hl (high lip)
+      const t = (lz + hl) / r.l;
+      const h = t * r.h;
+      if (h > maxH) {
+        maxH = h;
+        slopePitch = Math.atan2(r.h, r.l);
+      }
+    }
+  }
+  return { height: maxH, slopePitch };
+}
+
+// Persistent rider economy and garage upgrades
+// All upgrade levels are uncapped and purchases use the parent Skyport shared wallet.
+const garage = { cash: 0, speed: 0, fuel: 0, baseSpeed: 0, ready: false, busy: false };
+const RIDE_LIMITS_KEY = 'skyport_motorbike_safe_limits_v1';
+const rideLimits = { maxSpeed: 110, maxNitroBoost: 1.5 };
+function clampRideLimits() {
+  rideLimits.maxSpeed = Math.max(60, Math.min(180, Number(rideLimits.maxSpeed) || 110));
+  rideLimits.maxNitroBoost = Math.max(1, Math.min(2.5, Number(rideLimits.maxNitroBoost) || 1.5));
+}
+function loadRideLimits() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(RIDE_LIMITS_KEY) || '{}');
+    if (saved && typeof saved === 'object') {
+      if (Number.isFinite(Number(saved.maxSpeed))) rideLimits.maxSpeed = Number(saved.maxSpeed);
+      if (Number.isFinite(Number(saved.maxNitroBoost))) rideLimits.maxNitroBoost = Number(saved.maxNitroBoost);
+    }
+  } catch (_) {}
+  clampRideLimits();
+  const speedInput = document.getElementById('max-road-speed');
+  const nitroInput = document.getElementById('max-nitro-boost');
+  if (speedInput) speedInput.value = String(rideLimits.maxSpeed);
+  if (nitroInput) nitroInput.value = rideLimits.maxNitroBoost.toFixed(2);
+}
+function applyRideLimits() {
+  const speedInput = document.getElementById('max-road-speed');
+  const nitroInput = document.getElementById('max-nitro-boost');
+  const note = document.getElementById('ride-limit-note');
+  const speedRaw = Number(speedInput && speedInput.value);
+  const nitroRaw = Number(nitroInput && nitroInput.value);
+  if (!Number.isFinite(speedRaw) || !Number.isFinite(nitroRaw)) {
+    if (note) note.textContent = 'Enter a valid number for both limits.';
+    return;
+  }
+  rideLimits.maxSpeed = Math.max(60, Math.min(180, speedRaw));
+  rideLimits.maxNitroBoost = Math.max(1, Math.min(2.5, nitroRaw));
+  clampRideLimits();
+  speedInput.value = String(rideLimits.maxSpeed);
+  nitroInput.value = rideLimits.maxNitroBoost.toFixed(2);
+  try { localStorage.setItem(RIDE_LIMITS_KEY, JSON.stringify(rideLimits)); } catch (_) {}
+  if (note) note.textContent = `Applied: ${rideLimits.maxSpeed} km/h max road speed · ${rideLimits.maxNitroBoost.toFixed(2)}× max nitro. Saved on this device.`;
+  if (typeof p1 !== 'undefined') applyGarageToBike(p1);
+  if (typeof p2 !== 'undefined') applyGarageToBike(p2);
+}
+function getHardSpeedLimit() { return Math.min(450, rideLimits.maxSpeed * rideLimits.maxNitroBoost); }
+function skyportCoinBridge() {
+  try { return window.parent && window.parent !== window ? window.SkyportAuraFarmBridge : null; }
+  catch (_) { return null; }
+}
+function safeGarageLevel(value) {
+  const n = Math.floor(Number(value) || 0);
+  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+}
+function upgradeCost(type) {
+  const base = type === 'speed' ? 250 : type === 'fuel' ? 200 : 300;
+  const level = garage[type];
+  const raw = base * Math.pow(1.65, level);
+  // Cost growth remains unbounded in level; clamp only to JavaScript's safe-integer wallet precision.
+  if (!Number.isFinite(raw) || raw >= Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER;
+  return Math.max(1, Math.ceil(raw));
+}
+function renderGarage() {
+  const wallet = document.getElementById('wallet'); if (!wallet) return;
+  wallet.textContent = garage.ready ? Math.floor(garage.cash).toLocaleString() + ' ✦ Skyport Coins' : 'Connecting to Skyport…';
+  document.getElementById('speed-level').textContent = `Level ${garage.speed} · +${garage.speed * 8}% boost speed`;
+  document.getElementById('fuel-level').textContent = `Level ${garage.fuel} · ${100 + garage.fuel * 20} fuel capacity`;
+  document.getElementById('base-speed-level').textContent = `Level ${garage.baseSpeed} · +${garage.baseSpeed * 5}% base speed`;
+  for (const type of ['speed','fuel','baseSpeed']) {
+    const id = type === 'speed' ? 'buy-speed' : type === 'fuel' ? 'buy-fuel' : 'buy-base-speed';
+    const b = document.getElementById(id);
+    const cost = upgradeCost(type);
+    b.disabled = !garage.ready || garage.busy || garage.cash < cost;
+    b.textContent = `Buy · ${cost.toLocaleString()} ✦`;
+  }
+}
+async function refreshGarageFromSkyport() {
+  const note = document.getElementById('garage-note');
+  const bridge = skyportCoinBridge();
+  if (!bridge || typeof bridge.getMotorbikeState !== 'function') {
+    garage.ready = false; renderGarage();
+    if (note) note.textContent = 'Open Motorbike Tag from inside Skyport and log in to use your shared coins.';
+    return;
+  }
+  try {
+    const state = await bridge.getMotorbikeState();
+    garage.cash = Math.max(0, Math.floor(Number(state.balance) || 0));
+    garage.speed = safeGarageLevel(state.speed);
+    garage.fuel = safeGarageLevel(state.fuel);
+    garage.baseSpeed = safeGarageLevel(state.baseSpeed);
+    garage.ready = true; renderGarage();
+    if (note) note.textContent = 'Connected to your shared Skyport Coins wallet. Nitro Speed, Fuel Tank and Base Speed have no level cap.';
+  } catch (e) {
+    garage.ready = false; renderGarage();
+    if (note) note.textContent = e && e.message ? e.message : 'Could not connect to your Skyport wallet. Try reopening the game.';
+  }
+}
+async function buyGarageUpgrade(type) {
+  if (!['speed','fuel','baseSpeed'].includes(type) || garage.busy) return;
+  const note = document.getElementById('garage-note');
+  const cost = upgradeCost(type), bridge = skyportCoinBridge();
+  if (!bridge || typeof bridge.buyMotorbikeUpgrade !== 'function') {
+    if (note) note.textContent = 'Open this game from Skyport and log in first.'; return;
+  }
+  if (garage.cash < cost) {
+    if (note) note.textContent = `You need ${cost.toLocaleString()} Skyport Coins. Your balance is ${garage.cash.toLocaleString()}.`;
+    return;
+  }
+  garage.busy = true; renderGarage();
+  try {
+    const state = await bridge.buyMotorbikeUpgrade(type);
+    garage.cash = Math.max(0, Math.floor(Number(state.balance) || 0));
+    garage.speed = safeGarageLevel(state.speed);
+    garage.fuel = safeGarageLevel(state.fuel);
+    garage.baseSpeed = safeGarageLevel(state.baseSpeed);
+    if (note) note.textContent = `${type === 'speed' ? 'Nitro Speed' : type === 'fuel' ? 'Nitro Fuel Tank' : 'Base Speed'} upgraded using Skyport Coins!`;
+    // Apply fresh stats to currently active player bikes immediately.
+    if (typeof p1 !== 'undefined') applyGarageToBike(p1);
+    if (typeof p2 !== 'undefined') applyGarageToBike(p2);
+  } catch (e) {
+    if (note) note.textContent = e && e.message ? e.message : 'Purchase failed. Your coins were not spent.';
+  } finally { garage.busy = false; renderGarage(); }
+}
+function applyGarageToBike(bike) {
+  bike.nitroMax = (100 + garage.fuel * 20) * ((window.__SKYPORT_GAME_UPGRADES?.effects?.bikeFuel)||1);
+  bike.nitroSpeed = Math.min(rideLimits.maxNitroBoost, (1 + garage.speed * 0.08) * ((window.__SKYPORT_GAME_UPGRADES?.effects?.bikeNitroSpeed)||1));
+  bike.baseSpeedMultiplier = (1 + garage.baseSpeed * 0.05) * ((window.__SKYPORT_GAME_UPGRADES?.effects?.bikeBaseSpeed)||1);
+  bike.boost = bike.nitroMax;
+}
+async function awardRaceCash() {
+  if (matchPaidOut) return;
+  matchPaidOut = true;
+  const rider = net.mode === 'local' ? null : myBike();
+  const score = rider ? rider.score : p1.score + p2.score;
+  const safe = rider ? rider.safeTime : p1.safeTime + p2.safeTime;
+  const payout = Math.max(50, Math.round(50 + score * 0.5 + safe * 3));
+  const note = document.getElementById('garage-note'), bridge = skyportCoinBridge();
+  try {
+    if (!bridge || typeof bridge.awardMotorbikeCoins !== 'function') throw new Error('Open this game from Skyport to collect shared coin rewards.');
+    const state = await bridge.awardMotorbikeCoins(payout);
+    garage.cash = Math.max(0, Math.floor(Number(state.balance) || 0)); garage.ready = true; renderGarage();
+    if (note) note.textContent = `Race reward: +${payout.toLocaleString()} Skyport Coins!`;
+  } catch (e) {
+    if (note) note.textContent = e && e.message ? e.message : 'Could not add the race reward to your Skyport wallet.';
+  }
+}
+let matchPaidOut = false;
+loadRideLimits();
+function syncRideSliderLabels() {
+  const speed=document.getElementById('max-road-speed'), nitro=document.getElementById('max-nitro-boost');
+  const speedOut=document.getElementById('max-road-speed-value'), nitroOut=document.getElementById('max-nitro-boost-value');
+  if(speedOut&&speed) speedOut.textContent=Math.round(Number(speed.value)||110)+' km/h';
+  if(nitroOut&&nitro) nitroOut.textContent=(Number(nitro.value)||1.5).toFixed(2)+'×';
+}
+document.getElementById('max-road-speed').addEventListener('input',syncRideSliderLabels);
+document.getElementById('max-nitro-boost').addEventListener('input',syncRideSliderLabels);
+syncRideSliderLabels();
+document.getElementById('apply-ride-limits').addEventListener('click', applyRideLimits);
+const mapSelect=document.getElementById('map-select');
+const hostMapSelect=document.getElementById('host-map-select');
+if(mapSelect){ mapSelect.value=activeMapId; mapSelect.addEventListener('change',()=>applyMapPreset(mapSelect.value)); }
+if(hostMapSelect){ hostMapSelect.value=activeMapId; hostMapSelect.addEventListener('change',()=>{const n=document.getElementById('host-map-note');if(n)n.textContent=MAP_DESCRIPTIONS[hostMapSelect.value]+' The host selection is shared with joined players.';}); }
+
+
+// Player Factory
+function createPlayer(id, x, z, yaw, bodyColor, trimColor) {
+  return {
+    id,
+    x, y: 0, z,
+    vx: 0, vy: 0, vz: 0,
+    speed: 0,
+    yaw,
+    pitch: 0,
+    roll: 0,
+    grounded: true,
+    airTime: 0,
+    airSpin: 0,
+    boost: 100,
+    nitroMax: 100,
+    nitroSpeed: 1,
+    baseSpeedMultiplier: 1,
+    score: 0,
+    safeTime: 0,
+    bodyColor,
+    trimColor,
+    shirtColor: id === 1 ? '#00a8b0' : '#d32f2f',
+    pantsColor: id === 1 ? '#3b3f9e' : '#7f1d1d',
+    rimColor: id === 1 ? '#aab4c2' : '#d61f1f',
+    discColor: id === 1 ? '#9aa3ad' : '#c9a227',
+    camMode: 0,
+    camPos: { x: x - Math.sin(yaw) * 18, y: 8, z: z - Math.cos(yaw) * 18 },
+    popupTimer: 0
+  };
+}
+
+let p1 = createPlayer(1, -60, -140, 0, '#2b9be6', '#93c5fd');
+let p2 = createPlayer(2, 60, 140, Math.PI, '#e11d1d', '#fca5a5');
+let botBikes = [];
+let onlineBotCount = 6;
+const BOT_COLORS = [
+  ['#8b5cf6','#c4b5fd'],['#16a34a','#86efac'],['#ea580c','#fdba74'],
+  ['#0891b2','#67e8f9'],['#db2777','#f9a8d4'],['#a16207','#fde68a'],
+  ['#4f46e5','#a5b4fc'],['#65a30d','#bef264']
+];
+const localRiders = () => [p1, p2, ...botBikes];
+
+let gameState = 'menu';
+let matchDuration = 120;
+let timeRemaining = 120;
+let itPlayerId = 1;
+let tagImmunity = 0;
+let lastTimestamp = 0;
+
+function showPopup(player, text) {
+  const el = document.getElementById(player.id === 1 ? 'p1-popup' : 'p2-popup');
+  el.textContent = text;
+  el.style.opacity = '1';
+  player.popupTimer = 1.6;
+}
+
+function triggerFlash(playerId) {
+  const el = document.getElementById(playerId === 1 ? 'p1-flash' : 'p2-flash');
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 120);
+}
+
+function startGame(seconds, forced) {
+  if (net.mode === 'host' && !(net.conn && net.conn.open)) return;
+  selectedMapId = (forced && forced.mapId) || (net.mode === 'host' ? selectedMapId : (document.getElementById('map-select')?.value || selectedMapId));
+  applyMapPreset(selectedMapId);
+  matchDuration = seconds;
+  timeRemaining = seconds;
+  p1 = createPlayer(1, -70, -150, 0, '#2b9be6', '#93c5fd');
+  p2 = createPlayer(2, 70, 150, Math.PI, '#e11d1d', '#fca5a5');
+  matchPaidOut = false;
+  if (net.mode === 'local') { applyGarageToBike(p1); applyGarageToBike(p2); }
+  else applyGarageToBike(net.mode === 'guest' ? p2 : p1);
+
+  // Rebuild the AI roster for each local match. Spawn riders around both humans
+  // so they are visible immediately instead of appearing far away from the action.
+  botBikes = [];
+  const rawBotCount = Number(document.getElementById('botCount')?.value ?? 6);
+  const requestedBots = net.mode === 'local'
+    ? Math.max(0, Math.min(100, Number.isFinite(rawBotCount) ? Math.floor(rawBotCount) : 6))
+    : net.mode === 'host'
+      ? onlineBotCount
+      : Math.max(0, Math.min(100, Number(forced?.botCount ?? 0) || 0));
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < requestedBots; i++) {
+    const anchor = i % 2 === 0 ? p1 : p2;
+    const localIndex = Math.floor(i / 2);
+    const angle = localIndex * goldenAngle;
+    const radius = 22 + Math.floor(localIndex / 10) * 9;
+    const palette = BOT_COLORS[i % BOT_COLORS.length];
+    const x = anchor.x + Math.cos(angle) * radius;
+    const z = anchor.z + Math.sin(angle) * radius;
+    const heading = Math.atan2(anchor.x - x, anchor.z - z);
+    const bot = createPlayer(i + 3, x, z, heading, palette[0], palette[1]);
+    bot.shirtColor = palette[0];
+    bot.pantsColor = '#20242c';
+    bot.rimColor = palette[1];
+    bot.discColor = '#d1d5db';
+    bot.aiSkill = 0.72 + Math.random() * 0.26;
+    bot.aiBoostWait = 1 + Math.random() * 3;
+    bot.name = 'BOT ' + (i + 1);
+    botBikes.push(bot);
+  }
+
+  const roster = localRiders();
+  itPlayerId = forced ? forced.it : roster[Math.floor(Math.random() * roster.length)].id;
+  tagImmunity = 2.0;
+
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('gameover').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('mode-label').textContent = (seconds === 0 ? 'ENDLESS TAG' : 'TIMED TAG MATCH') + (botBikes.length ? ' • ' + botBikes.length + ' AI RIDERS' : '');
+  gameState = 'playing';
+  lastTimestamp = performance.now();
+  net.t = 0; net.impT = 0; net.rt = null; net.first = 0;
+  $('how').style.display = 'none'; $('netmenu').style.display = 'none'; $('wait').style.display = 'none';
+  document.querySelector('.divider').style.display = net.mode === 'local' ? '' : 'none';
+  $('p1-hint').innerHTML = HINT.p1; $('p2-hint').innerHTML = HINT.p2;
+  $('p1-hint').style.display = ''; $('p2-hint').style.display = '';
+  if (net.mode !== 'local') {
+    const mine = myBike();
+    const other = mine === p1 ? $('p2-hint') : $('p1-hint'), own = mine === p1 ? $('p1-hint') : $('p2-hint');
+    other.style.display = 'none';
+    own.innerHTML = 'YOU: <b>WASD / Arrows</b> Drive • <b>V / Shift</b> Boost • <b>C</b> Cam';
+  }
+  if (net.mode === 'host' && net.conn && net.conn.open) net.conn.send({ t: 'start', s: seconds, it: itPlayerId, bots: botBikes.length, mapId: selectedMapId });
+}
+
+function returnToMenu() {
+  gameState = 'menu';
+  if (net.mode === 'local') botBikes = [];
+  document.getElementById('gameover').style.display = 'none';
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('menu').style.display = 'flex';
+  if (net.mode === 'guest' && !(net.conn && net.conn.open)) { netReset(); $('menu').style.display = 'none'; $('how').style.display = 'flex'; return; }
+  if (net.mode === 'guest') { $('menu').style.display = 'none'; $('wait').style.display = 'flex'; $('waitMsg').textContent = 'Waiting for the host to start the next match...'; }
+  if (net.mode === 'host') setMatchButtons(!!(net.conn && net.conn.open));
+}
+
+function endGame() {
+  try { const rider = (typeof myBike === 'function') ? myBike() : p1; if (rider && window.SkyportAuraFarmBridge && window.SkyportAuraFarmBridge.submitGameLeaderboardScore) window.SkyportAuraFarmBridge.submitGameLeaderboardScore('bike', Number(rider.score)||0).catch(()=>{}); } catch(e) {}
+  if (net.mode === 'host' && net.conn && net.conn.open) net.conn.send({ t: 'end', sf: [p1.safeTime, p2.safeTime], sc: [p1.score, p2.score] });
+  gameState = 'gameover';
+  awardRaceCash();
+  document.getElementById('gameover').style.display = 'flex';
+  const title = document.getElementById('winner-title');
+  const summary = document.getElementById('winner-summary');
+  const riders = net.mode === 'local' ? localRiders() : [p1, p2];
+  const ranked = riders.slice().sort((a, b) => Math.abs(b.safeTime - a.safeTime) > 0.2 ? b.safeTime - a.safeTime : b.score - a.score);
+  const winner = ranked[0];
+  if (botBikes.length && net.mode === 'local') {
+    title.textContent = winner.name || (winner.id === 1 ? 'PLAYER 1' : 'PLAYER 2') + ' WINS!';
+    summary.innerHTML = ranked.slice(0, 8).map((r, i) => `<b>${i + 1}. ${r.name || ('PLAYER ' + r.id)}:</b> ${r.safeTime.toFixed(1)}s Safe Time | ${r.score} Stunt Pts`).join('<br>') + (ranked.length > 8 ? `<br>+ ${ranked.length - 8} more riders` : '');
+    return;
+  }
+  const p1Total = Math.round(p1.safeTime * 10 + p1.score);
+  const p2Total = Math.round(p2.safeTime * 10 + p2.score);
+  if (p1.safeTime > p2.safeTime + 0.2) title.textContent = 'PLAYER 1 (BLUE) WINS!';
+  else if (p2.safeTime > p1.safeTime + 0.2) title.textContent = 'PLAYER 2 (RED) WINS!';
+  else title.textContent = p1Total >= p2Total ? 'PLAYER 1 WINS ON POINTS!' : 'PLAYER 2 WINS ON POINTS!';
+  summary.innerHTML = `<b>Player 1:</b> ${p1.safeTime.toFixed(1)}s Safe Time | ${p1.score} Stunt Pts<br><b>Player 2:</b> ${p2.safeTime.toFixed(1)}s Safe Time | ${p2.score} Stunt Pts`;
+}
+
+const BIKE_HL = 3.4, BIKE_HW = 1.2, PROBE_R = 1.25;
+
+function bikePush(p, nx, nz, depth) {
+  p.x += nx * depth; p.z += nz * depth;
+  const vn = p.vx * nx + p.vz * nz;
+  if (vn < 0) {
+    p.vx -= 1.25 * vn * nx; p.vz -= 1.25 * vn * nz;
+    if (p.grounded) {
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+      p.speed = Math.max(-36, Math.min(getHardSpeedLimit(), p.vx * fx + p.vz * fz));
+      p.vx = fx * p.speed; p.vz = fz * p.speed;
+    }
+  }
+}
+
+// Oriented-rectangle overlap test between two bikes (normal points from a to b)
+function bikeHit(a, b) {
+  const A = [Math.sin(a.yaw), Math.cos(a.yaw)], B = [Math.sin(b.yaw), Math.cos(b.yaw)];
+  const Ar = [A[1], -A[0]], Br = [B[1], -B[0]];
+  const dx = b.x - a.x, dz = b.z - a.z;
+  let best = null;
+  for (const ax of [A, Ar, B, Br]) {
+    const ra = Math.abs(ax[0] * A[0] + ax[1] * A[1]) * BIKE_HL + Math.abs(ax[0] * Ar[0] + ax[1] * Ar[1]) * BIKE_HW;
+    const rb = Math.abs(ax[0] * B[0] + ax[1] * B[1]) * BIKE_HL + Math.abs(ax[0] * Br[0] + ax[1] * Br[1]) * BIKE_HW;
+    const d = dx * ax[0] + dz * ax[1];
+    const ov = ra + rb - Math.abs(d);
+    if (ov <= 0) return null;
+    if (!best || ov < best.depth) best = { nx: d >= 0 ? ax[0] : -ax[0], nz: d >= 0 ? ax[1] : -ax[1], depth: ov };
+  }
+  return best;
+}
+
+// Physics Update
+function updatePlayer(p, dt, controls) {
+  const isIt = (itPlayerId === p.id);
+  const speedMult = isIt ? 1.10 : 1.0;
+
+  const forward = controls.ai ? (controls.forward ? 1 : 0) : (keys[controls.up] ? 1 : 0);
+  const backward = controls.ai ? (controls.backward ? 1 : 0) : (keys[controls.down] ? 1 : 0);
+  const left = controls.ai ? (controls.left ? 1 : 0) : (keys[controls.left] ? 1 : 0);
+  const right = controls.ai ? (controls.right ? 1 : 0) : (keys[controls.right] ? 1 : 0);
+  const boosting = (controls.ai ? !!controls.boosting : !!keys[controls.boost]) && p.boost > 2 && forward > 0;
+
+  const baseSpeedMult = p.baseSpeedMultiplier || 1;
+  const normalCap = Math.min(rideLimits.maxSpeed, 92 * baseSpeedMult * speedMult);
+  const nitroCap = Math.min(getHardSpeedLimit(), rideLimits.maxSpeed * rideLimits.maxNitroBoost, 132 * (p.nitroSpeed || 1) * baseSpeedMult * speedMult);
+  const maxSpeed = boosting ? nitroCap : normalCap;
+  // Acceleration is bounded to prevent extreme upgrade levels from destabilising physics.
+  const accel = Math.min(260, (boosting ? 115 * (p.nitroSpeed || 1) : 68) * speedMult * Math.min(baseSpeedMult, 2.8));
+
+  if (boosting) {
+    p.boost = Math.max(0, p.boost - 34 * dt);
+  } else {
+    p.boost = Math.min(p.nitroMax || 100, p.boost + (isIt ? 16 : 13) * dt);
+  }
+
+  if (p.grounded) {
+    if (forward) {
+      p.speed += accel * dt;
+    } else if (backward) {
+      p.speed -= 75 * dt;
+    } else {
+      p.speed *= Math.pow(0.22, dt);
+    }
+    p.speed = Math.max(-36, Math.min(maxSpeed, p.speed));
+
+    const steerInput = (right - left);
+    const turnRate = 2.35 * (p.speed >= -0.5 ? 1 : -1) * Math.min(1, Math.abs(p.speed) / 14 + 0.25);
+    p.yaw += steerInput * turnRate * dt;
+
+    // Lean into turns
+    const targetRoll = -steerInput * 0.42 * Math.min(1, Math.abs(p.speed) / 45);
+    p.roll += (targetRoll - p.roll) * Math.min(1, 10 * dt);
+
+    p.vx = Math.sin(p.yaw) * p.speed;
+    p.vz = Math.cos(p.yaw) * p.speed;
+  } else {
+    // Mid-air steering spins the bike for stunt bonus
+    const steerInput = (right - left);
+    const airTurn = steerInput * 3.1 * dt;
+    p.yaw += airTurn;
+    p.airSpin += Math.abs(airTurn);
+    p.roll += (-steerInput * 0.55 - p.roll) * Math.min(1, 6 * dt);
+  }
+
+  const prevGround = getRampHeightAt(p.x, p.z).height;
+  p.x += p.vx * dt;
+  p.z += p.vz * dt;
+
+  // Arena boundary
+  const limit = ARENA_HALF - 8;
+  if (p.x > limit) { p.x = limit; p.vx *= -0.5; p.speed *= 0.6; }
+  if (p.x < -limit) { p.x = -limit; p.vx *= -0.5; p.speed *= 0.6; }
+  if (p.z > limit) { p.z = limit; p.vz *= -0.5; p.speed *= 0.6; }
+  if (p.z < -limit) { p.z = -limit; p.vz *= -0.5; p.speed *= 0.6; }
+
+  // Solid obstacles: three probe circles cover nose, middle and tail of the bike
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+  const stepUp = 1.4 + Math.abs(p.speed) * dt * 0.32 + Math.max(0, p.vy) * dt;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const off of [-2.2, 0, 2.2]) {
+      const qx = p.x + fx * off, qz = p.z + fz * off;
+      for (const pil of pillars) {            // square pillars, same shape as drawn
+        if (p.y >= pil.h || Math.abs(qx - pil.x) > pil.r + PROBE_R || Math.abs(qz - pil.z) > pil.r + PROBE_R) continue;
+        const cx = Math.max(pil.x - pil.r, Math.min(pil.x + pil.r, qx));
+        const cz = Math.max(pil.z - pil.r, Math.min(pil.z + pil.r, qz));
+        const dx = qx - cx, dz = qz - cz, d = Math.hypot(dx, dz);
+        if (d >= PROBE_R) continue;
+        if (d > 1e-4) { bikePush(p, dx / d, dz / d, PROBE_R - d); continue; }
+        const ex = pil.r - Math.abs(qx - pil.x), ez = pil.r - Math.abs(qz - pil.z);
+        if (ex < ez) bikePush(p, Math.sign(qx - pil.x) || 1, 0, PROBE_R + ex);
+        else bikePush(p, 0, Math.sign(qz - pil.z) || 1, PROBE_R + ez);
+      }
+      for (const r of ramps) {                // ramp sides and back wall are solid
+        const dx = qx - r.x, dz = qz - r.z;
+        if (Math.abs(dx) > r.hw + PROBE_R + 2 || Math.abs(dz) > r.hl + PROBE_R + 2) continue;
+        const c = r.cosDir, sn = r.sinDir;
+        const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        const hw = r.w / 2, hl = r.l / 2, ex = hw + PROBE_R, el = hl + PROBE_R;
+        if (Math.abs(lx) >= ex || Math.abs(lz) >= el) continue;
+        const wallH = (Math.max(-hl, Math.min(hl, lz)) + hl) / r.l * r.h;
+        if (wallH <= p.y + stepUp) continue;  // low enough to drive up onto
+        const dR = ex - lx, dL = ex + lx, dB = el - lz;
+        let nlx = 0, nlz = 0, depth;
+        if (dB <= dR && dB <= dL) { nlz = 1; depth = dB; }
+        else if (dR < dL) { nlx = 1; depth = dR; }
+        else { nlx = -1; depth = dL; }
+        bikePush(p, nlx * c + nlz * sn, -nlx * sn + nlz * c, depth);
+      }
+    }
+  }
+
+  const groundInfo = getRampHeightAt(p.x, p.z);
+  const groundH = groundInfo.height;
+
+  // Check ramp launch vs riding up ramp
+  if (p.grounded) {
+    if (prevGround > 1.5 && groundH === 0 && p.speed > 25) {
+      // Launched off ramp lip!
+      p.grounded = false;
+      p.vy = Math.max(14, p.speed * 0.34);
+      p.airTime = 0;
+      p.airSpin = 0;
+    } else if (groundH < p.y - 1.8) {
+      // Dropped off edge
+      p.grounded = false;
+      p.vy = 0;
+      p.airTime = 0;
+      p.airSpin = 0;
+    } else {
+      p.y = groundH;
+      p.vy = 0;
+      const targetPitch = groundH > 0.1 ? -groundInfo.slopePitch : 0;
+      p.pitch += (targetPitch - p.pitch) * Math.min(1, 14 * dt);
+    }
+  }
+
+  if (!p.grounded) {
+    p.airTime += dt;
+    p.vy -= 44 * dt; // Gravity
+    p.y += p.vy * dt;
+    p.pitch = Math.max(-0.65, Math.min(0.65, -p.vy * 0.015));
+
+    if (p.y <= groundH) {
+      p.y = groundH;
+      p.vy = 0;
+      p.grounded = true;
+      p.pitch = 0;
+      if (p.airTime > 0.45) {
+        const spinBonus = Math.floor(p.airSpin / (Math.PI * 0.85)) * 150;
+        const airPts = Math.round(p.airTime * 100) + spinBonus;
+        p.score += airPts;
+        p.boost = Math.min(p.nitroMax || 100, p.boost + 25);
+        showPopup(p, spinBonus > 0 ? `SPIN STUNT! +${airPts}` : `BIG AIR! +${airPts}`);
+      }
+    }
+  }
+
+  if (p.popupTimer > 0) {
+    p.popupTimer -= dt;
+    if (p.popupTimer <= 0) {
+      document.getElementById(p.id === 1 ? 'p1-popup' : 'p2-popup').style.opacity = '0';
+    }
+  }
+}
+
+function updateTagSystem(dt) {
+  if (tagImmunity > 0) tagImmunity = Math.max(0, tagImmunity - dt);
+  if (itPlayerId === 1) p2.safeTime += dt; else p1.safeTime += dt;
+
+  const hit = Math.abs(p1.y - p2.y) < 5 ? bikeHit(p1, p2) : null;
+  if (!hit) return;
+  const rem = net.mode === 'host' ? { x: p2.x, z: p2.z, vx: p2.vx, vz: p2.vz } : null;
+
+  // Bikes are solid: push apart and bounce along the contact normal
+  const push = hit.depth / 2 + 0.05;
+  p1.x -= hit.nx * push; p1.z -= hit.nz * push;
+  p2.x += hit.nx * push; p2.z += hit.nz * push;
+  const rel = (p1.vx - p2.vx) * hit.nx + (p1.vz - p2.vz) * hit.nz;
+  if (rel > 0) {
+    for (const [b, sg] of [[p1, -1], [p2, 1]]) {
+      b.vx += sg * rel * 0.8 * hit.nx; b.vz += sg * rel * 0.8 * hit.nz;
+      if (b.grounded) {
+        const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+        b.speed = Math.max(-36, Math.min(getHardSpeedLimit(), b.vx * fx + b.vz * fz));
+        b.vx = fx * b.speed; b.vz = fz * b.speed;
+      }
+    }
+  }
+
+  if (rem && net.conn && net.conn.open && net.impT <= 0) {
+    net.impT = 0.25;
+    net.conn.send({ t: 'imp', x: p2.x - rem.x, z: p2.z - rem.z, vx: p2.vx - rem.vx, vz: p2.vz - rem.vz });
+  }
+
+  if (tagImmunity <= 0) {
+    const tagger = itPlayerId === 1 ? p1 : p2;
+    const newIt = itPlayerId === 1 ? p2 : p1;
+    if (net.mode === 'local' || tagger === myBike()) { tagger.score += 250; tagger.boost = Math.min(tagger.nitroMax || 100, tagger.boost + 40); }
+    if (net.mode === 'host' && net.conn && net.conn.open) net.conn.send({ t: 'tag', tagger: tagger.id, newIt: newIt.id });
+    itPlayerId = newIt.id;
+    tagImmunity = 2.5;
+    triggerFlash(1);
+    triggerFlash(2);
+    showPopup(tagger, 'TAGGED! +250 PTS');
+    showPopup(newIt, 'YOU ARE IT! CHASE!');
+  }
+}
+
+
+// Local AI riders. Bots use the same bike physics as the human players.
+function updateBotAI(bot, dt, sharedTagger) {
+  const tagger = sharedTagger || (itPlayerId === 1 ? p1 : itPlayerId === 2 ? p2 : (botBikes.find(r => r.id === itPlayerId) || p1));
+  let dx, dz, distance;
+  if (bot.id === itPlayerId) {
+    const targets = [p1, p2];
+    let target = targets[0];
+    for (const candidate of targets) {
+      if (Math.hypot(candidate.x - bot.x, candidate.z - bot.z) < Math.hypot(target.x - bot.x, target.z - bot.z)) target = candidate;
+    }
+    dx = target.x - bot.x; dz = target.z - bot.z;
+  } else {
+    // Runners steer away from whoever is currently IT.
+    dx = bot.x - tagger.x; dz = bot.z - tagger.z;
+  }
+  distance = Math.hypot(dx, dz);
+  let desiredYaw = Math.atan2(dx, dz) + Math.sin(performance.now() * 0.00045 + bot.id * 1.7) * 0.10;
+  const angle = Math.atan2(Math.sin(desiredYaw - bot.yaw), Math.cos(desiredYaw - bot.yaw));
+  const absAngle = Math.abs(angle);
+  bot.aiBoostWait -= dt;
+  const forward = absAngle < 2.55 || distance > 45;
+  const backward = absAngle > 2.75 && distance < 38;
+  const boosting = bot.aiBoostWait <= 0 && absAngle < 0.42 && bot.boost > 35 && distance > 24;
+  if (boosting) bot.aiBoostWait = 2.5 + Math.random() * 4;
+  updatePlayer(bot, dt, {
+    ai: true, forward, backward,
+    left: angle < -0.07, right: angle > 0.07,
+    boosting
+  });
+}
+
+function separateLocalPair(a, b) {
+  if (Math.abs(a.y - b.y) >= 5) return false;
+  const hit = bikeHit(a, b);
+  if (!hit) return false;
+  const push = hit.depth / 2 + 0.05;
+  a.x -= hit.nx * push; a.z -= hit.nz * push;
+  b.x += hit.nx * push; b.z += hit.nz * push;
+  const rel = (a.vx - b.vx) * hit.nx + (a.vz - b.vz) * hit.nz;
+  if (rel > 0) {
+    for (const [rider, sign] of [[a, -1], [b, 1]]) {
+      rider.vx += sign * rel * 0.8 * hit.nx;
+      rider.vz += sign * rel * 0.8 * hit.nz;
+      if (rider.grounded) {
+        const fx = Math.sin(rider.yaw), fz = Math.cos(rider.yaw);
+        rider.speed = Math.max(-36, Math.min(getHardSpeedLimit(), rider.vx * fx + rider.vz * fz));
+        rider.vx = fx * rider.speed; rider.vz = fz * rider.speed;
+      }
+    }
+  }
+  return true;
+}
+
+function updateLocalTagSystem(dt) {
+  if (tagImmunity > 0) tagImmunity = Math.max(0, tagImmunity - dt);
+  const riders = localRiders();
+  for (const rider of riders) if (rider.id !== itPlayerId) rider.safeTime += dt;
+  const pairs = [[p1, p2]];
+  for (const bot of botBikes) { pairs.push([p1, bot], [p2, bot]); }
+  for (const [a, b] of pairs) {
+    if (!separateLocalPair(a, b)) continue;
+    if (tagImmunity > 0 || (a.id !== itPlayerId && b.id !== itPlayerId)) continue;
+    const tagger = a.id === itPlayerId ? a : b;
+    const newIt = tagger === a ? b : a;
+    tagger.score += 250;
+    tagger.boost = Math.min(tagger.nitroMax || 100, tagger.boost + 40);
+    itPlayerId = newIt.id;
+    tagImmunity = 2.5;
+    if (tagger.id <= 2) { triggerFlash(tagger.id); showPopup(tagger, 'TAGGED! +250 PTS'); }
+    if (newIt.id <= 2) { triggerFlash(newIt.id); showPopup(newIt, 'YOU ARE IT! CHASE!'); }
+    break;
+  }
+}
+
+// 3D Software Renderer with Near-Plane Clipping & Painter's Algorithm
+function buildCamera(player) {
+  const presets = [
+    { dist: 21, height: 8.5, lookAhead: 14 }, // Standard Chase
+    { dist: 34, height: 15.0, lookAhead: 16 }, // Far Overview
+    { dist: 13.5, height: 5.5, lookAhead: 16 } // Close Action
+  ];
+  const cfg = presets[player.camMode];
+  const sinY = Math.sin(player.yaw);
+  const cosY = Math.cos(player.yaw);
+
+  const desiredPos = {
+    x: player.x - sinY * cfg.dist,
+    y: player.y + cfg.height,
+    z: player.z - cosY * cfg.dist
+  };
+
+  // Smooth camera position follow
+  player.camPos.x += (desiredPos.x - player.camPos.x) * 0.22;
+  player.camPos.y += (desiredPos.y - player.camPos.y) * 0.22;
+  player.camPos.z += (desiredPos.z - player.camPos.z) * 0.22;
+
+  const target = {
+    x: player.x + sinY * cfg.lookAhead,
+    y: player.y + 3.2,
+    z: player.z + cosY * cfg.lookAhead
+  };
+
+  const forward = norm3(sub3(target, player.camPos));
+  const worldUp = { x: 0, y: 1, z: 0 };
+  const right = norm3(cross3(worldUp, forward));
+  const up = cross3(forward, right);
+
+  return { pos: player.camPos, forward, right, up };
+}
+
+function worldToCamera(pt, cam) {
+  const rel = sub3(pt, cam.pos);
+  return {
+    x: dot3(rel, cam.right),
+    y: dot3(rel, cam.up),
+    z: dot3(rel, cam.forward)
+  };
+}
+
+// Clip polygon against near plane z = NEAR_Z
+const NEAR_Z = 1.2;
+function clipPolygonNear(camPts) {
+  const out = [];
+  for (let i = 0; i < camPts.length; i++) {
+    const curr = camPts[i];
+    const prev = camPts[(i + camPts.length - 1) % camPts.length];
+    const currIn = curr.z >= NEAR_Z;
+    const prevIn = prev.z >= NEAR_Z;
+
+    if (currIn !== prevIn) {
+      const t = (NEAR_Z - prev.z) / (curr.z - prev.z);
+      out.push({
+        x: prev.x + (curr.x - prev.x) * t,
+        y: prev.y + (curr.y - prev.y) * t,
+        z: NEAR_Z
+      });
+    }
+    if (currIn) out.push(curr);
+  }
+  return out;
+}
+
+function projectPoint(cp, vx, vw, vh) {
+  const fov = vw * (net.mode === 'local' ? 0.85 : 0.55);   // online: full-width screen, wider view
+  const invZ = fov / cp.z;
+  return {
+    x: vx + vw * 0.5 + cp.x * invZ,
+    y: vh * 0.52 - cp.y * invZ
+  };
+}
+
+// Build 3D Mesh Faces: red sport bike (CBR style) and blue superbike (Panigale style)
+function getBikeFaces(bike, timeSec) {
+  const isIt = (itPlayerId === bike.id);
+  const body = bike.bodyColor, dark = '#14171c', tire = '#101114', silver = '#cfd6df';
+  const suit = isIt ? '#fef08a' : '#e5e7eb';
+  const helmet = isIt ? '#facc15' : body;
+  const faces = [];
+  const suspensionBob = bike.grounded ? Math.sin(timeSec * (5 + Math.min(8, Math.abs(bike.speed || 0) * 0.08)) + bike.id) * Math.min(0.055, Math.abs(bike.speed || 0) * 0.00055) : Math.sin(timeSec * 9 + bike.id) * 0.07;
+  const T = (x, y, z) => transformBikePoint(x, y + suspensionBob, z, bike);
+
+  function solid(verts, polys, color, unlit, texes) {
+    const v = verts.map(q => T(q[0], q[1], q[2]));
+    const c = { x: 0, y: 0, z: 0 };
+    for (const p of v) { c.x += p.x; c.y += p.y; c.z += p.z; }
+    c.x /= v.length; c.y /= v.length; c.z /= v.length;
+    polys.forEach((q, k) => faces.push({ pts: q.map(i => v[i]), color, c, unlit, tex: texes ? texes[k] : null }));
+  }
+  // Box-like part that can taper / slope between two rectangular sections (a.z < b.z)
+  function loft(a, b, color, unlit, texes) {
+    const ring = s => [[s.x - s.w / 2, s.y - s.h / 2, s.z], [s.x + s.w / 2, s.y - s.h / 2, s.z], [s.x + s.w / 2, s.y + s.h / 2, s.z], [s.x - s.w / 2, s.y + s.h / 2, s.z]];
+    solid([...ring(a), ...ring(b)], [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [3, 2, 6, 7], [0, 3, 7, 4], [1, 5, 6, 2]], color, unlit, texes);
+  }
+  function wheel(cz, r, w) {
+    const n = botBikes.length > 45 ? 9 : botBikes.length > 20 ? 11 : 14, cy = r;
+    const ring = (x, rad) => Array.from({ length: n }, (_, i) => { const spin = timeSec * Math.sign(bike.speed || 0) * Math.min(18, Math.abs(bike.speed || 0) * 0.16); const a = i / n * Math.PI * 2 + spin; return [x, cy + Math.cos(a) * rad, cz + Math.sin(a) * rad]; });
+    const sides = [];
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; sides.push([i, j, n + j, n + i]); }
+    sides.push(Array.from({ length: n }, (_, i) => i), Array.from({ length: n }, (_, i) => n + i));
+    solid([...ring(-w / 2, r), ...ring(w / 2, r)], sides, tire);
+    const c = T(0, cy, cz);
+    for (const sx of [-1, 1]) {
+      faces.push({ pts: ring(sx * (w / 2 + 0.02), r * 0.68).map(q => T(...q)), color: bike.rimColor, c });
+      faces.push({ pts: ring(sx * (w / 2 + 0.06), r * 0.4).map(q => T(...q)), color: bike.discColor, c });
+    }
+  }
+
+  wheel(2.4, 1.05, 0.62);
+  wheel(-2.4, 1.08, 0.9);
+  // engine, swingarm, belly pan, side fairings, nose
+  loft({ z: -1.0, x: 0, y: 1.5, w: 1.0, h: 1.4 }, { z: 1.2, x: 0, y: 1.5, w: 1.0, h: 1.4 }, dark);
+  for (const sx of [-0.55, 0.55]) loft({ z: -3.0, x: sx, y: 1.2, w: 0.16, h: 0.3 }, { z: -0.8, x: sx, y: 1.35, w: 0.16, h: 0.3 }, '#4b5563');
+  loft({ z: -0.4, x: 0, y: 1.6, w: 1.5, h: 0.9 }, { z: 2.0, x: 0, y: 1.75, w: 1.1, h: 0.8 }, body);
+  loft({ z: -0.2, x: 0, y: 2.5, w: 1.7, h: 1.5 }, { z: 2.3, x: 0, y: 2.7, w: 0.95, h: 1.1 }, body);
+  loft({ z: 2.2, x: 0, y: 2.75, w: 0.95, h: 1.0 }, { z: 3.25, x: 0, y: 2.65, w: 0.5, h: 0.6 }, body);
+  for (const sx of [-0.28, 0.28]) loft({ z: 3.2, x: sx, y: 2.8, w: 0.4, h: 0.16 }, { z: 3.3, x: sx, y: 2.8, w: 0.4, h: 0.16 }, '#fffde7', true);
+  // black tinted windscreen, front fender, forks, bars, mirrors
+  loft({ z: 0.95, x: 0, y: 4.15, w: 0.85, h: 0.09 }, { z: 2.25, x: 0, y: 3.2, w: 1.0, h: 0.09 }, '#0b1220');
+  loft({ z: 1.3, x: 0, y: 2.4, w: 0.8, h: 0.1 }, { z: 3.3, x: 0, y: 2.15, w: 0.8, h: 0.1 }, body);
+  for (const sx of [-0.4, 0.4]) loft({ z: 1.6, x: sx, y: 3.15, w: 0.14, h: 0.14 }, { z: 2.4, x: sx, y: 1.05, w: 0.14, h: 0.14 }, '#6b7280');
+  loft({ z: 1.35, x: 0, y: 3.35, w: 2.2, h: 0.18 }, { z: 1.55, x: 0, y: 3.35, w: 2.2, h: 0.18 }, silver);
+  for (const sx of [-1.05, 1.05]) loft({ z: 0.95, x: sx, y: 3.6, w: 0.32, h: 0.22 }, { z: 1.2, x: sx, y: 3.6, w: 0.32, h: 0.22 }, body);
+  // tank, black seat, upswept tail, tail light, exhaust
+  loft({ z: -0.9, x: 0, y: 2.9, w: 1.1, h: 0.9 }, { z: 1.2, x: 0, y: 3.1, w: 1.0, h: 0.8 }, body);
+  loft({ z: -2.4, x: 0, y: 3.0, w: 0.8, h: 0.45 }, { z: -0.5, x: 0, y: 3.0, w: 1.0, h: 0.5 }, '#0d0d10');
+  loft({ z: -3.5, x: 0, y: 3.3, w: 0.6, h: 0.45 }, { z: -1.9, x: 0, y: 3.05, w: 0.95, h: 0.7 }, body);
+  loft({ z: -3.58, x: 0, y: 3.3, w: 0.5, h: 0.14 }, { z: -3.5, x: 0, y: 3.3, w: 0.5, h: 0.14 }, '#ff2d2d', true);
+  loft({ z: -3.3, x: 0.72, y: 1.55, w: 0.34, h: 0.34 }, { z: -0.9, x: 0.72, y: 1.5, w: 0.34, h: 0.34 }, silver);
+  // Steve rider (blue player = classic Steve, red player = red Steve)
+  const shirt = bike.shirtColor, pants = bike.pantsColor;
+  loft({ z: -0.95, x: 0, y: 3.5, w: 0.9, h: 0.9 }, { z: 0.55, x: 0, y: 4.55, w: 1.1, h: 0.9 }, shirt);
+  for (const sx of [-0.7, 0.7]) {
+    loft({ z: 0.4, x: sx, y: 4.3, w: 0.3, h: 0.3 }, { z: 1.5, x: sx * 1.3, y: 3.45, w: 0.28, h: 0.28 }, SKIN, false, Array(6).fill('skin'));
+    loft({ z: 0.3, x: sx, y: 4.32, w: 0.36, h: 0.36 }, { z: 0.8, x: sx * 1.08, y: 4.0, w: 0.34, h: 0.34 }, shirt);
+    loft({ z: -0.9, x: sx * 0.8, y: 3.2, w: 0.4, h: 0.4 }, { z: 0.9, x: sx * 1.1, y: 2.7, w: 0.34, h: 0.34 }, pants);
+    loft({ z: -0.2, x: sx * 1.1, y: 1.6, w: 0.3, h: 0.3 }, { z: 0.9, x: sx * 1.1, y: 2.7, w: 0.34, h: 0.34 }, pants);
+    loft({ z: -0.35, x: sx * 1.1, y: 1.45, w: 0.42, h: 0.3 }, { z: 0.5, x: sx * 1.1, y: 1.45, w: 0.42, h: 0.3 }, '#4b4b4b');
+  }
+  // blocky head: back, front(face), bottom, top, left, right
+  loft({ z: 0.4, x: 0, y: 5.2, w: 1.0, h: 1.0 }, { z: 1.4, x: 0, y: 5.2, w: 1.0, h: 1.0 }, SKIN, false,
+    ['hair', 'steveFace', 'skin', 'hair', 'steveSide', 'steveSide']);
+  if (isIt) loft({ z: 0.35, x: 0, y: 5.8, w: 1.1, h: 0.16 }, { z: 1.45, x: 0, y: 5.8, w: 1.1, h: 0.16 }, '#fcd34d', true);
+
+  // Floating "IT" beacon diamond above the chaser
+  if (isIt) {
+    const bob = Math.sin(timeSec * 6) * 0.45;
+    const topY = 7.8 + bob;
+    const pTop = { x: bike.x, y: bike.y + topY + 1.1, z: bike.z };
+    const pBot = { x: bike.x, y: bike.y + topY - 1.1, z: bike.z };
+    const r = 0.85;
+    const c0 = { x: bike.x + r, y: bike.y + topY, z: bike.z };
+    const c1 = { x: bike.x, y: bike.y + topY, z: bike.z + r };
+    const c2 = { x: bike.x - r, y: bike.y + topY, z: bike.z };
+    const c3 = { x: bike.x, y: bike.y + topY, z: bike.z - r };
+    faces.push({ pts: [pTop, c0, c1], color: '#fef08a', unlit: true });
+    faces.push({ pts: [pTop, c1, c2], color: '#facc15', unlit: true });
+    faces.push({ pts: [pTop, c2, c3], color: '#eab308', unlit: true });
+    faces.push({ pts: [pTop, c3, c0], color: '#fde047', unlit: true });
+    faces.push({ pts: [pBot, c1, c0], color: '#ca8a04', unlit: true });
+    faces.push({ pts: [pBot, c2, c1], color: '#eab308', unlit: true });
+    faces.push({ pts: [pBot, c3, c2], color: '#facc15', unlit: true });
+    faces.push({ pts: [pBot, c0, c3], color: '#ca8a04', unlit: true });
+  }
+  return faces;
+}
+
+const bikeFaceCache = {};
+function cachedBikeFaces(bike, t) {
+  const e = bikeFaceCache[bike.id];
+  if (e && e.t === t) return e.f;
+  const f = getBikeFaces(bike, t);
+  bikeFaceCache[bike.id] = { t, f };
+  return f;
+}
+
+// Render Single Viewport (Left or Right Half)
+function renderViewport(viewer, opponent, vx, vw, vh, timeSec) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(vx, 0, vw, vh);
+  ctx.clip();
+
+  // Sky Gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, vh * 0.55);
+  skyGrad.addColorStop(0, activeMapId === 'playroom' ? '#79d7ff' : activeMapId === 'racetrack' ? '#48576a' : '#5b8fe8');
+  skyGrad.addColorStop(1, activeMapId === 'playroom' ? '#e6f7ff' : activeMapId === 'racetrack' ? '#9aa6b6' : '#bcd9ff');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(vx, 0, vw, vh * 0.55);
+
+  // Warm sun bloom and drifting cloud layers (cheap 2D shapes, no extra 3D draw calls).
+  ctx.save();
+  const sunX = vx + vw * (0.73 + Math.sin(timeSec * 0.035) * 0.035);
+  const sunY = vh * 0.17;
+  const sunGlow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, Math.max(55, vw * 0.19));
+  sunGlow.addColorStop(0, 'rgba(255,245,205,0.48)');
+  sunGlow.addColorStop(0.22, 'rgba(255,221,160,0.20)');
+  sunGlow.addColorStop(1, 'rgba(255,221,160,0)');
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(vx, 0, vw, vh * 0.55);
+  for (let ci = 0; ci < 5; ci++) {
+    const cx = vx + ((ci * 0.24 + timeSec * (0.006 + ci * 0.0007)) % 1.25 - 0.12) * vw;
+    const cy = vh * (0.12 + (ci % 3) * 0.105);
+    ctx.globalAlpha = 0.10 + (ci % 2) * 0.035;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, vw * 0.065, vh * 0.022, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + vw * 0.025, cy - vh * 0.012, vw * 0.035, vh * 0.027, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - vw * 0.026, cy - vh * 0.008, vw * 0.03, vh * 0.022, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Ground Base
+  const groundGrad = ctx.createLinearGradient(0, vh * 0.48, 0, vh);
+  groundGrad.addColorStop(0, activeMapId === 'playroom' ? '#f2c3df' : activeMapId === 'racetrack' ? '#3f4854' : '#5fa83a');
+  groundGrad.addColorStop(1, activeMapId === 'playroom' ? '#9bc8ee' : activeMapId === 'racetrack' ? '#202833' : '#3d7a24');
+  ctx.fillStyle = groundGrad;
+  ctx.fillRect(vx, vh * 0.48, vw, vh * 0.52);
+
+  const cam = buildCamera(viewer);
+
+  // Draw Ground Grid Lines
+  ctx.strokeStyle = activeMapId === 'playroom' ? 'rgba(255,255,255,0.48)' : activeMapId === 'racetrack' ? 'rgba(240,245,250,0.25)' : 'rgba(25, 70, 15, 0.45)';
+  ctx.lineWidth = 1.2;
+  const step = 40; // keep grid rendering light over the four-times-larger arena
+  ctx.beginPath();
+  for (let g = -ARENA_HALF; g <= ARENA_HALF; g += step) {
+    // Line along Z
+    drawLine3D({ x: g, y: 0, z: -ARENA_HALF }, { x: g, y: 0, z: ARENA_HALF }, cam, vx, vw, vh);
+    // Line along X
+    drawLine3D({ x: -ARENA_HALF, y: 0, z: g }, { x: ARENA_HALF, y: 0, z: g }, cam, vx, vw, vh);
+  }
+  ctx.stroke();
+
+  if (activeMapId === 'racetrack') {
+    // A broad oval circuit marked with bright lane lines.
+    for (const [rx, rz, colour, lineW] of [[520,365,'#f8fafc',4],[470,320,'#facc15',2],[420,275,'#f8fafc',2]]) {
+      ctx.strokeStyle = colour; ctx.lineWidth = lineW; ctx.beginPath();
+      for (let i=0;i<96;i++) {
+        const a=i/96*Math.PI*2, b=(i+1)/96*Math.PI*2;
+        drawLine3D({x:Math.cos(a)*rx,y:0.08,z:Math.sin(a)*rz},{x:Math.cos(b)*rx,y:0.08,z:Math.sin(b)*rz},cam,vx,vw,vh);
+      }
+      ctx.stroke();
+    }
+    // Start/finish stripe across the front straight.
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=8;ctx.beginPath();
+    drawLine3D({x:-90,y:0.1,z:430},{x:90,y:0.1,z:430},cam,vx,vw,vh);ctx.stroke();
+  } else if (activeMapId === 'playroom') {
+    // Soft coloured mat tiles to make the playroom feel like an indoor kids arena.
+    const tileCols=['rgba(255,255,255,.22)','rgba(96,165,250,.18)','rgba(251,113,133,.17)','rgba(52,211,153,.18)'];
+    for(let ix=-4;ix<4;ix++) for(let iz=-4;iz<4;iz++){
+      const cx=ix*180+90, cz=iz*180+90, half=88;
+      const pts=[{x:cx-half,y:.02,z:cz-half},{x:cx+half,y:.02,z:cz-half},{x:cx+half,y:.02,z:cz+half},{x:cx-half,y:.02,z:cz+half}];
+      const scr=pts.map(p=>worldToCamera(p,cam)).map(p=>projectPoint(p,vx,vw,vh));
+      ctx.fillStyle=tileCols[(ix+iz+8)%tileCols.length];ctx.beginPath();ctx.moveTo(scr[0].x,scr[0].y);for(let k=1;k<4;k++)ctx.lineTo(scr[k].x,scr[k].y);ctx.closePath();ctx.fill();
+    }
+  }
+
+  // Collect all 3D polygons (ramps, walls, pillars, shadows, bikes)
+  const renderList = [];
+
+  function pushFace(worldPts, baseColor, unlit = false, isShadow = false, solidC = null, tex = null) {
+    const e1 = sub3(worldPts[1], worldPts[0]);
+    const e2 = sub3(worldPts[2], worldPts[0]);
+    let n = norm3(cross3(e1, e2));
+    const fc = { x: 0, y: 0, z: 0 };
+    for (const q of worldPts) { fc.x += q.x; fc.y += q.y; fc.z += q.z; }
+    fc.x /= worldPts.length; fc.y /= worldPts.length; fc.z /= worldPts.length;
+    if (solidC && dot3(n, sub3(fc, solidC)) < 0) n = { x: -n.x, y: -n.y, z: -n.z };
+    const away = dot3(n, sub3(fc, cam.pos)) > 0;
+    if (solidC && away) return;                       // back face of a closed solid
+    if (!solidC && away) n = { x: -n.x, y: -n.y, z: -n.z };
+
+    let fill = baseColor, light = 1;
+    if (!unlit && !isShadow) {
+      const diff = Math.max(0, dot3(n, SUN_DIR));
+      light = 0.42 + 0.68 * diff;
+      fill = shadeCached(baseColor, light);
+    }
+    if (!tex && !isShadow && baseColor[0] === '#') tex = baseColor;
+
+    const camPts = worldPts.map(pt => worldToCamera(pt, cam));
+    const clipped = clipPolygonNear(camPts);
+    if (clipped.length < 3) return;
+
+    let avgZ = 0;
+    for (const cp of clipped) avgZ += cp.z;
+    avgZ /= clipped.length;
+
+    // Slight bias so ground shadows stay under bikes
+    if (isShadow) avgZ += 0.5;
+
+    const screenPts = clipped.map(cp => projectPoint(cp, vx, vw, vh));
+    let bx0 = 1e9, bx1 = -1e9, by0 = 1e9, by1 = -1e9;
+    for (const q of screenPts) { if (q.x < bx0) bx0 = q.x; if (q.x > bx1) bx1 = q.x; if (q.y < by0) by0 = q.y; if (q.y > by1) by1 = q.y; }
+    if (bx1 < vx || bx0 > vx + vw || by1 < 0 || by0 > vh) return;   // fully off-screen
+    const area = (bx1 - bx0) * (by1 - by0);
+    if (area < 2 && !isShadow) return;                                // sub-pixel speck
+    renderList.push({ screenPts, area, depth: avgZ, fill, isShadow, tex, light, full: clipped.length === 4 && worldPts.length === 4 && camPts.every(c => c.z >= NEAR_Z) });
+  }
+
+  // Arena Perimeter Walls
+  const wallH = 14;
+  const cNW = { x: -ARENA_HALF, y: 0, z: ARENA_HALF };
+  const cNE = { x: ARENA_HALF, y: 0, z: ARENA_HALF };
+  const cSE = { x: ARENA_HALF, y: 0, z: -ARENA_HALF };
+  const cSW = { x: -ARENA_HALF, y: 0, z: -ARENA_HALF };
+  const tNW = { x: -ARENA_HALF, y: wallH, z: ARENA_HALF };
+  const tNE = { x: ARENA_HALF, y: wallH, z: ARENA_HALF };
+  const tSE = { x: ARENA_HALF, y: wallH, z: -ARENA_HALF };
+  const tSW = { x: -ARENA_HALF, y: wallH, z: -ARENA_HALF };
+
+  for (const [a, b, col] of [[cNW, cNE, '#7a7a7a'], [cNE, cSE, '#6e6e6e'], [cSE, cSW, '#7a7a7a'], [cSW, cNW, '#6e6e6e']]) {
+    const n = 80;
+    for (let i = 0; i < n; i++) {
+      const P = (t, y) => ({ x: a.x + (b.x - a.x) * t, y, z: a.z + (b.z - a.z) * t });
+      pushFace([P(i / n, 0), P((i + 1) / n, 0), P((i + 1) / n, wallH), P(i / n, wallH)], col, false, false, null, 'cobble');
+    }
+  }
+
+  // Ramps (tiled so the draw order stays correct and bikes aren't hidden behind a big deck polygon)
+  for (const r of ramps) {
+    const hw = r.w * 0.5, hl = r.l * 0.5, c = Math.cos(r.dir), sn = Math.sin(r.dir);
+    const rPt = (lx, ly, lz) => ({ x: r.x + lx * c + lz * sn, y: ly, z: r.z - lx * sn + lz * c });
+    const nl = Math.ceil(r.l / 8), nw = 2 * Math.round(r.w / 16) + 1;
+    for (let i = 0; i < nl; i++) {
+      const z0 = -hl + r.l * i / nl, z1 = -hl + r.l * (i + 1) / nl;
+      const h0 = r.h * i / nl, h1 = r.h * (i + 1) / nl;
+      for (let j = 0; j < nw; j++) {
+        const x0 = -hw + r.w * j / nw, x1 = -hw + r.w * (j + 1) / nw;
+        const playColors=['#fb7185','#60a5fa','#fbbf24','#34d399','#a78bfa'];
+        const rampTop = activeMapId === 'playroom' ? playColors[(i+j)%playColors.length] : activeMapId === 'racetrack' ? (j === (nw >> 1) ? '#facc15' : '#4b5563') : (j === (nw >> 1) ? '#fbbf24' : '#b8945f');
+        pushFace([rPt(x0, h0, z0), rPt(x1, h0, z0), rPt(x1, h1, z1), rPt(x0, h1, z1)], rampTop, false, false, null, activeMapId === 'stunt' ? (j === (nw >> 1) ? 'gold' : 'planks') : null);
+      }
+      for (const sx of [-hw, hw]) pushFace([rPt(sx, 0, z0), rPt(sx, h0, z0), rPt(sx, h1, z1), rPt(sx, 0, z1)], '#8b5a2b', false, false, null, 'dirt');
+    }
+    for (let j = 0; j < nw; j++) {
+      const x0 = -hw + r.w * j / nw, x1 = -hw + r.w * (j + 1) / nw;
+      pushFace([rPt(x0, 0, hl), rPt(x1, 0, hl), rPt(x1, r.h, hl), rPt(x0, r.h, hl)], '#a07840', false, false, null, 'planks');
+    }
+  }
+
+  // Pillars: stone-brick blocks
+  for (const pil of pillars) {
+    const r = pil.r, h = pil.h, cs = [[-r, -r], [r, -r], [r, r], [-r, r]], rows = Math.ceil(h / 10), cols = 2;
+    for (let k = 0; k < 4; k++) {
+      const A = cs[k], B = cs[(k + 1) % 4];
+      const P = (t, y) => ({ x: pil.x + A[0] + (B[0] - A[0]) * t, y, z: pil.z + A[1] + (B[1] - A[1]) * t });
+      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+        pushFace([P(i / cols, h * j / rows), P((i + 1) / cols, h * j / rows), P((i + 1) / cols, h * (j + 1) / rows), P(i / cols, h * (j + 1) / rows)], pil.color || '#9a9a9a', false, false, null, pil.tex === null ? null : (pil.tex || 'brick'));
+      }
+    }
+    pushFace([{ x: pil.x - r, y: h, z: pil.z - r }, { x: pil.x + r, y: h, z: pil.z - r }, { x: pil.x + r, y: h, z: pil.z + r }, { x: pil.x - r, y: h, z: pil.z + r }], pil.color || '#8b8b8b', false, false, null, pil.tex === null ? null : 'stone');
+  }
+
+  // Draw all nearby riders. Keep the visible mesh count bounded so large bot packs stay responsive.
+  const visibleLimit = botBikes.length > 70 ? 12 : botBikes.length > 40 ? 16 : botBikes.length > 20 ? 20 : 26;
+  const nearbyRiders = [];
+  const riderSource = net.mode === 'local' ? localRiders() : [viewer, opponent, ...botBikes];
+  for (const bike of riderSource) {
+    const dx = bike.x - viewer.x, dz = bike.z - viewer.z, d2 = dx * dx + dz * dz;
+    if (d2 < 230 * 230) nearbyRiders.push({ bike, d2 });
+  }
+  nearbyRiders.sort((a, b) => a.d2 - b.d2);
+  const ridersToDraw = nearbyRiders.slice(0, visibleLimit).map(entry => entry.bike);
+  if (!ridersToDraw.includes(viewer)) ridersToDraw.unshift(viewer);
+  for (const bike of ridersToDraw) {
+    const groundY = getRampHeightAt(bike.x, bike.z).height + 0.08;
+    const sPts = [
+      transformBikePoint(-1.3, 0, -3.6, { ...bike, y: groundY, pitch: 0, roll: 0 }),
+      transformBikePoint(1.3, 0, -3.6, { ...bike, y: groundY, pitch: 0, roll: 0 }),
+      transformBikePoint(1.3, 0, 3.6, { ...bike, y: groundY, pitch: 0, roll: 0 }),
+      transformBikePoint(-1.3, 0, 3.6, { ...bike, y: groundY, pitch: 0, roll: 0 })
+    ];
+    for (const sp of sPts) sp.y = groundY;
+    if (groundY < 0.5) pushFace(sPts, 'rgba(0,0,0,0.45)', true, true);
+
+    const bikeFaces = cachedBikeFaces(bike, timeSec);
+    for (const bf of bikeFaces) {
+      pushFace(bf.pts, bf.color, bf.unlit, false, bf.c, bf.tex || null);
+    }
+  }
+
+  // Sort back-to-front
+  renderList.sort((a, b) => b.depth - a.depth);
+
+  for (const poly of renderList) {
+    ctx.beginPath();
+    ctx.moveTo(poly.screenPts[0].x, poly.screenPts[0].y);
+    for (let i = 1; i < poly.screenPts.length; i++) {
+      ctx.lineTo(poly.screenPts[i].x, poly.screenPts[i].y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = poly.fill;
+    ctx.fill();
+    if (poly.tex && poly.full) drawTexQuad(poly);
+    if (!poly.isShadow && poly.area > 250) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+  }
+
+  // Opponent Off-Screen / Distance Indicator Badge
+  drawOpponentIndicator(viewer, opponent, cam, vx, vw, vh);
+
+  ctx.restore();
+}
+
+function drawLine3D(p1w, p2w, cam, vx, vw, vh) {
+  let c1 = worldToCamera(p1w, cam);
+  let c2 = worldToCamera(p2w, cam);
+  if (c1.z < NEAR_Z && c2.z < NEAR_Z) return;
+  if (c1.z < NEAR_Z) {
+    const t = (NEAR_Z - c1.z) / (c2.z - c1.z);
+    c1 = { x: c1.x + (c2.x - c1.x) * t, y: c1.y + (c2.y - c1.y) * t, z: NEAR_Z };
+  } else if (c2.z < NEAR_Z) {
+    const t = (NEAR_Z - c2.z) / (c1.z - c2.z);
+    c2 = { x: c2.x + (c1.x - c2.x) * t, y: c2.y + (c1.y - c2.y) * t, z: NEAR_Z };
+  }
+  const s1 = projectPoint(c1, vx, vw, vh);
+  const s2 = projectPoint(c2, vx, vw, vh);
+  ctx.moveTo(s1.x, s1.y);
+  ctx.lineTo(s2.x, s2.y);
+}
+
+function drawOpponentIndicator(viewer, opponent, cam, vx, vw, vh) {
+  const dist = Math.round(Math.hypot(opponent.x - viewer.x, opponent.z - viewer.z));
+  const oppIsIt = (itPlayerId === opponent.id);
+  const label = oppIsIt ? `IT! ${dist}m` : `RUNNER ${dist}m`;
+  const badgeColor = oppIsIt ? '#facc15' : '#10b981';
+  const textColor = oppIsIt ? '#111' : '#fff';
+
+  const targetWorld = { x: opponent.x, y: opponent.y + 8.5, z: opponent.z };
+  const cp = worldToCamera(targetWorld, cam);
+
+  let sx, sy;
+  if (cp.z > NEAR_Z) {
+    const proj = projectPoint(cp, vx, vw, vh);
+    sx = Math.max(vx + 64, Math.min(vx + vw - 64, proj.x));
+    sy = Math.max(80, Math.min(vh - 50, proj.y));
+  } else {
+    // Behind camera: pin to left or right edge
+    sx = cp.x >= 0 ? vx + vw - 66 : vx + 66;
+    sy = vh * 0.5;
+  }
+
+  ctx.fillStyle = badgeColor;
+  ctx.beginPath();
+  ctx.roundRect(sx - 56, sy - 16, 112, 30, 0);
+  ctx.fill();
+
+  ctx.fillStyle = textColor;
+  ctx.font = 'bold 15px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, sx, sy - 2);
+}
+
+// HUD Update
+function updateHUD() {
+  const p1Role = document.getElementById('p1-role');
+  const p2Role = document.getElementById('p2-role');
+
+  const setRole = (el, rider) => {
+    if (itPlayerId === rider.id) { el.textContent = 'IT - CHASER (+10% SPD)'; el.className = 'it-badge status-it'; }
+    else { el.textContent = tagImmunity > 0 ? `SAFE (${tagImmunity.toFixed(1)}s)` : 'RUNNER'; el.className = tagImmunity > 0 ? 'it-badge status-immune' : 'it-badge status-runner'; }
+  };
+  setRole(p1Role, p1); setRole(p2Role, p2);
+  if (net.mode === 'local') document.getElementById('mode-label').textContent = `${matchDuration === 0 ? 'ENDLESS TAG' : 'TAG MATCH'} · ${botBikes.length} BOTS`;
+
+  document.getElementById('p1-safe').textContent = `${p1.safeTime.toFixed(1)}s`;
+  document.getElementById('p1-score').textContent = p1.score;
+  document.getElementById('p1-speed').textContent = `${Math.abs(Math.round(p1.speed * 1.6))} km/h`;
+  document.getElementById('p1-boost').style.width = `${100 * p1.boost / (p1.nitroMax || 100)}%`;
+
+  document.getElementById('p2-safe').textContent = `${p2.safeTime.toFixed(1)}s`;
+  document.getElementById('p2-score').textContent = p2.score;
+  document.getElementById('p2-speed').textContent = `${Math.abs(Math.round(p2.speed * 1.6))} km/h`;
+  document.getElementById('p2-boost').style.width = `${100 * p2.boost / (p2.nitroMax || 100)}%`;
+
+  if (matchDuration > 0) {
+    const mins = Math.floor(timeRemaining / 60);
+    const secs = Math.floor(timeRemaining % 60);
+    document.getElementById('timer-display').textContent =
+      `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  } else {
+    document.getElementById('timer-display').textContent = '∞';
+  }
+}
+
+// ---- Online 2-player (PeerJS): each rider drives their own bike, the host judges tags and the clock ----
+const $ = id => document.getElementById(id);
+const net = { mode: 'local', me: 0, peer: null, conn: null, t: 0, impT: 0, rt: null, first: 0 };
+const PRE = 'skyport-mt-';
+const okNum = v => typeof v === 'number' && isFinite(v);
+const LEAD = 0.06;   // seconds of latency to make up for when drawing and judging the other rider
+const SERVER_MSG = 'Could not reach the matchmaking server. Online play needs internet and a copy of the game not hosted on claude.ai.';
+const ALIAS = { ArrowUp: 'KeyW', ArrowDown: 'KeyS', ArrowLeft: 'KeyA', ArrowRight: 'KeyD', ShiftRight: 'KeyV', ShiftLeft: 'KeyV' };
+const HINT = { p1: $('p1-hint').innerHTML, p2: $('p2-hint').innerHTML };
+const myBike = () => (net.me === 0 ? p1 : p2);
+
+function shareRoom(code) {   // tells the Skyport page which room is open so it can offer "Invite friend"
+  try { parent.postMessage({ sp: 'room', game: 'bike', code }, '*'); } catch (e) {}
+}
+function setMatchButtons(on) { document.querySelectorAll('#menu .mb').forEach(b => { b.disabled = !on; }); }
+function netUI() {   // menu look for local play
+  $('netBox').style.display = 'none'; $('netControls').style.display = 'none';
+  $('botPicker').style.display = '';
+  document.querySelector('#menu .controls-grid').style.display = '';
+  setMatchButtons(true);
+}
+function netReset() {
+  try { if (net.conn) net.conn.close(); } catch (e) {}
+  try { if (net.peer) net.peer.destroy(); } catch (e) {}
+  net.peer = null; net.conn = null; net.mode = 'local'; net.rt = null;
+  shareRoom(''); netUI();
+}
+function randCode() {
+  const c = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let s = '';
+  for (let i = 0; i < 6; i++) s += c[Math.floor(Math.random() * c.length)];
+  return s;
+}
+const pack = p => [p.x, p.y, p.z, p.yaw, p.pitch, p.roll, p.speed, p.vx, p.vy, p.vz, p.grounded ? 1 : 0, p.boost, p.score, p.airSpin, p.nitroMax || 100, p.nitroSpeed || 1, p.baseSpeedMultiplier || 1];
+function applyRt(o) {
+  const r = net.rt; if (!r) return;
+  o.x = r[0]; o.y = r[1]; o.z = r[2]; o.yaw = r[3];
+  o.pitch = r[4]; o.roll = r[5]; o.speed = r[6]; o.vx = r[7]; o.vy = r[8]; o.vz = r[9];
+  o.grounded = !!r[10]; o.boost = r[11]; o.score = r[12]; o.nitroMax = Number(r[14]) || 100; o.nitroSpeed = Number(r[15]) || 1; o.baseSpeedMultiplier = Number(r[16]) || 1;
+}
+function applyPackedBike(o, r) {
+  if (!o || !Array.isArray(r) || r.length < 14 || !r.every(okNum)) return;
+  o.x=r[0];o.y=r[1];o.z=r[2];o.yaw=r[3];o.pitch=r[4];o.roll=r[5];o.speed=r[6];o.vx=r[7];o.vy=r[8];o.vz=r[9];o.grounded=!!r[10];o.boost=r[11];o.score=r[12];o.airSpin=r[13];o.nitroMax=Number(r[14])||100;o.nitroSpeed=Number(r[15])||1;o.baseSpeedMultiplier=Number(r[16])||1;
+}
+function smoothRemote(o, dt) {
+  const r = net.rt; if (!r) return;
+  const f = Math.min(1, dt * 14);
+  o.x += (r[0] + r[7] * LEAD - o.x) * f; o.y += (r[1] - o.y) * f; o.z += (r[2] + r[9] * LEAD - o.z) * f;
+  const d = r[3] - o.yaw; o.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * f;
+  o.pitch = r[4]; o.roll = r[5]; o.speed = r[6]; o.vx = r[7]; o.vy = r[8]; o.vz = r[9];
+  o.grounded = !!r[10]; o.boost = r[11]; o.score = r[12]; o.nitroMax = Number(r[14]) || 100; o.nitroSpeed = Number(r[15]) || 1; o.baseSpeedMultiplier = Number(r[16]) || 1;
+}
+function netStep(dt) {
+  const me = myBike(), o = me === p1 ? p2 : p1;
+  updatePlayer(me, dt, { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', boost: 'KeyV' });
+  smoothRemote(o, dt);
+  if (net.mode === 'host') {
+    // Host owns the bot pack and tag authority; every client receives the same bot snapshots.
+    const sharedTagger = itPlayerId === 1 ? p1 : itPlayerId === 2 ? p2 : (botBikes.find(r => r.id === itPlayerId) || p1);
+    for (const bot of botBikes) updateBotAI(bot, dt, sharedTagger);
+    updateLocalTagSystem(dt);
+  }
+  net.t -= dt; net.impT -= dt;
+  if (net.t <= 0) {
+    net.t = 0.05;
+    if (net.conn && net.conn.open) {
+      if (net.mode === 'guest') net.conn.send({ t: 'p', b: pack(me) });
+      else net.conn.send({ t: 's', b: pack(me), it: itPlayerId, imm: tagImmunity, tr: timeRemaining, sf: [p1.safeTime, p2.safeTime], bs: botBikes.map(pack) });
+    }
+  }
+}
+function goodBike(b) {
+  return Array.isArray(b) && b.length >= 14 && b.every(okNum) && Math.abs(b[0]) < ARENA_HALF + 20 && Math.abs(b[2]) < ARENA_HALF + 20;
+}
+function onNet(m) {
+  if (!m || typeof m !== 'object') return;
+  if (net.mode === 'guest') {
+    if (m.t === 'start' && okNum(m.s) && Number.isInteger(m.it) && m.it >= 1 && m.it <= 102) {
+      startGame(m.s, { it: m.it, botCount: Math.max(0, Math.min(100, Number(m.bots) || 0)), mapId: ['stunt','playroom','racetrack'].includes(m.mapId) ? m.mapId : 'stunt' });
+    } else if (m.t === 's' && gameState === 'playing' && goodBike(m.b)) {
+      net.rt = m.b;
+      if (!net.first) { applyRt(p1); net.first = 1; }
+      itPlayerId = Number.isInteger(m.it) && m.it >= 1 && m.it <= botBikes.length + 2 ? m.it : 1;
+      if (Array.isArray(m.bs)) {
+        const count = Math.max(0, Math.min(100, m.bs.length));
+        while (botBikes.length < count) { const i=botBikes.length, c=BOT_COLORS[i % BOT_COLORS.length]; const b=createPlayer(i+3, p1.x+12+i*2, p1.z+12, 0, c[0], c[1]); b.name='BOT '+(i+1); botBikes.push(b); }
+        while (botBikes.length > count) botBikes.pop();
+        m.bs.slice(0,count).forEach((r,i)=>applyPackedBike(botBikes[i],r));
+      }
+      tagImmunity = okNum(m.imm) ? m.imm : 0;
+      if (okNum(m.tr)) timeRemaining = m.tr;
+      if (Array.isArray(m.sf) && okNum(m.sf[0]) && okNum(m.sf[1])) { p1.safeTime = m.sf[0]; p2.safeTime = m.sf[1]; }
+    } else if (m.t === 'tag' && gameState === 'playing') {
+      const tg = m.tagger === 1 ? p1 : p2, nw = m.newIt === 1 ? p1 : p2;
+      itPlayerId = nw.id; tagImmunity = 2.5;
+      triggerFlash(1); triggerFlash(2);
+      if (tg === myBike()) { tg.score += 250; tg.boost = Math.min(tg.nitroMax || 100, tg.boost + 40); }
+      showPopup(tg, 'TAGGED! +250 PTS'); showPopup(nw, 'YOU ARE IT! CHASE!');
+    } else if (m.t === 'imp' && gameState === 'playing' && okNum(m.x) && okNum(m.z) && okNum(m.vx) && okNum(m.vz)) {
+      const b = myBike();
+      b.x += m.x; b.z += m.z; b.vx += m.vx; b.vz += m.vz;
+      if (b.grounded) {
+        const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+        b.speed = Math.max(-36, Math.min(getHardSpeedLimit(), b.vx * fx + b.vz * fz));
+        b.vx = fx * b.speed; b.vz = fz * b.speed;
+      }
+    } else if (m.t === 'end' && gameState === 'playing' && Array.isArray(m.sf) && Array.isArray(m.sc)) {
+      if (okNum(m.sf[0]) && okNum(m.sf[1])) { p1.safeTime = m.sf[0]; p2.safeTime = m.sf[1]; }
+      if (okNum(m.sc[0]) && okNum(m.sc[1])) { p1.score = m.sc[0]; p2.score = m.sc[1]; }
+      endGame();
+    }
+  } else if (net.mode === 'host' && m.t === 'p' && gameState === 'playing' && goodBike(m.b)) {
+    net.rt = m.b;
+    if (!net.first) { applyRt(p2); net.first = 1; }
+  }
+}
+function netLost() {
+  if (net.mode === 'local') return;
+  const host = net.mode === 'host';
+  net.conn = null;
+  if (gameState === 'playing') {
+    gameState = 'gameover';
+    $('winner-title').textContent = 'THE OTHER PLAYER LEFT';
+    $('winner-summary').textContent = 'The match ended because the connection was lost.';
+    $('gameover').style.display = 'flex';
+  } else if (host) {
+    $('netStatus').textContent = 'Player 2 left. Waiting for someone to join...'; setMatchButtons(false);
+  } else {
+    netReset();
+    ['wait', 'menu', 'gameover', 'netmenu'].forEach(i => { $(i).style.display = 'none'; });
+    $('hud').style.display = 'none'; $('how').style.display = 'flex';
+  }
+}
+function openRoom(tries) {
+  const code = randCode(), p = new Peer(PRE + code);
+  net.peer = p;
+  p.on('open', () => { $('roomCode').value = code; shareRoom(code); $('netStatus').textContent = 'Waiting for player 2...'; });
+  p.on('connection', c => {
+    if (net.conn && net.conn.open) { c.close(); return; }
+    net.conn = c;
+    const ready = () => { $('netStatus').textContent = 'Player 2 joined. Pick a match length to start!'; setMatchButtons(true); };
+    if (c.open) ready(); else c.on('open', ready);
+    c.on('data', onNet); c.on('close', netLost); c.on('error', () => {});
+  });
+  p.on('error', e => {
+    if (e.type === 'unavailable-id' && tries < 5) { openRoom(tries + 1); return; }
+    $('netStatus').textContent = SERVER_MSG;
+  });
+}
+function hostRoom() {
+  selectedMapId = (document.getElementById('host-map-select')?.value || 'stunt');
+  applyMapPreset(selectedMapId);
+  const input=document.getElementById('onlineBotCount');
+  const n=Number(input?.value ?? 6);onlineBotCount=Math.max(0,Math.min(100,Number.isFinite(n)?Math.floor(n):6));
+  if(input)input.value=String(onlineBotCount);
+  const note=document.getElementById('onlineBotNote');if(note)note.textContent=onlineBotCount+' AI riders will join the host’s race.';
+  netReset(); net.mode = 'host'; net.me = 0;
+  $('netmenu').style.display = 'none'; $('how').style.display = 'none';
+  $('netBox').style.display = 'block'; $('roomCode').value = '...'; $('netStatus').textContent = 'Creating room...';
+  $('netControls').style.display = 'block';
+  $('botPicker').style.display = 'none';
+  document.querySelector('#menu .controls-grid').style.display = 'none';
+  setMatchButtons(false); $('menu').style.display = 'flex';
+  openRoom(0);
+}
+function joinRoom(code) {
+  code = String(code || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) { $('netMsg').textContent = 'Enter the 6-character room code.'; return; }
+  netReset(); net.mode = 'guest'; net.me = 1;
+  $('netMsg').textContent = 'Connecting...';
+  const fail = msg => { netReset(); $('netMsg').textContent = msg; };
+  const p = new Peer(); net.peer = p;
+  p.on('open', () => {
+    const c = p.connect(PRE + code, { reliable: true }); net.conn = c;
+    const to = setTimeout(() => { if (!c.open) fail('No room found with that code. Check it and try again.'); }, 10000);
+    const ok = () => {
+      clearTimeout(to); $('netMsg').textContent = '';
+      $('netmenu').style.display = 'none'; $('how').style.display = 'none';
+      $('wait').style.display = 'flex'; $('waitMsg').textContent = 'Connected! Waiting for the host to start...';
+    };
+    if (c.open) ok(); else c.on('open', ok);
+    c.on('data', onNet); c.on('close', netLost); c.on('error', () => {});
+  });
+  p.on('error', e => fail(e.type === 'peer-unavailable' ? 'No room found with that code. Check it and try again.' : SERVER_MSG));
+}
+window.autoJoin = code => {            // used by the Skyport friends chat "Join game" button
+  $('how').style.display = 'none'; $('netmenu').style.display = 'flex';
+  $('joinCode').value = String(code).toUpperCase().slice(0, 6);
+  joinRoom(code);
+};
+$('kbBtn').addEventListener('click', () => { netReset(); $('how').style.display = 'none'; $('menu').style.display = 'flex'; $('botPicker').style.display = ''; });
+$('sepBtn').addEventListener('click', () => { $('netMsg').textContent = ''; $('how').style.display = 'none'; $('netmenu').style.display = 'flex'; });
+$('netBack').addEventListener('click', () => { netReset(); $('netmenu').style.display = 'none'; $('how').style.display = 'flex'; });
+$('menuBack').addEventListener('click', () => { netReset(); $('how').style.display = 'flex'; });
+$('waitLeave').addEventListener('click', () => { netReset(); $('wait').style.display = 'none'; $('menu').style.display = 'none'; $('gameover').style.display = 'none'; $('hud').style.display = 'none'; $('how').style.display = 'flex'; });
+$('createBtn').addEventListener('click', hostRoom);
+$('onlineBotCount').addEventListener('input',()=>{const n=Math.max(0,Math.min(100,Math.floor(Number($('onlineBotCount').value)||0)));$('onlineBotNote').textContent=n+' AI riders will join the host’s race.';});
+$('joinBtn').addEventListener('click', () => joinRoom($('joinCode').value));
+$('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('joinCode').value); });
+$('joinCode').addEventListener('paste', e => {
+  const t = ((e.clipboardData || window.clipboardData).getData('text') || '').toUpperCase();
+  const m = t.match(/[A-Z0-9]{6}/);
+  if (m) { e.preventDefault(); $('joinCode').value = m[0]; }
+});
+$('botCount').addEventListener('input', () => {
+  const raw = $('botCount').value.trim() === '' ? 0 : Number($('botCount').value);
+  const count = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.floor(raw))) : 0;
+  $('botCountNote').textContent = `${count} AI rider${count === 1 ? '' : 's'} ready (maximum 100 for performance)`;
+});
+$('copyCode').addEventListener('click', () => {
+  const v = $('roomCode').value;
+  const done = ok => { $('netStatus').textContent = ok ? 'Code copied! Send it to your friend.' : 'Select the code and press Ctrl+C.'; };
+  const legacy = () => { try { $('roomCode').select(); done(document.execCommand('copy')); } catch (e) { done(false); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(() => done(true), legacy); else legacy();
+});
+
+let hudT = 0;
+// Main Game Loop
+function loop(timestamp) {
+  // Cap rendering and simulation to 60 updates per second. Skipped RAF callbacks do no game work.
+  if (lastFrameAt && timestamp - lastFrameAt < FRAME_INTERVAL - 0.75) {
+    requestAnimationFrame(loop);
+    return;
+  }
+  const elapsed = lastTimestamp ? (timestamp - lastTimestamp) / 1000 : FRAME_INTERVAL / 1000;
+  const dt = Math.min(0.05, Math.max(0.001, elapsed));
+  lastTimestamp = timestamp;
+  lastFrameAt = timestamp;
+  const timeSec = timestamp * 0.001;
+  fpsN++;
+  if (timestamp - fpsLast >= 500) { document.getElementById('fps').textContent = 'FPS ' + Math.round(fpsN * 1000 / (timestamp - fpsLast)) + '  |  quality ' + Math.round(RES / RES_MAX * 100) + '%'; fpsN = 0; fpsLast = timestamp; }
+  adaptT += dt; adaptF++;
+  if (adaptT >= 1) {
+    const fps = adaptF / adaptT; adaptT = 0; adaptF = 0;
+    let nr = RES;
+    if (fps < 55 && RES > 0.72) nr = Math.max(0.72, RES * 0.90);
+    else if (fps > 59 && RES < RES_MAX) nr = Math.min(RES_MAX, RES * 1.035);
+    if (nr !== RES) { RES = nr; width = canvas.width = Math.floor(window.innerWidth * RES); height = canvas.height = Math.floor(window.innerHeight * RES); }
+  }
+
+  if (gameState === 'playing') {
+    if (net.mode === 'local') {
+      updatePlayer(p1, dt, { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', boost: 'KeyV' });
+      updatePlayer(p2, dt, { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', boost: 'ShiftRight' });
+      const sharedTagger = itPlayerId === 1 ? p1 : itPlayerId === 2 ? p2 : (botBikes.find(r => r.id === itPlayerId) || p1);
+      for (const bot of botBikes) updateBotAI(bot, dt, sharedTagger);
+      updateLocalTagSystem(dt);
+    } else netStep(dt);
+    hudT += dt; if (hudT > 0.1) { hudT = 0; updateHUD(); }
+
+    if (matchDuration > 0) {
+      timeRemaining -= dt;
+      if (timeRemaining <= 0 && net.mode === 'guest') timeRemaining = 0;
+      else if (timeRemaining <= 0) {
+        timeRemaining = 0;
+        updateHUD();
+        endGame();
+      }
+    }
+  } else {
+    // Gentle camera orbit on menu background
+    p1.yaw += 0.25 * dt;
+    p2.yaw -= 0.25 * dt;
+  }
+
+  ctx.clearRect(0, 0, width, height);
+  if (net.mode !== 'local' && (gameState === 'playing' || gameState === 'gameover')) {
+    const me = myBike();
+    renderViewport(me, me === p1 ? p2 : p1, 0, width, height, timeSec);
+  } else {
+    const halfW = width * 0.5;
+    renderViewport(p1, p2, 0, halfW, height, timeSec);
+    renderViewport(p2, p1, halfW, halfW, height, timeSec);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+renderGarage();
+requestAnimationFrame(loop);
+
+refreshGarageFromSkyport();
+</script>
+</body>
+</html>

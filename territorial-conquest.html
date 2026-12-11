@@ -1,0 +1,2600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>
+(function(){
+  'use strict';
+  var seed = {};
+  try { seed = JSON.parse(window.name || '{}') || {}; } catch (_) { seed = {}; }
+  window.__SKYPORT_STARTUP = seed;
+  window.__SKYPORT_GAME_UPGRADES = seed.upgrades || { gameId: '', levels: {}, effects: {} };
+  var pending = Object.create(null), listeners = Object.create(null), nextId = 0;
+  function rpc(method, args) {
+    return new Promise(function(resolve, reject) {
+      var id = 'sp_' + (++nextId) + '_' + Date.now();
+      var timer = setTimeout(function(){ delete pending[id]; reject(new Error('Skyport connection timed out. Reopen the game and try again.')); }, 15000);
+      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      try { window.parent.postMessage({ sp: 'skyport-rpc', id: id, method: method, args: args || [] }, '*'); }
+      catch (e) { clearTimeout(timer); delete pending[id]; reject(e); }
+    });
+  }
+  window.addEventListener('message', function(event){
+    var d = event.data || {};
+    if (d.sp === 'skyport-rpc-result' && pending[d.id]) {
+      var p = pending[d.id]; clearTimeout(p.timer); delete pending[d.id];
+      if (d.ok) p.resolve(d.result); else p.reject(new Error(d.error || 'Skyport request failed.'));
+    } else if (d.sp === 'skyport-rpc-event' && listeners[d.token]) {
+      try { listeners[d.token](d.payload); } catch (_) {}
+    } else if (d.sp === 'skyport-init') {
+      seed = Object.assign(seed, d);
+      window.__SKYPORT_STARTUP = seed;
+      if (d.upgrades) window.__SKYPORT_GAME_UPGRADES = d.upgrades;
+      applySkyportStartup();
+    }
+  });
+  var bridge = {};
+    bridge.getMotorbikeState = function(){ return rpc('getMotorbikeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyMotorbikeUpgrade = function(){ return rpc('buyMotorbikeUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardMotorbikeCoins = function(){ return rpc('awardMotorbikeCoins', Array.prototype.slice.call(arguments)); };
+  bridge.getGokuUpgradeState = function(){ return rpc('getGokuUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyGokuUpgrade = function(){ return rpc('buyGokuUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.getAuraFarmShopState = function(){ return rpc('getAuraFarmShopState', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmMeditationUpgrade = function(){ return rpc('buyAuraFarmMeditationUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmSkin = function(){ return rpc('buyAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.equipAuraFarmSkin = function(){ return rpc('equipAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.saveAuraFarmProgress = function(){ return rpc('saveAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.setAuraFarmAdminMultiplier = function(){ return rpc('setAuraFarmAdminMultiplier', Array.prototype.slice.call(arguments)); };
+  bridge.resetAuraFarmProgress = function(){ return rpc('resetAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.getTerritorialUpgradeState = function(){ return rpc('getTerritorialUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyTerritorialUpgrade = function(){ return rpc('buyTerritorialUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardTerritorialWin = function(){ return rpc('awardTerritorialWin', Array.prototype.slice.call(arguments)); };
+  bridge.submitGameLeaderboardScore = function(){ return rpc('submitGameLeaderboardScore', Array.prototype.slice.call(arguments)); };
+  bridge.send = function(){ return rpc('send', Array.prototype.slice.call(arguments)); };
+  bridge.broadcast = function(){ return rpc('broadcast', Array.prototype.slice.call(arguments)); };
+  bridge.invite = function(){ return rpc('invite', Array.prototype.slice.call(arguments)); };
+
+  bridge.user = function(){ return String(seed.username || 'Player').slice(0,16); };
+  bridge.friends = function(){ return Array.isArray(seed.friends) ? seed.friends : []; };
+  bridge.isAuraFarmAdmin = function(){ return !!seed.isAdmin; };
+  bridge.subscribe = function(fn){
+    if (typeof fn !== 'function') return function(){};
+    var token = 'sub_' + (++nextId) + '_' + Date.now();
+    listeners[token] = fn;
+    rpc('__subscribe', [token]).catch(function(){});
+    return function(){ delete listeners[token]; rpc('__unsubscribe', [token]).catch(function(){}); };
+  };
+  window.SkyportAuraFarmBridge = bridge;
+  function applySkyportStartup(){
+    var n = String(seed.username || '').slice(0,16), code = String(seed.joinCode || '').trim();
+    if (n) { var name = document.getElementById('mp-name'); if (name) name.value = n; }
+    if (!code) return;
+    var tries = 0;
+    (function joinWhenReady(){
+      if (typeof window.autoJoin === 'function') { try { window.autoJoin(code); } catch (_) {} return; }
+      if (document.getElementById('mp-room') && document.getElementById('mp-join')) {
+        var room = document.getElementById('mp-room'), join = document.getElementById('mp-join');
+        room.value = code; join.click(); return;
+      }
+      if (++tries < 60) setTimeout(joinWhenReady, 100);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySkyportStartup, { once: true });
+  else setTimeout(applySkyportStartup, 0);
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Territorial Conquest - Ultimate Map Forge Edition</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0b1120;
+    color: #f3f4f6;
+    font-family: system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+  }
+  #hud {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 10px 18px;
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    z-index: 10;
+  }
+  .stat { display: flex; flex-direction: column; align-items: center; }
+  .stat-label { font-size: 10px; text-transform: uppercase; color: #94a3b8; letter-spacing: 0.05em; }
+  .stat-val { font-size: 17px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+  #controls {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 10px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    backdrop-filter: blur(8px);
+    z-index: 10;
+  }
+  .slider-row { display: flex; align-items: center; gap: 12px; }
+  input[type=range] { width: 240px; accent-color: #3b82f6; cursor: pointer; }
+  button, select {
+    background: #2563eb;
+    color: white;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 13px;
+    transition: background 0.15s;
+  }
+  select {
+    background: #1e293b;
+    border: 1px solid #475569;
+  }
+  button:hover { background: #1d4ed8; }
+  .speed-btn { background: #1e293b; border: 1px solid #475569; padding: 5px 10px; }
+  .speed-btn.active { background: #2563eb; border-color: #3b82f6; }
+  #leaderboard {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12px;
+    min-width: 180px;
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 10;
+  }
+  .lb-title { font-weight: 700; margin-bottom: 6px; color: #94a3b8; text-transform: uppercase; font-size: 11px; }
+  .lb-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 10px; }
+  .lb-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  #minimap-box {
+    position: absolute;
+    bottom: 14px;
+    right: 14px;
+    border: 2px solid #475569;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0f172a;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6);
+    z-index: 10;
+    cursor: pointer;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 17, 32, 0.9);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    z-index: 20;
+    padding: 20px;
+  }
+  #overlay h1 { font-size: 32px; color: #f8fafc; }
+  #overlay p { color: #cbd5e1; max-width: 480px; text-align: center; line-height: 1.5; font-size: 14px; }
+  .setup-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    background: #1e293b;
+    padding: 16px;
+    border-radius: 12px;
+    border: 1px solid #334155;
+    width: 100%;
+    max-width: 440px;
+  }
+  .setup-item { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #94a3b8; }
+  canvas#gameCanvas {
+    cursor: crosshair;
+    background: #0f172a;
+  }
+  #navHint {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: #94a3b8;
+    line-height: 1.5;
+    z-index: 10;
+  }
+
+  :root { color-scheme: dark; }
+  body { background: radial-gradient(ellipse at 50% 0%, #14284a 0%, #070d1a 62%); }
+  #hud, #controls, #leaderboard, #navHint, #minimap-box {
+    backdrop-filter: blur(14px) saturate(145%);
+    box-shadow: 0 12px 35px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  #hud { border-color: rgba(96,165,250,.35); background: rgba(7,16,34,.86); gap: 12px; }
+  #hud button, #controls button, .forge-panel button, #overlay button {
+    background: linear-gradient(135deg,#2563eb,#0ea5e9);
+    border: 1px solid rgba(147,197,253,.38);
+    box-shadow: 0 5px 16px rgba(37,99,235,.22);
+  }
+  #hud button:hover, #controls button:hover, .forge-panel button:hover, #overlay button:hover { filter: brightness(1.16); transform: translateY(-1px); }
+  #hud .stat { min-width: 66px; }
+  .stat-val { text-shadow: 0 0 16px rgba(96,165,250,.35); }
+  #navHint { border-color: rgba(96,165,250,.24); color: #b8c9df; }
+  #leaderboard { border-color: rgba(96,165,250,.25); background: rgba(7,16,34,.86); }
+  #minimap-box { border-color: rgba(96,165,250,.58); }
+  #controls { border-color: rgba(96,165,250,.28); background: rgba(7,16,34,.88); }
+  #overlay { background: radial-gradient(ellipse at 50% 25%,rgba(23,55,100,.94),rgba(4,9,20,.97) 70%); }
+  #overlay h1 { letter-spacing: -.04em; font-size: clamp(25px,4vw,42px); text-shadow: 0 0 28px rgba(56,189,248,.32); }
+  #overlay p { max-width: 570px; }
+
+  #overlay .mode-picker {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px;
+    width:min(900px,100%); margin:4px 0 2px;
+  }
+  #overlay .mode-card {
+    min-height:112px; display:flex; flex-direction:column; align-items:flex-start;
+    justify-content:center; gap:6px; text-align:left; padding:16px;
+    background:linear-gradient(150deg,rgba(20,52,88,.96),rgba(10,23,43,.96));
+    border:1px solid rgba(125,180,235,.25); border-radius:14px;
+    box-shadow:0 10px 24px rgba(0,0,0,.22); white-space:normal;
+  }
+  #overlay .mode-card .mode-icon {font-size:26px;line-height:1.1}
+  #overlay .mode-card strong {font-size:16px;letter-spacing:.01em}
+  #overlay .mode-card small {font-size:11px;color:#b7c9dc;font-weight:500;line-height:1.35}
+  #overlay .mode-card em {font-size:10px;font-style:normal;color:#fbbf24;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  #overlay .mode-card.selected {border-color:#38bdf8;background:linear-gradient(150deg,rgba(18,72,112,.98),rgba(8,32,58,.98));box-shadow:0 0 0 2px rgba(56,189,248,.18),0 12px 30px rgba(0,0,0,.28)}
+  #gameModeInfo {width:min(760px,100%);color:#d7e8f8;font-size:13px;text-align:center;line-height:1.5}
+  #stagePanel {
+    width:min(760px,100%);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:center;
+    padding:12px 16px;border-radius:12px;background:rgba(10,30,54,.88);
+    border:1px solid rgba(56,189,248,.3);box-shadow:0 10px 25px rgba(0,0,0,.2);
+  }
+  #stagePanel strong {color:#fbbf24;font-size:18px}
+  #stagePanel span {font-size:12px;color:#d4e5f5}
+  #stagePanel .stage-sub {width:100%;text-align:center;color:#9fb7cf;font-size:11px}
+  #multiplayerPanel {
+    width:min(760px,100%);padding:14px 16px;border-radius:14px;
+    background:linear-gradient(145deg,rgba(8,30,52,.97),rgba(7,18,35,.97));
+    border:1px solid rgba(56,189,248,.42);box-shadow:0 12px 30px rgba(0,0,0,.28);
+    display:flex;flex-direction:column;gap:12px;text-align:left;
+  }
+  #multiplayerPanel h3 {font-size:16px;color:#e6f6ff}
+  #multiplayerPanel p {font-size:12px;color:#a9c1d8;line-height:1.45;margin:0}
+  .tc-lobby-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tc-lobby-card {min-width:0;padding:10px 12px;border:1px solid rgba(125,180,235,.2);border-radius:10px;background:rgba(255,255,255,.035)}
+  .tc-lobby-card label {display:block;color:#bcd1e5;font-size:11px;margin-bottom:6px;font-weight:700}
+  .tc-lobby-card input,.tc-lobby-card select {width:100%;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid #38536c;background:#101f34;color:#eff8ff;font:inherit}
+  .tc-lobby-actions {display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .tc-lobby-actions button {padding:9px 13px;border-radius:8px;background:#1766a6;color:#fff;border:1px solid #4aa9ed;font-weight:750;cursor:pointer}
+  .tc-lobby-actions button.secondary {background:#172b43;border-color:#49617b}
+  .tc-lobby-actions button:disabled {opacity:.48;cursor:not-allowed}
+  #tcNetworkStatus {padding:9px 11px;border-radius:9px;background:rgba(2,12,25,.55);border:1px solid rgba(125,180,235,.2);font-size:12px;color:#d8edff;line-height:1.45}
+  #tcLobbyParticipants {font-size:12px;color:#c2d7eb;line-height:1.6;overflow-wrap:anywhere}
+  #tcRoomCode {font-weight:900;letter-spacing:.18em;text-transform:uppercase;text-align:center;font-size:18px}
+  .tc-lobby-foot {font-size:10px!important;color:#8ea8c3!important}
+  @media(max-width:700px){.tc-lobby-grid{grid-template-columns:1fr}}
+  @media(max-width:700px){
+    #overlay .mode-picker {grid-template-columns:1fr;max-width:440px}
+    #overlay .mode-card {min-height:82px;display:grid;grid-template-columns:36px 1fr;align-items:center;column-gap:10px}
+    #overlay .mode-card .mode-icon {grid-row:span 3}
+  }
+
+  /* Compact Conquest menu: keep the room actions visible on Chromebook and small screens. */
+  #overlay {
+    justify-content: flex-start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 14px 18px;
+    gap: 9px;
+  }
+  #overlay h1 { font-size: clamp(22px, 3.2vw, 32px); margin-top: 2px; }
+  #overlay > p { font-size: 12px; line-height: 1.35; max-width: 510px; }
+  #overlay .mode-picker { width: min(680px, 100%); gap: 8px; margin: 1px 0; }
+  #overlay .mode-card { min-height: 76px; padding: 9px 11px; gap: 4px; border-radius: 11px; }
+  #overlay .mode-card .mode-icon { font-size: 21px; }
+  #overlay .mode-card strong { font-size: 14px; }
+  #overlay .mode-card small { font-size: 10px; }
+  #overlay .mode-card em { font-size: 9px; }
+  #gameModeInfo { width: min(620px, 100%); font-size: 11px; line-height: 1.35; }
+  #multiplayerPanel {
+    width: min(590px, 100%);
+    max-height: min(54vh, 430px);
+    overflow-y: auto;
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 12px;
+  }
+  #multiplayerPanel h3 { font-size: 14px; }
+  #multiplayerPanel p { font-size: 10px; line-height: 1.3; }
+  .tc-lobby-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+  .tc-lobby-card { padding: 7px 8px; border-radius: 8px; }
+  .tc-lobby-card label { font-size: 10px; margin-bottom: 4px; }
+  .tc-lobby-card input, .tc-lobby-card select { padding: 6px 8px; font-size: 11px; }
+  .tc-lobby-card p { margin-top: 4px; }
+  .tc-lobby-actions { gap: 6px; }
+  .tc-lobby-actions button { padding: 7px 9px; font-size: 11px; }
+  #tcNetworkStatus { padding: 7px 9px; font-size: 11px; }
+  .tc-lobby-foot { display: none; }
+  @media(max-height:700px) {
+    #overlay { gap: 6px; padding-top: 7px; }
+    #overlay > p { display: none; }
+    #overlay .mode-card { min-height: 62px; }
+    #multiplayerPanel { max-height: 57vh; }
+  }
+  @media(max-width:700px) {
+    .tc-lobby-grid { grid-template-columns: 1fr 1fr; }
+    #overlay .mode-picker { grid-template-columns: 1fr; max-width: 430px; }
+    #overlay .mode-card { min-height: 52px; display: grid; grid-template-columns: 28px 1fr; align-items: center; column-gap: 8px; }
+    #overlay .mode-card .mode-icon { grid-row: span 3; }
+  }
+  @media(max-width:430px) {
+    .tc-lobby-grid { grid-template-columns: 1fr; }
+    .tc-lobby-actions button { flex: 1 1 42%; }
+  }
+
+  .setup-grid { background: rgba(13,28,52,.9); border-color: rgba(96,165,250,.25); box-shadow: 0 18px 45px rgba(0,0,0,.28); }
+  select, input[type=text] { outline: none; }
+  select:focus, input[type=text]:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,.14); }
+  #toast {
+    position: absolute; z-index: 40; top: 82px; left: 50%; transform: translateX(-50%) translateY(-8px);
+    padding: 10px 16px; border-radius: 999px; color: #eaf6ff; font-size: 12px; font-weight: 800;
+    letter-spacing: .04em; background: rgba(8,22,43,.92); border: 1px solid rgba(56,189,248,.55);
+    box-shadow: 0 8px 28px rgba(0,0,0,.4), 0 0 24px rgba(14,165,233,.15);
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #pauseShade {
+    display:none; position:absolute; inset:0; z-index:8; pointer-events:none;
+    align-items:center; justify-content:center; font-size:clamp(28px,5vw,54px); font-weight:900;
+    letter-spacing:.16em; color:rgba(226,242,255,.75); text-shadow:0 0 30px #38bdf8;
+    background:rgba(2,8,23,.16);
+  }
+  #pauseShade.visible { display:flex; }
+  .modal {
+    display:none; position:absolute; inset:0; z-index:35; align-items:center; justify-content:center;
+    padding:16px; background:rgba(2,8,23,.88); backdrop-filter:blur(12px);
+  }
+  .forge-panel {
+    width:min(980px,100%); max-height:94vh; overflow:auto; padding:20px;
+    border-radius:20px; background:linear-gradient(145deg,#10213b,#071426 72%);
+    border:1px solid rgba(96,165,250,.35); box-shadow:0 25px 80px rgba(0,0,0,.65);
+  }
+  .forge-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .forge-head h2 { font-size:24px; letter-spacing:-.03em; }
+  .forge-head p { color:#9fb3cc; font-size:12px; margin-top:4px; line-height:1.5; }
+  #editorCanvas {
+    display:block; width:100%; max-height:52vh; object-fit:contain; aspect-ratio:3/2;
+    background:#08223b; border:1px solid rgba(125,211,252,.3); border-radius:12px; cursor:crosshair;
+    image-rendering:pixelated; touch-action:none;
+  }
+  .forge-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0; }
+  .forge-toolbar .tool-active { background:linear-gradient(135deg,#0f766e,#06b6d4)!important; border-color:#67e8f9!important; }
+  .forge-toolbar label { display:flex; align-items:center; gap:7px; color:#b7c8dc; font-size:12px; }
+  .forge-toolbar input[type=range] { width:110px; }
+  .forge-toolbar input[type=text] { width:min(220px,55vw); padding:8px 10px; border-radius:8px; color:#fff; background:#0b1b31; border:1px solid #36516f; }
+  .forge-footer { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+  .forge-footer .left, .forge-footer .right { display:flex; flex-wrap:wrap; gap:8px; }
+  .secondary-btn { background:#172b45!important; border-color:#3b5878!important; box-shadow:none!important; }
+  .danger-btn { background:linear-gradient(135deg,#991b1b,#dc2626)!important; }
+  .tiny-note { color:#8ca4c0; font-size:11px; }
+  .upgrade-shop-panel { width:min(820px,100%); }
+  .upgrade-wallet-line { margin-top:10px; padding:9px 12px; border-radius:10px; display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; color:#d8eaff; background:rgba(5,14,30,.72); border:1px solid rgba(250,204,21,.22); font-size:13px; }
+  .upgrade-wallet-line strong { color:#fde68a; font-size:16px; }
+  #upgradeWalletSource { color:#8faac7; font-size:10px; }
+  .upgrade-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:16px 0 12px; }
+  .upgrade-card { padding:17px; border-radius:15px; background:linear-gradient(155deg,rgba(22,48,78,.95),rgba(8,20,38,.96)); border:1px solid rgba(96,165,250,.30); box-shadow:inset 0 1px rgba(255,255,255,.05),0 12px 28px rgba(0,0,0,.2); }
+  .upgrade-card.income-card { border-color:rgba(45,212,191,.32); }
+  .upgrade-icon { font-size:27px; margin-bottom:7px; }
+  .upgrade-card h3 { font-size:17px; margin-bottom:7px; color:#eff7ff; }
+  .upgrade-desc { color:#9fb3cc; font-size:12px; line-height:1.5; min-height:56px; }
+  .upgrade-level-line,.upgrade-stat { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12px; color:#a9bdd4; margin-top:12px; }
+  .upgrade-level-line strong,.upgrade-stat strong { color:#e6f3ff; font-variant-numeric:tabular-nums; text-align:right; }
+  .upgrade-meter { height:7px; border-radius:99px; overflow:hidden; background:#081426; border:1px solid rgba(148,163,184,.15); margin-top:7px; }
+  .upgrade-meter span { display:block; width:0; height:100%; border-radius:99px; background:linear-gradient(90deg,#2563eb,#38bdf8); transition:width .2s; }
+  .income-card .upgrade-meter span { background:linear-gradient(90deg,#0f766e,#2dd4bf); }
+  .upgrade-card button { width:100%; margin-top:15px; padding:10px 12px; }
+  .upgrade-card button:disabled { opacity:.48; cursor:not-allowed; filter:grayscale(.5); transform:none!important; }
+  .upgrade-message { min-height:20px; margin:8px 0 10px; color:#a8c4df; font-size:12px; line-height:1.45; }
+  .upgrade-message.error { color:#fda4af; }
+  .upgrade-message.success { color:#86efac; }
+  @media (max-width: 600px) { .upgrade-grid { grid-template-columns:1fr; } .upgrade-desc { min-height:0; } .upgrade-shop-panel { padding:14px; } }
+  @media (max-width: 900px) {
+    #hud { top:6px; gap:5px; padding:7px; flex-wrap:wrap; justify-content:center; max-width:calc(100vw - 14px); }
+    #hud .stat { min-width:48px; }
+    .stat-label { font-size:8px; }
+    .stat-val { font-size:13px; }
+    #hud button { padding:6px 8px; font-size:11px; }
+    #navHint { top:auto; bottom:92px; left:8px; font-size:9px; padding:6px 8px; }
+    #leaderboard { top:auto; right:8px; bottom:90px; min-width:132px; max-width:155px; max-height:135px; padding:7px; font-size:10px; }
+    #minimap-box { width:150px; height:100px; bottom:8px; right:8px; }
+    #minimapCanvas { width:146px; height:96px; }
+    #controls { left:8px; right:166px; bottom:8px; transform:none; padding:8px; }
+    input[type=range] { width:100px; }
+    #controls span:last-child { display:none; }
+    #overlay { overflow:auto; justify-content:flex-start; padding-top:8vh; }
+    .setup-grid { grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width: 520px) {
+    #leaderboard { display:none; }
+    #controls { right:8px; bottom:116px; }
+    #minimap-box { bottom:8px; left:50%; right:auto; transform:translateX(-50%); }
+    #navHint { display:none; }
+    .setup-grid { grid-template-columns:1fr; }
+    .forge-panel { padding:12px; }
+  }
+
+</style>
+
+<style id="skyport-motion-polish">
+@keyframes skyportSoftEnter{from{opacity:.0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skyportGlowBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
+button{transition:transform .14s ease,filter .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975)}
+#menu,#overlay,#screen,#startScreen,#titleScreen,#setupScreen{animation:skyportSoftEnter .35s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div id="navHint">
+  <strong>Controls:</strong><br>
+  • Left-Click: Spawn / Attack / Send Boat<br>
+  • Right-Drag or WASD/Arrows: Pan Map<br>
+  • Mouse Wheel: Zoom In / Out<br>
+  • Minimap Click: Jump Camera
+</div>
+
+<div id="hud">
+  <div class="stat"><span class="stat-label">Soldiers</span><span class="stat-val" id="troopsVal">10,000</span></div>
+  <div class="stat"><span class="stat-label">Territory</span><span class="stat-val" id="landVal">0.0%</span></div>
+  <div class="stat"><span class="stat-label">Income</span><span class="stat-val" id="incomeVal">+0</span></div>
+  <div class="stat" id="alliesStat" style="display:none"><span class="stat-label">AI Allies</span><span class="stat-val" id="alliesVal">3</span></div>
+  <div style="display:flex;gap:4px;">
+    <button class="speed-btn active" id="spd1" onclick="setSpeed(1)">1x</button>
+    <button class="speed-btn" id="spd2" onclick="setSpeed(2)">2x</button>
+    <button class="speed-btn" id="spd3" onclick="setSpeed(3)">3x</button>
+  </div>
+  <button onclick="openSetup()">New Map</button>
+  <button id="pauseBtn" class="speed-btn" onclick="togglePause()">Ⅱ Pause</button>
+  <button id="upgradeShopBtn" onclick="openUpgradeShop()">✦ Upgrades</button>
+</div>
+
+<div id="leaderboard"></div>
+<div id="toast"></div>
+<div id="pauseShade">PAUSED</div>
+
+<div id="minimap-box">
+  <canvas id="minimapCanvas" width="210" height="140"></canvas>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="controls">
+  <div class="slider-row">
+    <span style="font-size:13px;color:#94a3b8;">Attack Commit:</span>
+    <input type="range" id="pctSlider" min="5" max="100" value="35">
+    <span id="pctLabel" style="font-weight:700;width:42px;">35%</span>
+  </div>
+  <span style="font-size:11px;color:#94a3b8;">Click disconnected islands across water to launch naval transport boats!</span>
+</div>
+
+<div id="overlay">
+  <h1>Territorial Conquest</h1>
+  <p>Choose how you want to conquer the world. Build an empire, defend your borders and take over every rival nation.</p>
+  <div class="mode-picker" id="modePicker">
+    <button type="button" class="mode-card" id="modeMultiplayerBtn" onclick="selectGameMode('multiplayer')">
+      <span class="mode-icon">🌐</span><strong>Multiplayer</strong><small>Battle friends online</small><em>Co-op · Room codes</em>
+    </button>
+    <button type="button" class="mode-card" id="modeBotsBtn" onclick="selectGameMode('bots')">
+      <span class="mode-icon">⚔️</span><strong>Bot Battles</strong><small>Quick conquest against AI rivals</small><em>Play now</em>
+    </button>
+    <button type="button" class="mode-card" id="modeStagesBtn" onclick="selectGameMode('stages')">
+      <span class="mode-icon">🏆</span><strong>Stages</strong><small>Beat each level as rivals grow stronger</small><em>Progressive challenge</em>
+    </button>
+  </div>
+  <div id="gameModeInfo">Play solo against bots, conquer progressively harder Stages, or create a co-op room and invite friends.</div>
+  <div id="multiplayerPanel" style="display:none" role="region" aria-label="Co-op multiplayer lobby">
+    <h3>🌐 Co-op Multiplayer Lobby</h3>
+    <p>Team up in one shared empire. Choose 1–10 AI ally squads, create a room code, then invite as many Skyport friends as your connection and device can handle.</p>
+    <div class="tc-lobby-grid">
+      <div class="tc-lobby-card">
+        <label for="allyBotCount">AI teammates joining your alliance</label>
+        <input id="allyBotCount" type="range" min="1" max="10" value="3" step="1">
+        <p><strong id="allyBotCountLabel">3 AI teammates</strong> will help expand your territory and launch extra attacks.</p>
+      </div>
+      <div class="tc-lobby-card">
+        <label for="tcRoomCode">Your room code</label>
+        <input id="tcRoomCode" type="text" value="------" readonly spellcheck="false" aria-label="Room code">
+        <p>Share this code with friends, or use Skyport's Invite Friend button above the game.</p>
+      </div>
+      <div class="tc-lobby-card">
+        <label for="tcJoinCode">Join a friend's room</label>
+        <input id="tcJoinCode" type="text" maxlength="6" placeholder="ENTER 6-LETTER CODE" autocomplete="off" spellcheck="false">
+        <p>Joining a room makes you a co-commander of the host's empire.</p>
+      </div>
+      <div class="tc-lobby-card">
+        <label>Players in this lobby</label>
+        <div id="tcLobbyParticipants">No room created yet.</div>
+      </div>
+    </div>
+    <div class="tc-lobby-actions">
+      <button type="button" id="tcCreateRoomBtn">＋ Create Room</button>
+      <button type="button" id="tcJoinRoomBtn" class="secondary">Join With Code</button>
+      <button type="button" id="tcCopyRoomBtn" class="secondary" disabled>Copy Room Code</button>
+      <button type="button" id="tcLeaveRoomBtn" class="secondary" disabled>Leave Room</button>
+      <button type="button" id="tcStartMatchBtn" disabled>Start Co-op Battle</button>
+    </div>
+    <div id="tcNetworkStatus" role="status" aria-live="polite">Create a room to host, or enter a friend's code to join.</div>
+    <p class="tc-lobby-foot">There is no fixed player-count cap in the lobby code. The number of friends who can stay connected at once depends on the PeerJS network, host device and internet connection. Only share your room code with people you trust.</p>
+  </div>
+  <div id="stagePanel" style="display:none">
+    <span><strong id="stageNumber">Stage 1</strong></span>
+    <span id="stageDifficulty">Easy rivals</span>
+    <span id="stageBotCount">6 enemy nations</span>
+    <span class="stage-sub" id="stageDescription">Win to unlock the next stage. Your progress is saved in this browser.</span>
+  </div>
+  <div class="setup-grid" id="battleSetupGrid" style="display:none">
+    <div class="setup-item">
+      <label>Map Layout</label>
+      <select id="mapPreset">
+        <option value="archipelago">Mega Archipelago</option>
+        <option value="continents" selected>Twin Supercontinents</option>
+        <option value="pangaea">Massive Pangaea</option>
+        <option value="world">World Islands & Straits</option>
+        <option value="custom">🗺️ Saved Custom Map</option>
+      </select>
+    </div>
+    <div class="setup-item">
+      <label>Map Size</label>
+      <select id="mapSizeSelect">
+        <option value="large">Large (240 × 160)</option>
+        <option value="mega" selected>Mega (300 × 200)</option>
+        <option value="colossal">Colossal (360 × 240)</option>
+      </select>
+    </div>
+    <div class="setup-item">
+      <label>Terrain Theme</label>
+      <select id="visualThemeSelect">
+        <option value="lush" selected>🌿 Lush Kingdoms</option>
+        <option value="desert">🏜️ Golden Desert</option>
+        <option value="arctic">❄️ Frozen Frontier</option>
+        <option value="neon">🌌 Neon World</option>
+      </select>
+    </div>
+    <div class="setup-item">
+      <label>Saved Custom Maps</label>
+      <select id="customMapSelect"><option value="">No saved maps yet</option></select>
+    </div>
+    <div class="setup-item">
+      <label>AI Difficulty</label>
+      <select id="difficultySelect">
+        <option value="easy">Easy</option>
+        <option value="normal" selected>Normal</option>
+        <option value="hard">Hard</option>
+        <option value="insane">Insane</option>
+      </select>
+    </div>
+    <div class="setup-item">
+      <label>AI Opponents</label>
+      <select id="botCountSelect">
+        <option value="6">6 Rivals</option>
+        <option value="8">8 Rivals</option>
+        <option value="10" selected>10 Rivals</option>
+        <option value="12">12 Rivals</option>
+        <option value="14">14 Rivals</option>
+      </select>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+    <button id="continueBtn" onclick="closeSetup()" class="secondary-btn" style="display:none;font-size:14px;padding:12px 18px;">↩ Continue Battle</button>
+    <button onclick="openMapForge()" class="secondary-btn" style="font-size:14px;padding:12px 18px;">🗺️ Map Forge</button>
+    <button onclick="openUpgradeShop()" class="secondary-btn" style="font-size:14px;padding:12px 18px;">✦ Upgrade Hall</button>
+    <button id="startGameBtn" onclick="startGame()" style="display:none;font-size:16px;padding:12px 32px;">Start Bot Battle</button>
+  </div>
+</div>
+<div id="upgradeShop" class="modal" role="dialog" aria-modal="true" aria-labelledby="upgradeShopTitle">
+  <div class="forge-panel upgrade-shop-panel">
+    <div class="forge-head">
+      <div>
+        <h2 id="upgradeShopTitle">✦ Imperial Upgrade Hall</h2>
+        <p>Spend your real Skyport Coins. Your upgrades save to your Skyport account and follow you into future battles.</p>
+        <div class="upgrade-wallet-line">Skyport balance: <strong id="upgradeCoinBalance">Loading…</strong> ✦ <span id="upgradeWalletSource"></span></div>
+      </div>
+      <button class="secondary-btn" onclick="closeUpgradeShop()">✕ Close</button>
+    </div>
+    <div class="upgrade-grid">
+      <section class="upgrade-card">
+        <div class="upgrade-icon">🛡️</div>
+        <h3>Base Soldier Training</h3>
+        <p class="upgrade-desc">Permanently increase the soldiers you start every new conquest with. Each level adds 2,500 starting soldiers.</p>
+        <div class="upgrade-level-line"><span>Upgrade level</span><strong id="soldierUpgradeLevel">0 / 20</strong></div>
+        <div class="upgrade-meter"><span id="soldierUpgradeMeter"></span></div>
+        <div class="upgrade-stat"><span>Next starting army</span><strong id="soldierUpgradeValue">10,000 soldiers</strong></div>
+        <div class="upgrade-stat"><span>Next cost</span><strong id="soldierUpgradeCost">1,000 ✦</strong></div>
+        <button id="buySoldierUpgrade" onclick="buyTerritorialUpgrade('soldiers')">Upgrade Soldiers</button>
+      </section>
+      <section class="upgrade-card income-card">
+        <div class="upgrade-icon">⚡</div>
+        <h3>Income Tick Multiplier</h3>
+        <p class="upgrade-desc">Multiply the soldiers gained every economy tick. Increase through 2×, 4×, 8× and beyond, up to 200×.</p>
+        <div class="upgrade-level-line"><span>Upgrade level</span><strong id="incomeUpgradeLevel">0 / 8</strong></div>
+        <div class="upgrade-meter"><span id="incomeUpgradeMeter"></span></div>
+        <div class="upgrade-stat"><span>Current multiplier</span><strong id="incomeUpgradeValue">1×</strong></div>
+        <div class="upgrade-stat"><span>Next cost</span><strong id="incomeUpgradeCost">500 ✦</strong></div>
+        <button id="buyIncomeUpgrade" onclick="buyTerritorialUpgrade('income')">Upgrade Income</button>
+      </section>
+    </div>
+    <p id="upgradeShopMessage" class="upgrade-message" role="status" aria-live="polite">Connecting to your Skyport wallet…</p>
+    <div class="tiny-note">Upgrades are account-wide. Base Soldier Training also adds the increase to your current reserve when you are already in a battle. Income multiplier affects your army only; AI rivals are unchanged.</div>
+  </div>
+</div>
+
+<div id="mapForge" class="modal">
+  <div class="forge-panel">
+    <div class="forge-head">
+      <div>
+        <h2>🗺️ Map Forge</h2>
+        <p>Build your own battlefield. Paint land and ocean, make islands, then save it to your custom map library.</p>
+      </div>
+      <button class="secondary-btn" onclick="closeMapForge()">✕ Close</button>
+    </div>
+    <canvas id="editorCanvas" width="720" height="480"></canvas>
+    <div class="forge-toolbar">
+      <button id="landTool" class="tool-active" onclick="setEditorTool(1)">🌱 Paint Land</button>
+      <button id="waterTool" class="secondary-btn" onclick="setEditorTool(0)">🌊 Paint Water</button>
+      <label>Brush <input id="brushSize" type="range" min="1" max="14" value="4"><b id="brushLabel">4</b></label>
+      <button class="secondary-btn" onclick="editorPreset('islands')">Island Chain</button>
+      <button class="secondary-btn" onclick="editorPreset('twin')">Twin Continents</button>
+      <button class="secondary-btn" onclick="editorPreset('ring')">Ring Island</button>
+      <button class="secondary-btn" onclick="editorPreset('random')">✨ Random</button>
+      <button class="secondary-btn" onclick="editorPreset('clear')">Clear</button>
+    </div>
+    <div class="forge-footer">
+      <div class="left">
+        <input id="customMapName" type="text" maxlength="28" placeholder="Name your map..." aria-label="Custom map name">
+        <button class="secondary-btn" onclick="deleteSelectedCustomMap()">Delete Selected</button>
+      </div>
+      <div class="right">
+        <button class="secondary-btn" onclick="saveCustomMap(false)">Save Map</button>
+        <button onclick="saveCustomMap(true)">Save &amp; Play ▶</button>
+      </div>
+    </div>
+    <div class="tiny-note" style="margin-top:10px;">Tip: Paint connected land for normal expansion. Separate islands can be reached with naval transports. Custom maps are saved in this browser.</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+let COLS = 300;
+let ROWS = 200;
+const BASE_CELL = 6;
+
+let grid = new Int16Array(COLS * ROWS);
+let terrainGrid = new Uint8Array(COLS * ROWS);
+let captureEffects = [];
+let paused = false;
+let players = [];
+let activeAttacks = [];
+let boats = [];
+let roamingSoldiers = [];
+
+let gameStarted = false;
+let playerSpawned = false;
+let gameOver = false;
+let territorialMatchRewardKey = '';
+let territorialRewardRequested = false;
+let territorialGameMode = 'bots';
+let territorialMatchMode = 'bots';
+let territorialModeChosen = false;
+let territorialAllyBotCount = 3;
+const TC_ROOM_PREFIX = 'skyport-tc-';
+const TC_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const tcNetwork = {
+  mode:'off', peer:null, code:'', host:false, started:false, hostConn:null,
+  conns:new Map(), members:new Map(), pending:new Map(), lastSync:0,
+  matchId:'', joinName:'Player', connectTimer:0, retrying:false, creating:false
+};
+let territorialStage = (function(){ try { return Math.max(1, Math.min(9999, Math.floor(Number(localStorage.getItem('skyport_territorial_stage') || 1) || 1))); } catch(e) { return 1; } })();
+let tickCount = 0;
+let gameSpeed = 1;
+let difficulty = 'normal';
+let mapTheme = 'lush';
+const TERRITORIAL_MAX_SOLDIER_LEVEL = Number.MAX_SAFE_INTEGER - 1;
+const TERRITORIAL_INCOME_MULTIPLIERS = null;
+let territorialUpgradeState = { balance: 0, soldierLevel: 0, incomeLevel: 0, baseSoldiers: 10000, incomeMultiplier: 1, source: 'unavailable' };
+let upgradeShopWasPaused = false;
+let upgradeShopBusy = false;
+function territorialUpgradeCost(type, level) {
+  const raw = type === 'soldiers' ? 1000 * Math.pow(1.55, level) : 500 * Math.pow(1.8, level); return !Number.isFinite(raw) || raw >= Number.MAX_SAFE_INTEGER ? Number.MAX_SAFE_INTEGER : Math.max(1, Math.ceil(raw));
+}
+const TERRAIN_PALETTES = {
+  lush:   { ocean:'#09243a', shore:'#284d52', land:['#789d65','#467a5d','#77818a','#c5ad72'] },
+  desert: { ocean:'#14334b', shore:'#6e6048', land:['#c49a5e','#8f9b60','#827064','#e2c17e'] },
+  arctic: { ocean:'#102d4a', shore:'#52798d', land:['#b4d1d5','#719b9e','#e4edf0','#c8dce8'] },
+  neon:   { ocean:'#120e35', shore:'#35306d', land:['#5cdbb3','#357d8a','#a47cff','#f5a7c4'] }
+};
+let editorCols = 180, editorRows = 120;
+let editorGrid = new Uint8Array(editorCols * editorRows);
+let editorTool = 1, editorBrush = 4, editorDrawing = false, editingMapId = null;
+let volatileCustomMaps = [];
+
+// Camera state for large map pan & zoom
+let camX = 0;
+let camY = 0;
+let zoom = 1.0;
+let isDragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+const keysPressed = {};
+
+// Procedural stylized soldier emblem sprite
+const soldierSprite = document.createElement('canvas');
+soldierSprite.width = 36;
+soldierSprite.height = 36;
+(function drawSoldierSprite() {
+  const sctx = soldierSprite.getContext('2d');
+  // Shield / body
+  sctx.fillStyle = '#1e3a8a';
+  sctx.beginPath();
+  sctx.arc(18, 22, 10, 0, Math.PI * 2);
+  sctx.fill();
+  sctx.lineWidth = 2;
+  sctx.strokeStyle = '#93c5fd';
+  sctx.stroke();
+  // Helmet / Head
+  sctx.fillStyle = '#fde68a';
+  sctx.beginPath();
+  sctx.arc(18, 12, 6.5, 0, Math.PI * 2);
+  sctx.fill();
+  // Tactical Helmet Visor
+  sctx.fillStyle = '#2563eb';
+  sctx.beginPath();
+  sctx.arc(18, 10.5, 6.8, Math.PI, 0);
+  sctx.fill();
+  sctx.fillStyle = '#38bdf8';
+  sctx.fillRect(14, 10.5, 8, 2.5);
+  // Star crest
+  sctx.fillStyle = '#facc15';
+  sctx.beginPath();
+  sctx.arc(18, 22, 3.5, 0, Math.PI * 2);
+  sctx.fill();
+})();
+
+const BOT_CONFIGS = [
+  { name: 'Crimson Empire', color: '#ef4444' },
+  { name: 'Amber Republic', color: '#f59e0b' },
+  { name: 'Emerald Union',  color: '#10b981' },
+  { name: 'Violet Order',   color: '#8b5cf6' },
+  { name: 'Cyan Syndicate', color: '#06b6d4' },
+  { name: 'Rose Kingdom',   color: '#ec4899' },
+  { name: 'Lime Federation',color: '#84cc16' },
+  { name: 'Orange Dominion',color: '#f97316' },
+  { name: 'Teal Coalition', color: '#14b8a6' },
+  { name: 'Indigo Pact',    color: '#6366f1' },
+  { name: 'Fuchsia Horde',  color: '#d946ef' },
+  { name: 'Gold Dynasty',   color: '#eab308' },
+  { name: 'Coral League',   color: '#fb7185' },
+  { name: 'Sky Alliance',   color: '#38bdf8' }
+];
+
+const slider = document.getElementById('pctSlider');
+const pctLabel = document.getElementById('pctLabel');
+slider.addEventListener('input', () => pctLabel.textContent = slider.value + '%');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  clampCamera();
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function getSkyportUpgradeBridge() {
+  try {
+    if (window.parent && window.parent !== window && window.SkyportAuraFarmBridge) return window.SkyportAuraFarmBridge;
+    if (window.SkyportAuraFarmBridge) return window.SkyportAuraFarmBridge;
+  } catch (e) {}
+  return null;
+}
+function setUpgradeMessage(message, kind) {
+  const el = document.getElementById('upgradeShopMessage');
+  if (!el) return;
+  el.textContent = message || '';
+  el.className = 'upgrade-message' + (kind ? ' ' + kind : '');
+}
+function renderUpgradeShop() {
+  const s = territorialUpgradeState;
+  const soldierLevel = Math.max(0, Math.floor(Number(s.soldierLevel) || 0));
+  const incomeLevel = Math.max(0, Math.floor(Number(s.incomeLevel) || 0));
+  const soldiers = 10000 + soldierLevel * 2500;
+  const multiplier = 1 + incomeLevel * .5;
+  document.getElementById('upgradeCoinBalance').textContent = Math.max(0, Math.floor(Number(s.balance) || 0)).toLocaleString();
+  document.getElementById('upgradeWalletSource').textContent = s.source === 'shared' ? '· synced account wallet' : s.source === 'local' ? '· local account wallet' : '';
+  document.getElementById('soldierUpgradeLevel').textContent = soldierLevel + ' / ∞';
+  document.getElementById('soldierUpgradeMeter').style.width = Math.min(100, soldierLevel * 2) + '%';
+  document.getElementById('soldierUpgradeValue').textContent = soldiers.toLocaleString() + ' soldiers';
+  document.getElementById('incomeUpgradeLevel').textContent = incomeLevel + ' / ∞';
+  document.getElementById('incomeUpgradeMeter').style.width = Math.min(100, incomeLevel * 2) + '%';
+  document.getElementById('incomeUpgradeValue').textContent = multiplier.toLocaleString() + '×';
+  const soldierDone = false;
+  const incomeDone = false;
+  const soldierCost = soldierDone ? null : territorialUpgradeCost('soldiers', soldierLevel);
+  const incomeCost = incomeDone ? null : territorialUpgradeCost('income', incomeLevel);
+  document.getElementById('soldierUpgradeCost').textContent = soldierDone ? 'MAX LEVEL' : soldierCost.toLocaleString() + ' ✦';
+  document.getElementById('incomeUpgradeCost').textContent = incomeDone ? 'MAX LEVEL' : incomeCost.toLocaleString() + ' ✦';
+  const balance = Math.max(0, Math.floor(Number(s.balance) || 0));
+  const soldierBtn = document.getElementById('buySoldierUpgrade');
+  const incomeBtn = document.getElementById('buyIncomeUpgrade');
+  soldierBtn.textContent = soldierDone ? 'MAX SOLDIER LEVEL' : 'Upgrade · ' + soldierCost.toLocaleString() + ' ✦';
+  incomeBtn.textContent = incomeDone ? 'MAXIMUM' : 'Upgrade · ' + incomeCost.toLocaleString() + ' ✦';
+  soldierBtn.disabled = upgradeShopBusy || soldierDone || balance < soldierCost;
+  incomeBtn.disabled = upgradeShopBusy || incomeDone || balance < incomeCost;
+}
+async function refreshTerritorialUpgradeState(showMessage) {
+  const bridge = getSkyportUpgradeBridge();
+  if (!bridge || typeof bridge.getTerritorialUpgradeState !== 'function') {
+    territorialUpgradeState.source = 'unavailable';
+    renderUpgradeShop();
+    if (showMessage) setUpgradeMessage('Open Territorial Conquest from inside Skyport and log in to use the shared coin shop.', 'error');
+    return false;
+  }
+  const state = await bridge.getTerritorialUpgradeState();
+  territorialUpgradeState = {
+    balance: Math.max(0, Math.floor(Number(state.balance) || 0)),
+    soldierLevel: Math.max(0, Math.min(TERRITORIAL_MAX_SOLDIER_LEVEL, Math.floor(Number(state.soldierLevel) || 0))),
+    incomeLevel: Math.max(0, Math.floor(Number(state.incomeLevel) || 0)),
+    baseSoldiers: Math.max(10000, Math.floor(Number(state.baseSoldiers) || 10000)),
+    incomeMultiplier: Math.max(1, Math.max(1, Number(state.incomeMultiplier) || 1)),
+    source: state.source || 'local'
+  };
+  renderUpgradeShop();
+  if (showMessage) setUpgradeMessage('Your Skyport wallet is connected. Purchases save to your account.', 'success');
+  return true;
+}
+function openUpgradeShop() {
+  upgradeShopWasPaused = paused;
+  if (gameStarted && !gameOver) {
+    paused = true;
+    document.getElementById('pauseShade').classList.add('visible');
+    document.getElementById('pauseBtn').textContent = '▶ Resume';
+  }
+  document.getElementById('upgradeShop').style.display = 'flex';
+  setUpgradeMessage('Loading your Skyport Coins and saved upgrade levels…');
+  refreshTerritorialUpgradeState(false).then(function(ok) {
+    if (ok) setUpgradeMessage('Your Skyport wallet is connected. Purchases save to your account.', 'success');
+    else setUpgradeMessage('Open this game inside Skyport and log in to use the shared coin shop.', 'error');
+  }).catch(function(err) { setUpgradeMessage(err && err.message ? err.message : 'Could not load your Skyport wallet.', 'error'); });
+}
+function closeUpgradeShop() {
+  document.getElementById('upgradeShop').style.display = 'none';
+  paused = upgradeShopWasPaused;
+  document.getElementById('pauseShade').classList.toggle('visible', paused);
+  document.getElementById('pauseBtn').textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
+}
+async function buyTerritorialUpgrade(type) {
+  if (upgradeShopBusy) return;
+  const bridge = getSkyportUpgradeBridge();
+  if (!bridge || typeof bridge.buyTerritorialUpgrade !== 'function') {
+    setUpgradeMessage('The shared Skyport coin shop is available when this game is opened from Skyport.', 'error');
+    return;
+  }
+  upgradeShopBusy = true;
+  renderUpgradeShop();
+  try {
+    const before = territorialUpgradeState.baseSoldiers;
+    const result = await bridge.buyTerritorialUpgrade(type);
+    await refreshTerritorialUpgradeState(false);
+    if (type === 'soldiers' && gameStarted && playerSpawned && players[0] && players[0].alive) {
+      const bonus = Math.max(0, territorialUpgradeState.baseSoldiers - before);
+      players[0].troops += bonus;
+      document.getElementById('troopsVal').textContent = Math.floor(players[0].troops).toLocaleString();
+    }
+    const label = type === 'soldiers' ? 'Base Soldier Training' : 'Income Tick Multiplier';
+    setUpgradeMessage(label + ' upgraded! Paid ' + Number(result.cost || 0).toLocaleString() + ' Skyport Coins. New balance: ' + Number(result.balance || 0).toLocaleString() + ' ✦.', 'success');
+  } catch (err) {
+    setUpgradeMessage(err && err.message ? err.message : 'Purchase failed. Your coins were not changed.', 'error');
+  } finally {
+    upgradeShopBusy = false;
+    renderUpgradeShop();
+  }
+}
+
+function setSpeed(s) {
+  gameSpeed = s;
+  [1, 2, 3].forEach(n => {
+    document.getElementById('spd' + n).classList.toggle('active', n === s);
+  });
+}
+
+function idx(x, y) { return y * COLS + x; }
+function palette() { return TERRAIN_PALETTES[mapTheme] || TERRAIN_PALETTES.lush; }
+function showToast(message) {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('visible');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => el.classList.remove('visible'), 1700);
+}
+function togglePause() {
+  if (!gameStarted || gameOver) return;
+  if (tcNetwork.mode === 'guest') { showToast('The room host controls pausing for everyone.'); return; }
+  paused = !paused;
+  document.getElementById('pauseBtn').textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
+  document.getElementById('pauseShade').classList.toggle('visible', paused);
+  showToast(paused ? 'GAME PAUSED' : 'BACK TO THE BATTLE');
+}
+
+function clampCamera() {
+  const worldW = COLS * BASE_CELL * zoom;
+  const worldH = ROWS * BASE_CELL * zoom;
+  if (worldW <= canvas.width) {
+    camX = (worldW - canvas.width) / 2;
+  } else {
+    camX = Math.max(-80, Math.min(worldW - canvas.width + 80, camX));
+  }
+  if (worldH <= canvas.height) {
+    camY = (worldH - canvas.height) / 2;
+  } else {
+    camY = Math.max(-80, Math.min(worldH - canvas.height + 80, camY));
+  }
+}
+
+function centerCameraOnWorld() {
+  const worldW = COLS * BASE_CELL;
+  const worldH = ROWS * BASE_CELL;
+  zoom = Math.max(0.55, Math.min(canvas.width / (worldW * 0.85), canvas.height / (worldH * 0.85)));
+  camX = (worldW * zoom - canvas.width) / 2;
+  camY = (worldH * zoom - canvas.height) / 2;
+  clampCamera();
+}
+
+function screenToGrid(sx, sy) {
+  const gx = Math.floor((sx + camX) / (BASE_CELL * zoom));
+  const gy = Math.floor((sy + camY) / (BASE_CELL * zoom));
+  return { gx, gy };
+}
+
+function generateMap() {
+  mapTheme = document.getElementById('visualThemeSelect')?.value || 'lush';
+  const selectedCustomId = document.getElementById('customMapSelect')?.value || '';
+  let preset = document.getElementById('mapPreset').value;
+  if (preset === 'custom') {
+    const saved = getCustomMaps().find(m => m.id === (selectedCustomId || preset));
+    if (saved && Array.isArray(saved.land)) {
+      COLS = saved.cols || editorCols;
+      ROWS = saved.rows || editorRows;
+      grid = new Int16Array(COLS * ROWS);
+      terrainGrid = new Uint8Array(COLS * ROWS);
+      for (let i = 0; i < grid.length; i++) {
+        grid[i] = saved.land[i] ? 0 : -1;
+        terrainGrid[i] = saved.land[i] ? Math.floor(Math.random() * 4) : 0;
+      }
+      centerCameraOnWorld();
+      showToast('CUSTOM MAP LOADED: ' + saved.name.toUpperCase());
+      return;
+    }
+    document.getElementById('mapPreset').value = 'continents';
+    preset = 'continents';
+    showToast('Choose a saved map first — loaded Twin Supercontinents instead');
+  }
+  const sizePreset = document.getElementById('mapSizeSelect').value;
+  if (sizePreset === 'large') { COLS = 240; ROWS = 160; }
+  else if (sizePreset === 'colossal') { COLS = 360; ROWS = 240; }
+  else { COLS = 300; ROWS = 200; }
+
+  grid = new Int16Array(COLS * ROWS);
+  terrainGrid = new Uint8Array(COLS * ROWS);
+  const blobs = [];
+
+  if (preset === 'archipelago') {
+    for (let i = 0; i < 55; i++) {
+      blobs.push({
+        x: 18 + Math.random() * (COLS - 36),
+        y: 16 + Math.random() * (ROWS - 32),
+        r: 12 + Math.random() * 20
+      });
+    }
+  } else if (preset === 'continents') {
+    for (let i = 0; i < 34; i++) {
+      const leftSide = i % 2 === 0;
+      blobs.push({
+        x: leftSide ? (22 + Math.random() * (COLS * 0.36)) : (COLS * 0.56 + Math.random() * (COLS * 0.36)),
+        y: 18 + Math.random() * (ROWS - 36),
+        r: 22 + Math.random() * 32
+      });
+    }
+  } else if (preset === 'world') {
+    // Multiple distinct continents + island chains
+    const hubs = [
+      { cx: COLS * 0.22, cy: ROWS * 0.32, spreadX: COLS * 0.14, spreadY: ROWS * 0.22, count: 14 },
+      { cx: COLS * 0.28, cy: ROWS * 0.72, spreadX: COLS * 0.12, spreadY: ROWS * 0.18, count: 10 },
+      { cx: COLS * 0.65, cy: ROWS * 0.35, spreadX: COLS * 0.22, spreadY: ROWS * 0.22, count: 18 },
+      { cx: COLS * 0.78, cy: ROWS * 0.75, spreadX: COLS * 0.12, spreadY: ROWS * 0.14, count: 8 }
+    ];
+    hubs.forEach(h => {
+      for (let i = 0; i < h.count; i++) {
+        blobs.push({
+          x: h.cx + (Math.random() - 0.5) * 2 * h.spreadX,
+          y: h.cy + (Math.random() - 0.5) * 2 * h.spreadY,
+          r: 16 + Math.random() * 24
+        });
+      }
+    });
+  } else {
+    // Massive Pangaea
+    for (let i = 0; i < 42; i++) {
+      blobs.push({
+        x: COLS * 0.2 + Math.random() * (COLS * 0.6),
+        y: ROWS * 0.18 + Math.random() * (ROWS * 0.64),
+        r: 26 + Math.random() * 36
+      });
+    }
+  }
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      let val = 0;
+      for (let i = 0; i < blobs.length; i++) {
+        const b = blobs[i];
+        const dx = x - b.x, dy = y - b.y;
+        const d2 = dx * dx + dy * dy;
+        const r2 = b.r * b.r;
+        if (d2 < r2) {
+          val += (1 - Math.sqrt(d2) / b.r);
+        }
+      }
+      if (x < 4 || x >= COLS - 4 || y < 4 || y >= ROWS - 4) val = 0;
+      const cell = idx(x, y);
+      if (val > 0.68) {
+        grid[cell] = 0;
+        const roll = Math.random();
+        terrainGrid[cell] = roll < 0.48 ? 0 : roll < 0.76 ? 1 : roll < 0.91 ? 2 : 3;
+      } else {
+        grid[cell] = -1;
+        terrainGrid[cell] = 0;
+      }
+    }
+  }
+  centerCameraOnWorld();
+}
+
+function getStageConfig(stage) {
+  const s = Math.max(1, Math.floor(Number(stage) || 1));
+  return {
+    difficulty: s <= 2 ? 'easy' : s <= 4 ? 'normal' : s <= 7 ? 'hard' : 'insane',
+    bots: Math.min(14, 6 + Math.floor((s - 1) / 2) * 2),
+    troopScale: 1 + Math.min(5.5, (s - 1) * 0.32),
+    aiScale: Math.min(2.35, 1 + (s - 1) * 0.085),
+    mapSize: s >= 8 ? 'colossal' : s >= 4 ? 'mega' : 'large',
+    mapPreset: ['archipelago', 'continents', 'world', 'pangaea'][(s - 1) % 4]
+  };
+}
+function saveTerritorialStage() {
+  try { localStorage.setItem('skyport_territorial_stage', String(territorialStage)); } catch(e) {}
+}
+function refreshStagePanel() {
+  const cfg = getStageConfig(territorialStage);
+  const panel = document.getElementById('stagePanel');
+  if (!panel) return;
+  document.getElementById('stageNumber').textContent = 'Stage ' + territorialStage;
+  document.getElementById('stageDifficulty').textContent = cfg.difficulty.charAt(0).toUpperCase() + cfg.difficulty.slice(1) + ' AI';
+  document.getElementById('stageBotCount').textContent = cfg.bots + ' enemy nations';
+  document.getElementById('stageDescription').textContent = 'Enemy starting armies and income get stronger as you climb. Win to unlock Stage ' + (territorialStage + 1) + '.';
+}
+function applyStageSettings() {
+  const cfg = getStageConfig(territorialStage);
+  document.getElementById('difficultySelect').value = cfg.difficulty;
+  document.getElementById('botCountSelect').value = String(cfg.bots);
+  document.getElementById('difficultySelect').disabled = true;
+  document.getElementById('botCountSelect').disabled = true;
+  if (document.getElementById('mapPreset').value !== 'custom') document.getElementById('mapPreset').value = cfg.mapPreset;
+  document.getElementById('mapSizeSelect').value = cfg.mapSize;
+  refreshStagePanel();
+}
+function selectGameMode(mode) {
+  if (mode !== 'multiplayer' && tcNetwork.mode !== 'off') tcLeaveRoom();
+  territorialGameMode = mode;
+  territorialModeChosen = true;
+  const multi = mode === 'multiplayer';
+  document.querySelectorAll('#modePicker .mode-card').forEach(btn => btn.classList.remove('selected'));
+  const active = document.getElementById(mode === 'multiplayer' ? 'modeMultiplayerBtn' : mode === 'stages' ? 'modeStagesBtn' : 'modeBotsBtn');
+  if (active) active.classList.add('selected');
+  document.getElementById('multiplayerPanel').style.display = multi ? 'flex' : 'none';
+  document.getElementById('battleSetupGrid').style.display = mode === 'stages' ? 'none' : 'grid';
+  document.getElementById('stagePanel').style.display = mode === 'stages' ? 'flex' : 'none';
+  document.getElementById('startGameBtn').style.display = multi ? 'none' : 'inline-flex';
+  document.getElementById('difficultySelect').disabled = mode === 'stages';
+  document.getElementById('botCountSelect').disabled = mode === 'stages';
+  const info = document.getElementById('gameModeInfo');
+  if (mode === 'stages') {
+    applyStageSettings();
+    document.getElementById('startGameBtn').textContent = 'Start Stage ' + territorialStage;
+    info.textContent = 'A continuing campaign. Each victory unlocks a tougher stage with more rivals, larger maps and stronger enemy armies.';
+  } else if (mode === 'bots') {
+    info.textContent = 'Choose your map, terrain, AI difficulty and rival count. Your saved Skyport upgrades apply to every battle.';
+    document.getElementById('startGameBtn').textContent = 'Start Bot Battle';
+    populateCustomMaps();
+  } else {
+    info.textContent = 'Create or join a co-op room. Friends share your empire and can send attack orders; your AI teammates help expand and attack.';
+    tcUpdateLobbyUI();
+    populateCustomMaps();
+  }
+}
+
+
+function tcSetStatus(message) {
+  const el = document.getElementById('tcNetworkStatus');
+  if (el) el.textContent = message || '';
+}
+function tcRandomCode() {
+  let out = '';
+  for (let i=0;i<6;i++) out += TC_CODE_CHARS[Math.floor(Math.random()*TC_CODE_CHARS.length)];
+  return out;
+}
+function tcMyName() {
+  try {
+    const v = window.__SKYPORT_STARTUP && window.__SKYPORT_STARTUP.username;
+    if (v) return String(v).replace(/[<>\u0000-\u001f]/g,'').slice(0,20);
+  } catch(e) {}
+  return 'Player';
+}
+function tcPostRoom(code) {
+  try { if (window.parent && window.parent !== window) window.parent.postMessage({sp:'room',game:'territorial',code:code || ''}, '*'); } catch(e) {}
+}
+function tcUpdateLobbyUI() {
+  const host = tcNetwork.mode === 'host';
+  const guest = tcNetwork.mode === 'guest';
+  const inRoom = host || guest;
+  const create = document.getElementById('tcCreateRoomBtn');
+  const join = document.getElementById('tcJoinRoomBtn');
+  const copy = document.getElementById('tcCopyRoomBtn');
+  const leave = document.getElementById('tcLeaveRoomBtn');
+  const start = document.getElementById('tcStartMatchBtn');
+  const code = document.getElementById('tcRoomCode');
+  const participants = document.getElementById('tcLobbyParticipants');
+  const allies = document.getElementById('alliesStat');
+  const slider = document.getElementById('allyBotCount');
+  const label = document.getElementById('allyBotCountLabel');
+  if (code) code.value = tcNetwork.code || '------';
+  if (create) create.disabled = inRoom || !!tcNetwork.creating;
+  if (join) join.disabled = inRoom;
+  if (copy) copy.disabled = !tcNetwork.code;
+  if (leave) leave.disabled = !inRoom;
+  if (start) {
+    start.disabled = !host || !tcNetwork.peer || !tcNetwork.code || tcNetwork.started;
+    start.style.display = host ? 'inline-flex' : 'none';
+    start.textContent = tcNetwork.started ? 'Battle Started' : 'Start Co-op Battle';
+  }
+  if (slider) slider.disabled = inRoom && tcNetwork.started;
+  if (label) label.textContent = territorialAllyBotCount + ' AI teammate' + (territorialAllyBotCount === 1 ? '' : 's');
+  if (participants) {
+    const names = Array.from(tcNetwork.members.values());
+    if (host) names.unshift(tcMyName() + ' (Host)');
+    participants.textContent = inRoom ? (names.length ? names.join(' · ') : guest ? 'Connected to host' : 'Waiting for friends…') : 'No room created yet.';
+  }
+  if (allies) allies.style.display = territorialMatchMode === 'multiplayer' && gameStarted ? 'flex' : 'none';
+  const allyVal = document.getElementById('alliesVal');
+  if (allyVal) allyVal.textContent = String(territorialAllyBotCount);
+}
+function tcSend(conn, packet) {
+  try { if (conn && conn.open) { conn.send(packet); return true; } } catch(e) {}
+  return false;
+}
+function tcBroadcast(packet) {
+  tcNetwork.conns.forEach(conn => tcSend(conn, packet));
+}
+function tcRoster() {
+  const people = [{name:tcMyName(),host:true}];
+  tcNetwork.members.forEach((name, id) => people.push({id:id,name:name,host:false}));
+  tcBroadcast({type:'tc_lobby',people:people,started:tcNetwork.started,code:tcNetwork.code});
+  tcUpdateLobbyUI();
+}
+function tcAttachHostConnection(conn) {
+  const id = conn.peer;
+  tcNetwork.conns.set(id, conn);
+  conn.on('open', () => {
+    tcSend(conn,{type:'tc_welcome',name:tcMyName(),code:tcNetwork.code,started:tcNetwork.started});
+    tcRoster();
+  });
+  conn.on('data', packet => tcHandlePacket(conn, packet));
+  conn.on('close', () => {
+    tcNetwork.conns.delete(id); tcNetwork.members.delete(id); tcRoster();
+    if (tcNetwork.host) tcSetStatus('A friend disconnected. You can keep playing or invite someone else.');
+  });
+  conn.on('error', () => {});
+  if (conn.open) {
+    tcSend(conn,{type:'tc_welcome',name:tcMyName(),code:tcNetwork.code,started:tcNetwork.started});
+    tcRoster();
+  }
+}
+function tcSendLobbyToGuest() {
+  if (tcNetwork.hostConn) tcSend(tcNetwork.hostConn,{type:'tc_hello',name:tcMyName()});
+}
+function tcHandlePacket(conn, packet) {
+  if (!packet || typeof packet !== 'object') return;
+  if (tcNetwork.host) {
+    if (packet.type === 'tc_hello') {
+      const name = String(packet.name || 'Friend').replace(/[<>\u0000-\u001f]/g,'').slice(0,20) || 'Friend';
+      tcNetwork.members.set(conn.peer,name);
+      tcRoster();
+      if (tcNetwork.started) tcSendStartSnapshot(conn);
+    } else if (packet.type === 'tc_action' && tcNetwork.started && gameStarted && !gameOver && !paused) {
+      const x = Math.floor(Number(packet.x)), y = Math.floor(Number(packet.y));
+      if (Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x < COLS && y >= 0 && y < ROWS) {
+        handleBattleGridClick(x,y,Math.max(.05,Math.min(1,Number(packet.pct)||.35)));
+      }
+    } else if (packet.type === 'tc_ping') {
+      tcSend(conn,{type:'tc_pong',at:packet.at});
+    }
+  } else if (tcNetwork.mode === 'guest') {
+    if (packet.type === 'tc_welcome') {
+      tcNetwork.code = String(packet.code || tcNetwork.code);
+      tcNetwork.members.set('host',String(packet.name || 'Host') + ' (Host)');
+      tcNetwork.mode = 'guest'; tcUpdateLobbyUI();
+      tcSetStatus('Connected to the host. Waiting for the host to start the battle…');
+    } else if (packet.type === 'tc_lobby') {
+      tcNetwork.members.clear();
+      (packet.people || []).forEach(p => tcNetwork.members.set(p.id || 'host', p.name + (p.host ? ' (Host)' : '')));
+      tcUpdateLobbyUI();
+      tcSetStatus(packet.started ? 'Battle in progress. Joining the shared empire…' : 'Connected. Waiting for the host to start the battle…');
+    } else if (packet.type === 'tc_start') {
+      tcApplyStartSnapshot(packet.state);
+    } else if (packet.type === 'tc_sync') {
+      tcApplySync(packet);
+    } else if (packet.type === 'tc_end') {
+      if (!gameOver) endGame(String(packet.title || 'Battle ended'),String(packet.desc || 'The host ended the match.'));
+    } else if (packet.type === 'tc_host_left') {
+      tcSetStatus('The host left the room. The battle is no longer connected.');
+      showToast('HOST DISCONNECTED');
+    } else if (packet.type === 'tc_pong') {
+      // Reserved for future connection-quality display.
+    }
+  }
+}
+let tcPeerLoadPromise = null;
+function tcLoadPeerJS() {
+  if (typeof Peer === 'function') return Promise.resolve(true);
+  if (tcPeerLoadPromise) return tcPeerLoadPromise;
+  tcPeerLoadPromise = new Promise(resolve => {
+    const sources = [
+      'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'
+    ];
+    let index = 0;
+    const tryNext = () => {
+      if (typeof Peer === 'function') { resolve(true); return; }
+      if (index >= sources.length) { tcPeerLoadPromise = null; resolve(false); return; }
+      const script = document.createElement('script');
+      script.src = sources[index++];
+      script.async = true;
+      script.onload = () => {
+        if (typeof Peer === 'function') resolve(true);
+        else tryNext();
+      };
+      script.onerror = tryNext;
+      document.head.appendChild(script);
+    };
+    tryNext();
+  });
+  return tcPeerLoadPromise;
+}
+function tcResetFailedHost(peer, message) {
+  if (!peer || tcNetwork.peer === peer) {
+    try { if (peer && !peer.destroyed) peer.destroy(); } catch(e) {}
+    if (!peer || tcNetwork.peer === peer) tcNetwork.peer = null;
+  }
+  tcNetwork.mode = 'off'; tcNetwork.host = false; tcNetwork.started = false;
+  tcNetwork.code = ''; tcNetwork.creating = false;
+  tcPostRoom(''); tcUpdateLobbyUI(); tcSetStatus(message);
+}
+async function tcCreateRoom() {
+  if (tcNetwork.creating || (tcNetwork.mode === 'host' && tcNetwork.code)) return;
+  if (tcNetwork.peer) tcLeaveRoom();
+  tcNetwork.creating = true;
+  tcNetwork.mode = 'host'; tcNetwork.host = true; tcNetwork.started = false;
+  tcNetwork.code = '';
+  tcNetwork.members.clear(); tcNetwork.conns.clear(); tcNetwork.pending.clear();
+  territorialAllyBotCount = Math.max(1,Math.min(10,Math.floor(Number(document.getElementById('allyBotCount').value)||3)));
+  tcUpdateLobbyUI(); tcSetStatus('Checking multiplayer connection…');
+
+  if (typeof Peer !== 'function') {
+    const loaded = await tcLoadPeerJS();
+    if (!loaded) {
+      tcNetwork.creating = false; tcNetwork.mode = 'off'; tcNetwork.host = false;
+      tcUpdateLobbyUI();
+      tcSetStatus('PeerJS could not load from the available CDNs. Check your internet connection, then press Create Room again.');
+      return;
+    }
+  }
+
+  let attempts = 0;
+  const open = () => {
+    attempts++;
+    const code = tcRandomCode();
+    let peer;
+    try { peer = new Peer(TC_ROOM_PREFIX + code.toLowerCase(), {debug: 1}); }
+    catch(e) {
+      tcResetFailedHost(null, 'Could not start the room connection. Please try again.');
+      return;
+    }
+    tcNetwork.peer = peer;
+    let opened = false;
+    let finished = false;
+    const clearOpenTimer = () => { if (peer.__tcOpenTimer) clearTimeout(peer.__tcOpenTimer); };
+    peer.__tcOpenTimer = setTimeout(() => {
+      if (opened || finished || tcNetwork.peer !== peer) return;
+      finished = true;
+      if (attempts < 2) {
+        try { peer.destroy(); } catch(e) {}
+        tcNetwork.peer = null;
+        tcSetStatus('Room server did not respond. Retrying…');
+        open();
+      } else {
+        tcResetFailedHost(peer, 'Could not reach the room server. Check your internet connection and try Create Room again.');
+      }
+    }, 15000);
+
+    peer.on('open', () => {
+      if (finished || tcNetwork.peer !== peer) return;
+      opened = true; clearOpenTimer(); tcNetwork.creating = false;
+      tcNetwork.code = code;
+      tcSetStatus('Room ready! Share ' + code + ' or use Skyport’s Invite Friend button.');
+      tcPostRoom(code); tcUpdateLobbyUI();
+    });
+    peer.on('connection', conn => {
+      if (tcNetwork.host && tcNetwork.peer === peer) tcAttachHostConnection(conn);
+      else { try { conn.close(); } catch(e) {} }
+    });
+    peer.on('error', err => {
+      const type = err && err.type || 'connection error';
+      if (type === 'unavailable-id' && attempts < 8 && !opened) {
+        clearOpenTimer();
+        try { peer.destroy(); } catch(e) {}
+        if (tcNetwork.peer === peer) tcNetwork.peer = null;
+        tcSetStatus('Choosing an available room code…');
+        open();
+        return;
+      }
+      if (!opened) {
+        clearOpenTimer(); finished = true;
+        tcResetFailedHost(peer, type === 'network' || type === 'server-error' || type === 'socket-error'
+          ? 'The room server could not be reached. Check your internet connection and try again.'
+          : 'Room creation failed (' + type + '). Press Create Room to retry.');
+      } else {
+        tcSetStatus('Room is open, but the network reported ' + type + '. Keep this page open and try again if friends cannot join.');
+      }
+    });
+    peer.on('disconnected', () => {
+      if (tcNetwork.peer === peer && tcNetwork.mode === 'host') {
+        tcSetStatus('Room created. Reconnecting to the room server…');
+        try { if (!peer.destroyed && typeof peer.reconnect === 'function') peer.reconnect(); } catch(e) {}
+      }
+    });
+  };
+  open();
+}
+async function tcJoinRoom(codeValue) {
+  const code = String(codeValue || document.getElementById('tcJoinCode').value || '').trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) { tcSetStatus('Enter the 6-character room code.'); return; }
+  if (tcNetwork.peer) tcLeaveRoom();
+  tcSetStatus('Checking multiplayer connection…');
+  if (typeof Peer !== 'function') {
+    const loaded = await tcLoadPeerJS();
+    if (!loaded) { tcSetStatus('PeerJS could not load. Check your internet connection and try again.'); return; }
+  }
+  tcNetwork.mode='guest';tcNetwork.host=false;tcNetwork.started=false;tcNetwork.code=code;tcNetwork.members.clear();
+  tcUpdateLobbyUI();tcSetStatus('Connecting to room ' + code + '…');
+  let peer;
+  try { peer = new Peer(undefined, {debug: 1}); }
+  catch(e) { tcNetwork.mode='off';tcNetwork.code='';tcUpdateLobbyUI();tcSetStatus('Could not start the multiplayer connection. Try again.');return; }
+  tcNetwork.peer=peer;
+  let connected=false;
+  let failTimer=null;
+  const failJoin = message => {
+    if (connected) return;
+    if (failTimer) clearTimeout(failTimer);
+    try { if (peer && !peer.destroyed) peer.destroy(); } catch(e) {}
+    if (tcNetwork.peer === peer) {
+      tcNetwork.peer=null;tcNetwork.mode='off';tcNetwork.host=false;tcNetwork.hostConn=null;tcNetwork.code='';
+      tcPostRoom('');tcUpdateLobbyUI();
+    }
+    tcSetStatus(message);
+  };
+  peer.on('open', () => {
+    if (tcNetwork.peer !== peer) return;
+    const conn = peer.connect(TC_ROOM_PREFIX + code.toLowerCase(),{reliable:true});
+    tcNetwork.hostConn=conn;
+    failTimer=setTimeout(()=>failJoin('No room found with that code, or the host could not be reached. Check the code and try again.'),15000);
+    conn.on('open',()=>{
+      connected=true;clearTimeout(failTimer);tcSendLobbyToGuest();tcPostRoom(code);
+      tcSetStatus('Connected! Waiting for the host to start…');tcUpdateLobbyUI();
+    });
+    conn.on('data',packet=>tcHandlePacket(conn,packet));
+    conn.on('close',()=>{if(connected){tcSetStatus('Disconnected from the host. Return to the menu and reconnect.');showToast('CONNECTION LOST');tcNetwork.hostConn=null;}});
+    conn.on('error',()=>failJoin('Could not connect to the host. Check the room code and internet connection.'));
+  });
+  peer.on('error',err=>{
+    const type=err&&err.type||'connection error';
+    if (!connected) failJoin(type==='peer-unavailable'?'No room found with that code. Check it and try again.':'Multiplayer connection error ('+type+'). Check your internet connection.');
+    else tcSetStatus('Network warning ('+type+'). Your room may reconnect automatically.');
+  });
+}
+function tcLeaveRoom() {
+  if (tcNetwork.host) tcBroadcast({type:'tc_host_left'});
+  try { tcNetwork.conns.forEach(c=>c.close()); } catch(e) {}
+  try { if (tcNetwork.peer) tcNetwork.peer.destroy(); } catch(e) {}
+  tcNetwork.peer=null;tcNetwork.hostConn=null;tcNetwork.conns.clear();tcNetwork.members.clear();tcNetwork.pending.clear();
+  tcNetwork.mode='off';tcNetwork.host=false;tcNetwork.started=false;tcNetwork.creating=false;tcNetwork.code='';tcNetwork.matchId='';
+  tcPostRoom('');tcUpdateLobbyUI();tcSetStatus('You left the room. Create a room or join with a code.');
+}
+function tcCopyRoomCode() {
+  const code=tcNetwork.code;
+  if(!code){tcSetStatus('Create or join a room first.');return;}
+  const done=ok=>tcSetStatus(ok?'Room code copied. Send it to your friends!':'Select the room code and press Ctrl+C.');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(code).then(()=>done(true),()=>done(false));
+  else done(false);
+}
+function tcEncodeBytes(bytes) {
+  let binary='';
+  for(let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode.apply(null,bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+  return btoa(binary);
+}
+function tcDecodeBytes(text) {
+  const binary=atob(String(text||''));
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function tcBuildSnapshot() {
+  const packedGrid=new Uint8Array(grid.length);
+  for(let i=0;i<grid.length;i++)packedGrid[i]=Math.max(0,Math.min(255,grid[i]+1));
+  return {
+    cols:COLS,rows:ROWS,grid:tcEncodeBytes(packedGrid),terrain:tcEncodeBytes(terrainGrid),
+    players:players.map(p=>({id:p.id,name:p.name,color:p.color,troops:p.troops,land:p.land,alive:p.alive,isBot:p.isBot,cx:p.cx,cy:p.cy})),
+    boats:boats.map(b=>({...b})),soldiers:roamingSoldiers.map(s=>({...s})),
+    playerSpawned:playerSpawned,tickCount:tickCount,mapTheme:mapTheme,difficulty:difficulty,
+    gameSpeed:gameSpeed,allyBots:territorialAllyBotCount,matchId:territorialMatchRewardKey,paused:paused
+  };
+}
+function tcSendStartSnapshot(conn) {
+  tcSend(conn,{type:'tc_start',state:tcBuildSnapshot()});
+}
+function tcBroadcastStart() {
+  const snapshot=tcBuildSnapshot();
+  tcBroadcast({type:'tc_start',state:snapshot});
+  tcNetwork.lastSync=Date.now();
+  tcSetStatus('Battle started! Your friends and AI teammates are fighting in the same alliance.');
+  tcUpdateLobbyUI();
+}
+function tcApplyStartSnapshot(s) {
+  if(!s||!s.cols||!s.rows||!s.grid)return;
+  COLS=Math.max(80,Math.min(600,Math.floor(s.cols)));
+  ROWS=Math.max(60,Math.min(400,Math.floor(s.rows)));
+  const rawGrid=tcDecodeBytes(s.grid);
+  if(rawGrid.length!==COLS*ROWS)return;
+  grid=new Int16Array(rawGrid.length);
+  for(let i=0;i<rawGrid.length;i++)grid[i]=rawGrid[i]-1;
+  const rawTerrain=tcDecodeBytes(s.terrain||'');
+  terrainGrid=rawTerrain.length===grid.length?rawTerrain:new Uint8Array(grid.length);
+  players=(s.players||[]).map(p=>({...p}));
+  boats=(s.boats||[]).map(b=>({...b}));
+  roamingSoldiers=(s.soldiers||[]).map(v=>({...v}));
+  activeAttacks=[];captureEffects=[];playerSpawned=!!s.playerSpawned;tickCount=Number(s.tickCount)||0;
+  mapTheme=s.mapTheme||'lush';difficulty=s.difficulty||'normal';gameSpeed=Number(s.gameSpeed)||1;
+  territorialAllyBotCount=Math.max(1,Math.min(10,Math.floor(Number(s.allyBots)||3)));
+  territorialMatchMode='multiplayer';territorialGameMode='multiplayer';territorialModeChosen=true;
+  territorialMatchRewardKey=String(s.matchId||'');territorialRewardRequested=false;
+  gameStarted=true;gameOver=false;paused=!!s.paused;tcNetwork.started=true;
+  document.getElementById('overlay').style.display='none';
+  document.getElementById('pauseShade').classList.toggle('visible',paused);
+  document.getElementById('pauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';
+  document.getElementById('alliesVal').textContent=String(territorialAllyBotCount);
+  document.getElementById('alliesStat').style.display='flex';
+  document.getElementById('pauseBtn').textContent='Ⅱ Pause';
+  centerCameraOnWorld();tcRenderNetworkHud();tcSetStatus('You joined the battle! Click land to place the alliance capital or click enemy territory to attack.');
+}
+function tcApplySync(packet) {
+  if(tcNetwork.mode!=='guest'||!gameStarted)return;
+  (packet.changes||[]).forEach(change=>{const i=change[0]|0;if(i>=0&&i<grid.length)grid[i]=change[1]|0;});
+  if(Array.isArray(packet.players))players=packet.players.map(p=>({...p}));
+  if(Array.isArray(packet.boats))boats=packet.boats.map(b=>({...b}));
+  if(Array.isArray(packet.soldiers))roamingSoldiers=packet.soldiers.map(v=>({...v}));
+  playerSpawned=!!packet.playerSpawned;tickCount=Number(packet.tickCount)||tickCount;
+  paused=!!packet.paused;document.getElementById('pauseShade').classList.toggle('visible',paused);document.getElementById('pauseBtn').textContent=paused?'▶ Resume':'Ⅱ Pause';
+  tcRenderNetworkHud();
+}
+function tcRenderNetworkHud() {
+  const main=players[0];if(!main)return;
+  document.getElementById('troopsVal').textContent=Math.floor(main.troops||0).toLocaleString();
+  const landTotal=players.reduce((a,p)=>a+(p.land||0),0);
+  document.getElementById('landVal').textContent=(landTotal?((main.land/landTotal)*100).toFixed(1):'0.0')+'%';
+  document.getElementById('incomeVal').textContent='Shared';
+  const sorted=players.filter(p=>p.alive).sort((a,b)=>(b.land||0)-(a.land||0));
+  document.getElementById('leaderboard').innerHTML='<div class="lb-title">Alliance + rivals ('+sorted.length+')</div>'+sorted.slice(0,10).map(p=>'<div class="lb-row"><span><span class="lb-dot" style="background:'+p.color+'"></span>'+p.name+'</span><span style="font-weight:600">'+(landTotal?((p.land/landTotal)*100).toFixed(1):'0.0')+'%</span></div>').join('');
+}
+function tcFlushSync() {
+  if(!tcNetwork.host||!tcNetwork.started||Date.now()-tcNetwork.lastSync<180)return;
+  tcNetwork.lastSync=Date.now();
+  const changes=Array.from(tcNetwork.pending.entries());tcNetwork.pending.clear();
+  const packet={type:'tc_sync',changes:changes,players:players.map(p=>({id:p.id,name:p.name,color:p.color,troops:p.troops,land:p.land,alive:p.alive,isBot:p.isBot,cx:p.cx,cy:p.cy})),boats:boats.map(b=>({...b})),soldiers:roamingSoldiers.map(v=>({...v})),playerSpawned:playerSpawned,tickCount:tickCount,paused:paused};
+  tcBroadcast(packet);
+}
+window.autoJoin = function(code) {
+  selectGameMode('multiplayer');
+  document.getElementById('tcJoinCode').value=String(code||'').trim().toUpperCase().slice(0,6);
+  tcJoinRoom(code);
+};
+
+function initPlayers() {
+  difficulty = document.getElementById('difficultySelect').value;
+  const botCount = parseInt(document.getElementById('botCountSelect').value, 10);
+  const stageConfig = territorialMatchMode === 'stages' ? getStageConfig(territorialStage) : null;
+  const baseBotStartTroops = difficulty === 'easy' ? 1200 : difficulty === 'normal' ? 3500 : difficulty === 'hard' ? 7500 : 12000;
+  const botStartTroops = Math.floor(baseBotStartTroops * (stageConfig ? stageConfig.troopScale : 1));
+
+  players = [
+    { id: 1, name: 'You', color: '#3b82f6', troops: territorialUpgradeState.baseSoldiers, land: 0, alive: true, isBot: false, cx: 0, cy: 0 }
+  ];
+  for (let i = 0; i < botCount; i++) {
+    const b = BOT_CONFIGS[i % BOT_CONFIGS.length];
+    players.push({
+      id: i + 2,
+      name: b.name,
+      color: b.color,
+      troops: botStartTroops,
+      land: 0,
+      alive: true,
+      isBot: true,
+      cx: 0,
+      cy: 0
+    });
+  }
+}
+
+
+function tcSetGridCell(cellIndex,value) {
+  if (grid[cellIndex] === value) return;
+  grid[cellIndex]=value;
+  if (tcNetwork.host && tcNetwork.started) tcNetwork.pending.set(cellIndex,value);
+}
+
+function spawnNation(playerId, cx, cy, radius = 3) {
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      const nx = cx + dx, ny = cy + dy;
+      if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
+        if (grid[idx(nx, ny)] === 0 && dx * dx + dy * dy <= radius * radius + 1) {
+          tcSetGridCell(idx(nx, ny), playerId);
+        }
+      }
+    }
+  }
+  players[playerId - 1].cx = cx;
+  players[playerId - 1].cy = cy;
+}
+
+function spawnBots() {
+  for (let p of players) {
+    if (!p.isBot) continue;
+    for (let attempts = 0; attempts < 1200; attempts++) {
+      const rx = 10 + Math.floor(Math.random() * (COLS - 20));
+      const ry = 10 + Math.floor(Math.random() * (ROWS - 20));
+      if (grid[idx(rx, ry)] === 0) {
+        let clear = true;
+        for (let dy = -16; dy <= 16 && clear; dy += 2) {
+          for (let dx = -16; dx <= 16; dx += 2) {
+            const nx = rx + dx, ny = ry + dy;
+            if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS && grid[idx(nx, ny)] > 0) {
+              clear = false;
+              break;
+            }
+          }
+        }
+        if (clear) {
+          spawnNation(p.id, rx, ry, 3);
+          break;
+        }
+      }
+    }
+  }
+}
+
+function openSetup() {
+  paused = gameStarted && !gameOver;
+  document.getElementById('pauseShade').classList.toggle('visible', paused);
+  document.getElementById('pauseBtn').textContent = paused ? '▶ Resume' : 'Ⅱ Pause';
+  document.getElementById('continueBtn').style.display = paused ? 'inline-flex' : 'none';
+  document.getElementById('overlay').style.display = 'flex';
+  document.getElementById('overlay').querySelector('h1').textContent = 'Territorial Conquest';
+  document.getElementById('overlay').querySelector('p').textContent = 'Choose how you want to conquer the world. Build an empire, defend your borders and take over every rival nation.';
+  document.getElementById('modePicker').style.display = 'grid';
+  document.getElementById('gameModeInfo').style.display = 'block';
+  document.getElementById('multiplayerPanel').style.display = 'none';
+  document.getElementById('battleSetupGrid').style.display = 'none';
+  document.getElementById('stagePanel').style.display = 'none';
+  document.getElementById('multiplayerPanel').style.display = 'none';
+  document.getElementById('startGameBtn').style.display = 'none';
+  territorialModeChosen = false;
+  document.querySelectorAll('#modePicker .mode-card').forEach(btn => btn.classList.remove('selected'));
+  refreshStagePanel();
+  populateCustomMaps();
+}
+
+function closeSetup() {
+  if (!gameStarted || gameOver) return;
+  document.getElementById('overlay').style.display = 'none';
+  paused = false;
+  document.getElementById('pauseShade').classList.remove('visible');
+  document.getElementById('pauseBtn').textContent = 'Ⅱ Pause';
+}
+
+async function startGame() {
+  const multi = territorialGameMode === 'multiplayer';
+  if (!territorialModeChosen || (multi && (!tcNetwork.host || !tcNetwork.peer || tcNetwork.started))) {
+    showToast(multi ? 'Create a room first. Only the room host can start the shared battle.' : 'Choose Bot Battles or Stages first.');
+    return;
+  }
+  if (territorialGameMode === 'stages') applyStageSettings();
+  territorialMatchMode = multi ? 'multiplayer' : territorialGameMode;
+  if (document.getElementById('mapPreset').value === 'custom' && !document.getElementById('customMapSelect').value) {
+    showToast('Create or select a saved map first');
+    return;
+  }
+  const startButton = document.getElementById('startGameBtn');
+  const lobbyStart = document.getElementById('tcStartMatchBtn');
+  if (startButton) { startButton.disabled = true; startButton.textContent = 'Syncing Skyport upgrades…'; }
+  if (lobbyStart) { lobbyStart.disabled = true; lobbyStart.textContent = 'Preparing battle…'; }
+  try { await refreshTerritorialUpgradeState(false); } catch (e) {}
+  if (startButton) { startButton.disabled = false; startButton.textContent = 'Start Bot Battle'; }
+  if (lobbyStart) { lobbyStart.disabled = false; lobbyStart.textContent = 'Start Co-op Battle'; }
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('modePicker').style.display = 'grid';
+  document.getElementById('gameModeInfo').style.display = 'block';
+  document.getElementById('mapForge').style.display = 'none';
+  paused = false;
+  document.getElementById('pauseShade').classList.remove('visible');
+  document.getElementById('pauseBtn').textContent = 'Ⅱ Pause';
+  captureEffects = [];
+  territorialMatchRewardKey = 'territorial_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+  territorialRewardRequested = false;
+  if (multi) {
+    territorialAllyBotCount = Math.max(1,Math.min(10,Math.floor(Number(document.getElementById('allyBotCount').value)||3)));
+    tcNetwork.matchId=territorialMatchRewardKey;
+    tcNetwork.pending.clear();
+  } else territorialAllyBotCount = 0;
+  generateMap();
+  initPlayers();
+  if(players[0]) players[0].troops += Math.floor(10000 * (((window.__SKYPORT_GAME_UPGRADES?.effects?.startingArmy)||1) - 1));
+  if (multi && players[0]) { players[0].name='Co-op Alliance'; players[0].troops += territorialAllyBotCount * 450; }
+  activeAttacks = [];
+  boats = [];
+  roamingSoldiers = [];
+  playerSpawned = false;
+  gameOver = false;
+  tickCount = 0;
+  gameStarted = true;
+  document.getElementById('alliesStat').style.display = multi ? 'flex' : 'none';
+  document.getElementById('alliesVal').textContent = String(territorialAllyBotCount);
+  if (multi && tcNetwork.host) {
+    tcNetwork.started=true;
+    tcBroadcastStart();
+  }
+}
+
+function findClosestCoastalWater(playerId, targetX, targetY) {
+  let best = null;
+  let bestDist = Infinity;
+  for (let y = 2; y < ROWS - 2; y += 2) {
+    for (let x = 2; x < COLS - 2; x += 2) {
+      if (grid[idx(x, y)] === playerId) {
+        const dirs = [[2,0],[-2,0],[0,2],[0,-2]];
+        for (const [dx, dy] of dirs) {
+          const wx = x + dx, wy = y + dy;
+          if (wx > 0 && wx < COLS - 1 && wy > 0 && wy < ROWS - 1 && grid[idx(wx, wy)] === -1) {
+            const d = (wx - targetX) ** 2 + (wy - targetY) ** 2;
+            if (d < bestDist) {
+              bestDist = d;
+              best = { x: wx, y: wy };
+            }
+          }
+        }
+      }
+    }
+  }
+  return best;
+}
+
+function launchAttack(attackerId, targetOwner, troopsCommitted, targetX, targetY) {
+  const attacker = players[attackerId - 1];
+  if (!attacker || !attacker.alive || troopsCommitted < 5) return;
+  attacker.troops -= troopsCommitted;
+
+  let frontier = [];
+  for (let y = 1; y < ROWS - 1; y++) {
+    for (let x = 1; x < COLS - 1; x++) {
+      if (grid[idx(x, y)] === attackerId) {
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (const [dx, dy] of dirs) {
+          const nOwner = grid[idx(x + dx, y + dy)];
+          if (nOwner === targetOwner) {
+            frontier.push({ x: x + dx, y: y + dy });
+          }
+        }
+      }
+    }
+  }
+
+  // If no direct land border with targetOwner, check if player clicked across water for a naval invasion
+  if (frontier.length === 0 && targetX !== undefined && targetY !== undefined) {
+    const startWater = findClosestCoastalWater(attackerId, targetX, targetY);
+    if (startWater) {
+      boats.push({
+        ownerId: attackerId,
+        x: startWater.x,
+        y: startWater.y,
+        tx: targetX,
+        ty: targetY,
+        troops: troopsCommitted
+      });
+      return;
+    }
+  }
+
+  if (frontier.length === 0) {
+    attacker.troops += troopsCommitted;
+    return;
+  }
+
+  if (targetX !== undefined) {
+    frontier.sort((a, b) => ((a.x - targetX) ** 2 + (a.y - targetY) ** 2) - ((b.x - targetX) ** 2 + (b.y - targetY) ** 2));
+  }
+
+  activeAttacks.push({
+    attackerId,
+    targetOwner,
+    troops: troopsCommitted,
+    frontier
+  });
+}
+
+
+function handleBattleGridClick(gx,gy,pct) {
+  if (!gameStarted || gameOver || gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
+  const clickedVal=grid[idx(gx,gy)];
+  if(clickedVal===-1)return;
+  if(!playerSpawned){
+    if(clickedVal===0){
+      spawnNation(1,gx,gy,4);spawnBots();playerSpawned=true;
+      const followers=12+(territorialMatchMode==='multiplayer'?territorialAllyBotCount*2:0);
+      for(let i=0;i<followers;i++)roamingSoldiers.push({x:gx,y:gy,vx:0,vy:0});
+      if(tcNetwork.host)tcFlushSync();
+    }
+    return;
+  }
+  if(clickedVal!==1){
+    const player=players[0];
+    if(!player||!player.alive)return;
+    const commit=Math.floor(player.troops*pct);
+    launchAttack(1,clickedVal,commit,gx,gy);
+  }
+}
+
+// Mouse & Camera Controls
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 2 || e.button === 1) {
+    isDragging = true;
+    dragStartX = e.clientX + camX;
+    dragStartY = e.clientY + camY;
+    return;
+  }
+  if (e.button !== 0 || !gameStarted || gameOver || paused) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const { gx, gy } = screenToGrid(e.clientX - rect.left, e.clientY - rect.top);
+  if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return;
+
+  const pct = parseInt(slider.value, 10) / 100;
+  if (tcNetwork.mode === 'guest') {
+    if (!tcNetwork.hostConn || !tcNetwork.hostConn.open) { showToast('You are not connected to the host.'); return; }
+    tcSend(tcNetwork.hostConn,{type:'tc_action',x:gx,y:gy,pct:pct});
+  } else {
+    handleBattleGridClick(gx,gy,pct);
+  }
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (isDragging) {
+    camX = dragStartX - e.clientX;
+    camY = dragStartY - e.clientY;
+    clampCamera();
+  }
+});
+
+window.addEventListener('mouseup', () => { isDragging = false; });
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = e.clientX - rect.left;
+  const mouseY = e.clientY - rect.top;
+
+  const worldX = (mouseX + camX) / zoom;
+  const worldY = (mouseY + camY) / zoom;
+
+  const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
+  zoom = Math.max(0.45, Math.min(3.5, zoom * zoomFactor));
+
+  camX = worldX * zoom - mouseX;
+  camY = worldY * zoom - mouseY;
+  clampCamera();
+}, { passive: false });
+
+miniCanvas.addEventListener('click', (e) => {
+  const rect = miniCanvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) / miniCanvas.width;
+  const my = (e.clientY - rect.top) / miniCanvas.height;
+  camX = mx * COLS * BASE_CELL * zoom - canvas.width / 2;
+  camY = my * ROWS * BASE_CELL * zoom - canvas.height / 2;
+  clampCamera();
+});
+
+window.addEventListener('keydown', e => {
+  if (e.target && ['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+  keysPressed[e.key.toLowerCase()] = true;
+  if (e.code === 'Space' && gameStarted && !gameOver) { e.preventDefault(); togglePause(); }
+});
+window.addEventListener('keyup', e => { keysPressed[e.key.toLowerCase()] = false; });
+
+function updateCameraKeyboard(dt = 1 / 25) {
+  const panSpeed = 350 * Math.min(0.05, Math.max(0, dt));
+  let moved = false;
+  if (keysPressed['w'] || keysPressed['arrowup']) { camY -= panSpeed; moved = true; }
+  if (keysPressed['s'] || keysPressed['arrowdown']) { camY += panSpeed; moved = true; }
+  if (keysPressed['a'] || keysPressed['arrowleft']) { camX -= panSpeed; moved = true; }
+  if (keysPressed['d'] || keysPressed['arrowright']) { camX += panSpeed; moved = true; }
+  if (moved) clampCamera();
+}
+
+function processBoats() {
+  for (let i = boats.length - 1; i >= 0; i--) {
+    const b = boats[i];
+    const owner = players[b.ownerId - 1];
+    if (!owner || !owner.alive || b.troops <= 0) {
+      boats.splice(i, 1);
+      continue;
+    }
+
+    const dx = b.tx - b.x;
+    const dy = b.ty - b.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist < 1.2) {
+      // Reached target coordinates; if on land, establish beachhead
+      const gx = Math.round(b.x);
+      const gy = Math.round(b.y);
+      if (gx > 0 && gx < COLS - 1 && gy > 0 && gy < ROWS - 1) {
+        const cellVal = grid[idx(gx, gy)];
+        if (cellVal >= 0 && cellVal !== b.ownerId) {
+          tcSetGridCell(idx(gx, gy), b.ownerId);
+          launchAttack(b.ownerId, cellVal, b.troops, gx, gy);
+        } else if (cellVal === b.ownerId) {
+          owner.troops += b.troops;
+        }
+      }
+      boats.splice(i, 1);
+      continue;
+    }
+
+    const step = 0.85;
+    const nx = b.x + (dx / dist) * step;
+    const ny = b.y + (dy / dist) * step;
+    const gx = Math.round(nx);
+    const gy = Math.round(ny);
+
+    if (gx <= 1 || gx >= COLS - 2 || gy <= 1 || gy >= ROWS - 2) {
+      boats.splice(i, 1);
+      continue;
+    }
+
+    const nextCell = grid[idx(gx, gy)];
+    // Landfall if hitting non-owned land near destination or halfway along
+    if (nextCell >= 0 && nextCell !== b.ownerId && dist < 25) {
+      tcSetGridCell(idx(gx, gy), b.ownerId);
+      launchAttack(b.ownerId, nextCell, b.troops, gx, gy);
+      boats.splice(i, 1);
+    } else {
+      b.x = nx;
+      b.y = ny;
+    }
+  }
+}
+
+function processAttacks() {
+  for (let i = activeAttacks.length - 1; i >= 0; i--) {
+    const atk = activeAttacks[i];
+    const attacker = players[atk.attackerId - 1];
+    if (!attacker.alive || atk.troops <= 0 || atk.frontier.length === 0) {
+      activeAttacks.splice(i, 1);
+      continue;
+    }
+
+    const nextFrontier = [];
+    const seen = new Set();
+    const stepLimit = Math.min(atk.frontier.length, Math.floor(90 * (atk.attackerId === 1 ? ((window.__SKYPORT_GAME_UPGRADES?.effects?.expansionMultiplier)||1) : 1)));
+
+    for (let j = 0; j < stepLimit; j++) {
+      const cell = atk.frontier[j];
+      const cellIdx = idx(cell.x, cell.y);
+      const currentOwner = grid[cellIdx];
+
+      if (currentOwner === -1 || currentOwner === atk.attackerId) continue;
+
+      let cost = 1;
+      if (currentOwner > 0) {
+        const defender = players[currentOwner - 1];
+        const density = defender.troops / Math.max(1, defender.land);
+        cost = Math.max(2, Math.ceil(density * 1.35));
+        if (defender.troops > 0) {
+          defender.troops = Math.max(0, defender.troops - Math.ceil(cost * 0.55));
+        }
+      }
+
+      if (atk.troops >= cost) {
+        atk.troops -= cost;
+        tcSetGridCell(cellIdx, atk.attackerId);
+        if (captureEffects.length < 280 && Math.random() < 0.085) {
+          captureEffects.push({ x: cell.x + 0.5, y: cell.y + 0.5, color: attacker.color, life: 24, maxLife: 24 });
+        }
+        if (atk.attackerId === 1 && Math.random() < 0.018) showToast('⚡ TERRITORY SECURED');
+
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+        for (const [dx, dy] of dirs) {
+          const nx = cell.x + dx, ny = cell.y + dy;
+          if (nx > 0 && nx < COLS - 1 && ny > 0 && ny < ROWS - 1) {
+            const nOwner = grid[idx(nx, ny)];
+            if (nOwner === atk.targetOwner || (atk.targetOwner === 0 && nOwner === 0)) {
+              const key = ny * COLS + nx;
+              if (!seen.has(key)) {
+                seen.add(key);
+                nextFrontier.push({ x: nx, y: ny });
+              }
+            }
+          }
+        }
+      } else {
+        atk.troops = 0;
+        break;
+      }
+    }
+
+    const remaining = atk.frontier.slice(stepLimit);
+    atk.frontier = remaining.concat(nextFrontier);
+  }
+}
+
+
+function processAllyBots() {
+  if (territorialMatchMode !== 'multiplayer' || !playerSpawned || !players[0] || !players[0].alive || !territorialAllyBotCount) return;
+  const commander=players[0];
+  for(let bot=0;bot<territorialAllyBotCount;bot++){
+    const interval=62+(bot%4)*11;
+    if((tickCount + bot*17) % interval !== 0)continue;
+    let target=null;
+    for(let tries=0;tries<90&&!target;tries++){
+      const x=2+Math.floor(Math.random()*(COLS-4));
+      const y=2+Math.floor(Math.random()*(ROWS-4));
+      if(grid[idx(x,y)]!==1)continue;
+      const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+      for(let k=0;k<4;k++){
+        const [dx,dy]=dirs[(k+bot)%4];
+        const nx=x+dx,ny=y+dy,v=grid[idx(nx,ny)];
+        if(v>=0&&v!==1){target={x:nx,y:ny,owner:v};break;}
+      }
+    }
+    if(target&&commander.troops>150){
+      const send=Math.max(5,Math.floor(commander.troops*(0.009+bot*0.00035)));
+      launchAttack(1,target.owner,Math.min(send,Math.floor(commander.troops*.025)),target.x,target.y);
+    }
+  }
+}
+
+function updateEconomyAndBots() {
+  let totalLand = 0;
+  for (let p of players) {
+    p.land = 0;
+    p.sumX = 0;
+    p.sumY = 0;
+  }
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const v = grid[idx(x, y)];
+      if (v >= 0) totalLand++;
+      if (v > 0) {
+        const p = players[v - 1];
+        p.land++;
+        p.sumX += x;
+        p.sumY += y;
+      }
+    }
+  }
+
+  const baseDiffMult = difficulty === 'easy' ? 0.75 : difficulty === 'normal' ? 1.0 : difficulty === 'hard' ? 1.35 : 1.75;
+  const stageConfig = territorialMatchMode === 'stages' ? getStageConfig(territorialStage) : null;
+  const diffMult = baseDiffMult * (stageConfig ? stageConfig.aiScale : 1);
+  const stagePressure = stageConfig ? Math.min(0.18, (territorialStage - 1) * 0.02) : 0;
+
+  for (let p of players) {
+    if (p.alive && p.land === 0 && playerSpawned) {
+      p.alive = false;
+    }
+    if (!p.alive) continue;
+
+    p.cx = p.sumX / Math.max(1, p.land);
+    p.cy = p.sumY / Math.max(1, p.land);
+
+    const playerIncomeMultiplier = p.id === 1 ? Math.max(1, Number(territorialUpgradeState.incomeMultiplier) || 1) : 1;
+    const maxCap = Math.max(15000, p.land * 22) * playerIncomeMultiplier;
+    const mult = p.isBot ? diffMult : 1.1;
+    const interest = p.troops * 0.032 * (1 - p.troops / maxCap);
+    const baseIncome = p.land * 1.1 * mult * (p.id === 1 ? ((window.__SKYPORT_GAME_UPGRADES?.effects?.incomeMultiplier)||1) : 1);
+    const rawGain = Math.max(2, Math.floor(interest + baseIncome));
+    const gain = p.id === 1 ? Math.floor(rawGain * playerIncomeMultiplier) : rawGain;
+    p.troops = Math.min(maxCap, p.troops + gain);
+
+    if (p.id === 1) {
+      document.getElementById('troopsVal').textContent = Math.floor(p.troops).toLocaleString();
+      const pctLand = totalLand > 0 ? ((p.land / totalLand) * 100).toFixed(1) : '0.0';
+      document.getElementById('landVal').textContent = pctLand + '%';
+      document.getElementById('incomeVal').textContent = '+' + gain.toLocaleString();
+    }
+
+    // Bot AI logic
+    if (p.isBot && playerSpawned && tickCount % 8 === (p.id % 8)) {
+      const neighbors = new Set();
+      for (let y = 2; y < ROWS - 2; y += 3) {
+        for (let x = 2; x < COLS - 2; x += 3) {
+          if (grid[idx(x, y)] === p.id) {
+            const dirs = [[3,0],[-3,0],[0,3],[0,-3]];
+            for (const [dx, dy] of dirs) {
+              const nx = x + dx, ny = y + dy;
+              if (nx >= 0 && nx < COLS && ny >= 0 && ny < ROWS) {
+                const nVal = grid[idx(nx, ny)];
+                if (nVal >= 0 && nVal !== p.id) neighbors.add(nVal);
+              }
+            }
+          }
+        }
+      }
+
+      if (neighbors.has(0) && p.troops > 200) {
+        launchAttack(p.id, 0, Math.floor(p.troops * (0.28 + stagePressure)));
+      } else if (neighbors.size > 0) {
+        for (const targetId of neighbors) {
+          if (targetId === 0) continue;
+          const target = players[targetId - 1];
+          if (target && target.alive && p.troops > target.troops * Math.max(1.05, 1.3 - stagePressure * 0.8)) {
+            launchAttack(p.id, targetId, Math.floor(p.troops * (0.35 + stagePressure)));
+            break;
+          }
+        }
+      } else if (p.troops > 2500 && Math.random() < (0.25 + stagePressure)) {
+        // Launch AI naval invasion to random land spot
+        const rx = 10 + Math.floor(Math.random() * (COLS - 20));
+        const ry = 10 + Math.floor(Math.random() * (ROWS - 20));
+        if (grid[idx(rx, ry)] >= 0 && grid[idx(rx, ry)] !== p.id) {
+          launchAttack(p.id, grid[idx(rx, ry)], Math.floor(p.troops * (0.25 + stagePressure)), rx, ry);
+        }
+      }
+    }
+  }
+
+  // Update roaming player soldiers
+  if (playerSpawned && players[0].alive) {
+    const targetSoldiers = Math.min(52, 6 + Math.floor(players[0].land / 250) + (territorialMatchMode === 'multiplayer' ? territorialAllyBotCount * 2 : 0));
+    while (roamingSoldiers.length < targetSoldiers) {
+      roamingSoldiers.push({ x: players[0].cx, y: players[0].cy, vx: 0, vy: 0 });
+    }
+    for (const s of roamingSoldiers) {
+      s.vx += (Math.random() - 0.5) * 0.5;
+      s.vy += (Math.random() - 0.5) * 0.5;
+      s.vx *= 0.9;
+      s.vy *= 0.9;
+      const nx = s.x + s.vx;
+      const ny = s.y + s.vy;
+      const gx = Math.round(nx), gy = Math.round(ny);
+      if (gx > 0 && gx < COLS - 1 && gy > 0 && gy < ROWS - 1 && grid[idx(gx, gy)] === 1) {
+        s.x = nx;
+        s.y = ny;
+      } else {
+        s.x = players[0].cx + (Math.random() - 0.5) * 4;
+        s.y = players[0].cy + (Math.random() - 0.5) * 4;
+      }
+    }
+  }
+
+  // Leaderboard
+  const lb = document.getElementById('leaderboard');
+  const sorted = [...players].filter(p => p.alive).sort((a, b) => b.land - a.land);
+  lb.innerHTML = '<div class="lb-title">Leaderboard (' + sorted.length + ' Alive)</div>' +
+    sorted.slice(0, 10).map(p => {
+      const share = totalLand > 0 ? ((p.land / totalLand) * 100).toFixed(1) : '0.0';
+      return `<div class="lb-row">
+        <span><span class="lb-dot" style="background:${p.color}"></span>${p.name}</span>
+        <span style="font-weight:600;">${share}%</span>
+      </div>`;
+    }).join('');
+
+  if (playerSpawned && !gameOver) {
+    const player = players[0];
+    const aliveBots = players.filter(p => p.isBot && p.alive);
+    if (!player.alive) {
+      endGame('Defeat!', 'Your empire fell to rival nations.');
+    } else if (aliveBots.length === 0) {
+      endGame('Total Victory!', 'You conquered the entire mega map!');
+    }
+  }
+}
+
+function endGame(title, desc) {
+  if (gameOver) return;
+  try { if (window.SkyportAuraFarmBridge && window.SkyportAuraFarmBridge.submitGameLeaderboardScore) window.SkyportAuraFarmBridge.submitGameLeaderboardScore('territorial', Number(players[0]&&players[0].land)||0).catch(()=>{}); } catch(e) {}
+  gameOver = true;
+  if (tcNetwork.host && tcNetwork.started) { tcBroadcast({type:'tc_end',title:title,desc:desc}); tcNetwork.started=false; tcUpdateLobbyUI(); }
+  let stageSummary = '';
+  if (title === 'Total Victory!' && territorialMatchMode === 'stages') {
+    const clearedStage = territorialStage;
+    territorialStage = Math.min(9999, territorialStage + 1);
+    saveTerritorialStage();
+    stageSummary = ' Stage ' + clearedStage + ' cleared! Stage ' + territorialStage + ' is unlocked.';
+  }
+  const ov = document.getElementById('overlay');
+  ov.querySelector('h1').textContent = title;
+  const message = ov.querySelector('p');
+  message.textContent = desc + stageSummary;
+  document.getElementById('startGameBtn').textContent = title === 'Total Victory!' && territorialMatchMode === 'stages' ? 'Start Stage ' + territorialStage : territorialMatchMode === 'stages' ? 'Retry Stage ' + territorialStage : 'Play Again';
+  document.getElementById('continueBtn').style.display = 'none';
+  document.getElementById('modePicker').style.display = 'none';
+  document.getElementById('gameModeInfo').style.display = 'none';
+  document.getElementById('multiplayerPanel').style.display = 'none';
+  document.getElementById('battleSetupGrid').style.display = 'none';
+  document.getElementById('stagePanel').style.display = 'none';
+  document.getElementById('startGameBtn').style.display = 'inline-flex';
+  ov.style.display = 'flex';
+
+  // Only a genuine player victory earns the 100 Sky Coins prize.
+  if (title === 'Total Victory!' && !territorialRewardRequested) {
+    territorialRewardRequested = true;
+    message.textContent = 'Total Victory! Claiming your 100 Sky Coins reward…';
+    const matchKey = territorialMatchRewardKey || ('territorial_' + Date.now().toString(36));
+    const bridge = getSkyportUpgradeBridge();
+    if (!bridge || typeof bridge.awardTerritorialWin !== 'function') {
+      message.textContent = 'Total Victory!' + stageSummary + ' Sign in through Skyport to receive the 100 Sky Coins victory reward.';
+      return;
+    }
+    (async () => {
+      let result = null;
+      let lastError = null;
+      // The reward key makes a retry safe if a connection drops after the wallet write.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          result = await bridge.awardTerritorialWin(matchKey);
+          lastError = null;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 650));
+        }
+      }
+      if (result && result.awarded === 100) {
+        message.textContent = 'Total Victory!' + stageSummary + ' +100 Sky Coins added to your Skyport wallet. New balance: ' + Number(result.balance).toLocaleString() + ' coins.';
+      } else if (result && result.alreadyClaimed) {
+        message.textContent = 'Total Victory!' + stageSummary + ' Your 100 Sky Coins reward has already been claimed for this match.';
+      } else {
+        message.textContent = 'Total Victory!' + stageSummary + ' Your 100 Sky Coins reward could not be saved. ' + (lastError && lastError.message ? lastError.message : 'Please check your Skyport connection.');
+      }
+    })();
+  }
+}
+
+function drawMinimap() {
+  miniCtx.fillStyle = palette().ocean;
+  miniCtx.fillRect(0, 0, miniCanvas.width, miniCanvas.height);
+
+  const sx = miniCanvas.width / COLS;
+  const sy = miniCanvas.height / ROWS;
+
+  for (let y = 0; y < ROWS; y += 2) {
+    for (let x = 0; x < COLS; x += 2) {
+      const v = grid[idx(x, y)];
+      if (v === -1) continue;
+      miniCtx.fillStyle = v === 0 ? palette().land[terrainGrid[idx(x, y)] || 0] : players[v - 1].color;
+      miniCtx.fillRect(x * sx, y * sy, sx * 2 + 0.5, sy * 2 + 0.5);
+    }
+  }
+
+  // Camera viewport indicator on minimap
+  const viewX = (camX / (COLS * BASE_CELL * zoom)) * miniCanvas.width;
+  const viewY = (camY / (ROWS * BASE_CELL * zoom)) * miniCanvas.height;
+  const viewW = (canvas.width / (COLS * BASE_CELL * zoom)) * miniCanvas.width;
+  const viewH = (canvas.height / (ROWS * BASE_CELL * zoom)) * miniCanvas.height;
+
+  miniCtx.strokeStyle = '#ffffff';
+  miniCtx.lineWidth = 1.5;
+  miniCtx.strokeRect(viewX, viewY, viewW, viewH);
+}
+
+function draw() {
+  ctx.fillStyle = '#0b1120';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const cellPx = BASE_CELL * zoom;
+
+  // Deep animated ocean with subtle moving wave lines
+  const ocean = palette().ocean;
+  ctx.fillStyle = ocean;
+  ctx.fillRect(-camX, -camY, COLS * cellPx, ROWS * cellPx);
+  ctx.save();
+  ctx.globalAlpha = 0.13;
+  ctx.strokeStyle = mapTheme === 'neon' ? '#a78bfa' : '#7dd3fc';
+  ctx.lineWidth = Math.max(0.7, zoom);
+  const waveOffset = (tickCount * 0.35) % 44;
+  for (let wy = -44 + waveOffset; wy < canvas.height + 44; wy += 44) {
+    ctx.beginPath();
+    for (let wx = -20; wx <= canvas.width + 20; wx += 24) {
+      const yy = wy + Math.sin((wx + tickCount * 1.2) * 0.018) * 3;
+      if (wx === -20) ctx.moveTo(wx, yy); else ctx.lineTo(wx, yy);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Frustum culling for smooth performance on massive grids
+  const startCol = Math.max(0, Math.floor(camX / cellPx));
+  const endCol = Math.min(COLS - 1, Math.ceil((camX + canvas.width) / cellPx));
+  const startRow = Math.max(0, Math.floor(camY / cellPx));
+  const endRow = Math.min(ROWS - 1, Math.ceil((camY + canvas.height) / cellPx));
+
+  for (let y = startRow; y <= endRow; y++) {
+    for (let x = startCol; x <= endCol; x++) {
+      const val = grid[idx(x, y)];
+      if (val === -1) continue;
+      if (val === 0) {
+        ctx.fillStyle = palette().land[terrainGrid[idx(x, y)] || 0];
+      } else {
+        const isBorder =
+          (x > 0 && grid[idx(x - 1, y)] !== val) ||
+          (x < COLS - 1 && grid[idx(x + 1, y)] !== val) ||
+          (y > 0 && grid[idx(x, y - 1)] !== val) ||
+          (y < ROWS - 1 && grid[idx(x, y + 1)] !== val);
+        ctx.fillStyle = isBorder ? 'rgba(3,8,20,.94)' : players[val - 1].color;
+      }
+      const px = x * cellPx - camX, py = y * cellPx - camY;
+      ctx.fillRect(px, py, cellPx + 0.55, cellPx + 0.55);
+      if (val > 0 && cellPx > 7) {
+        ctx.globalAlpha = 0.12;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px + 1, py + 1, Math.max(1, cellPx - 2), Math.max(1, cellPx * .16));
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // Bright capture sparks make the front line feel alive
+  for (let i = captureEffects.length - 1; i >= 0; i--) {
+    const fx = captureEffects[i];
+    const ex = fx.x * cellPx - camX, ey = fx.y * cellPx - camY;
+    const alpha = Math.max(0, fx.life / fx.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fx.color;
+    ctx.shadowColor = fx.color;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(ex, ey, Math.max(1.5, (1 - alpha) * 5 + 1.5), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    fx.life -= 1;
+    if (fx.life <= 0) captureEffects.splice(i, 1);
+  }
+
+  // Draw roaming soldiers inside player's territory
+  if (playerSpawned && players[0].alive) {
+    const spriteSize = Math.max(14, 22 * zoom);
+    for (const s of roamingSoldiers) {
+      const sx = s.x * cellPx - camX - spriteSize / 2;
+      const sy = s.y * cellPx - camY - spriteSize / 2;
+      ctx.drawImage(soldierSprite, sx, sy, spriteSize, spriteSize);
+    }
+  }
+
+  // Draw naval transport boats
+  for (const b of boats) {
+    const bx = b.x * cellPx - camX;
+    const by = b.y * cellPx - camY;
+    ctx.fillStyle = players[b.ownerId - 1].color;
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(5, 7 * zoom), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    if (b.ownerId === 1) {
+      const sz = Math.max(16, 20 * zoom);
+      ctx.drawImage(soldierSprite, bx - sz / 2, by - sz / 2 - 4, sz, sz);
+    }
+  }
+
+  // Draw nation labels & troop counts
+  if (playerSpawned) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const p of players) {
+      if (!p.alive || p.land === 0) continue;
+      const cx = p.cx * cellPx - camX;
+      const cy = p.cy * cellPx - camY;
+      if (cx < -100 || cx > canvas.width + 100 || cy < -60 || cy > canvas.height + 60) continue;
+
+      const fontSize = Math.max(11, Math.min(18, Math.sqrt(p.land) * 0.55 * zoom));
+      ctx.font = `bold ${Math.round(fontSize)}px system-ui, sans-serif`;
+      const label = `${p.name} (${Math.floor(p.troops).toLocaleString()})`;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillText(label, cx + 1.5, cy + 1.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(label, cx, cy);
+
+      if (p.id === 1) {
+        const capSize = Math.max(20, 28 * zoom);
+        ctx.drawImage(soldierSprite, cx - capSize / 2, cy - fontSize - capSize * 0.85, capSize, capSize);
+      }
+    }
+  }
+
+  drawMinimap();
+}
+
+
+// ========================= MAP FORGE =========================
+function getCustomMaps() {
+  try {
+    const raw = localStorage.getItem('territorialCustomMapsV1');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* Use this-tab storage when file-origin storage is restricted. */ }
+  return volatileCustomMaps;
+}
+function storeCustomMaps(maps) {
+  volatileCustomMaps = maps;
+  try {
+    localStorage.setItem('territorialCustomMapsV1', JSON.stringify(maps));
+    return true;
+  } catch (e) {
+    showToast('Map saved for this tab — browser storage is restricted');
+    return true;
+  }
+}
+function populateCustomMaps() {
+  const select = document.getElementById('customMapSelect');
+  if (!select) return;
+  const current = select.value;
+  const maps = getCustomMaps();
+  select.innerHTML = '';
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = maps.length ? 'Choose a saved map...' : 'No saved maps yet';
+  select.appendChild(placeholder);
+  maps.forEach(m => {
+    const opt = document.createElement('option'); opt.value = m.id; opt.textContent = m.name;
+    select.appendChild(opt);
+  });
+  select.value = maps.some(m => m.id === current) ? current : '';
+  select.onchange = () => {
+    if (select.value) document.getElementById('mapPreset').value = 'custom';
+  };
+}
+function openMapForge() {
+  document.getElementById('mapForge').style.display = 'flex';
+  const selected = document.getElementById('customMapSelect').value;
+  const saved = getCustomMaps().find(m => m.id === selected);
+  if (saved) {
+    editingMapId = saved.id;
+    document.getElementById('customMapName').value = saved.name;
+    editorGrid = new Uint8Array(editorCols * editorRows);
+    for (let y = 0; y < editorRows; y++) for (let x = 0; x < editorCols; x++) {
+      const sx = Math.floor(x / editorCols * saved.cols), sy = Math.floor(y / editorRows * saved.rows);
+      editorGrid[y * editorCols + x] = saved.land[sy * saved.cols + sx] ? 1 : 0;
+    }
+  } else {
+    editingMapId = null;
+    document.getElementById('customMapName').value = '';
+    editorPreset('islands');
+  }
+  renderEditor();
+}
+function closeMapForge() { document.getElementById('mapForge').style.display = 'none'; }
+function setEditorTool(value) {
+  editorTool = value;
+  document.getElementById('landTool').classList.toggle('tool-active', value === 1);
+  document.getElementById('waterTool').classList.toggle('tool-active', value === 0);
+  document.getElementById('landTool').classList.toggle('secondary-btn', value !== 1);
+  document.getElementById('waterTool').classList.toggle('secondary-btn', value !== 0);
+}
+function fillEditorBlob(cx, cy, rx, ry, value, softness = 0.18) {
+  for (let y = Math.max(0, Math.floor(cy - ry - 2)); y < Math.min(editorRows, Math.ceil(cy + ry + 2)); y++) {
+    for (let x = Math.max(0, Math.floor(cx - rx - 2)); x < Math.min(editorCols, Math.ceil(cx + rx + 2)); x++) {
+      const nx = (x - cx) / rx, ny = (y - cy) / ry;
+      const wobble = 1 + Math.sin(x * .21 + y * .12) * softness + Math.cos(y * .19 - x * .08) * softness * .55;
+      if ((nx * nx + ny * ny) < wobble) editorGrid[y * editorCols + x] = value;
+    }
+  }
+}
+function editorPreset(kind) {
+  editorGrid = new Uint8Array(editorCols * editorRows);
+  if (kind === 'clear') { renderEditor(); return; }
+  if (kind === 'islands') {
+    for (let i = 0; i < 25; i++) fillEditorBlob(12 + Math.random() * (editorCols - 24), 10 + Math.random() * (editorRows - 20), 4 + Math.random() * 11, 4 + Math.random() * 10, 1, .24);
+  } else if (kind === 'twin') {
+    for (let i = 0; i < 22; i++) {
+      const side = i % 2;
+      fillEditorBlob((side ? 112 : 58) + (Math.random() - .5) * 42, 58 + (Math.random() - .5) * 55, 12 + Math.random() * 20, 10 + Math.random() * 18, 1, .28);
+    }
+  } else if (kind === 'ring') {
+    const cx = editorCols / 2, cy = editorRows / 2;
+    for (let y = 0; y < editorRows; y++) for (let x = 0; x < editorCols; x++) {
+      const d = Math.hypot((x-cx)*1.05, y-cy);
+      if (d > 25 + Math.sin(x*.17)*3 && d < 43 + Math.cos(y*.13)*3) editorGrid[y*editorCols+x] = 1;
+    }
+    fillEditorBlob(cx, cy, 12, 10, 0);
+    for (let i=0;i<9;i++) fillEditorBlob(18+Math.random()*(editorCols-36), 12+Math.random()*(editorRows-24), 3+Math.random()*5, 3+Math.random()*5, 1, .2);
+  } else if (kind === 'random') {
+    for (let i = 0; i < 38; i++) fillEditorBlob(8 + Math.random() * (editorCols - 16), 8 + Math.random() * (editorRows - 16), 7 + Math.random() * 22, 6 + Math.random() * 17, 1, .3);
+  }
+  renderEditor();
+}
+function renderEditor() {
+  const c = document.getElementById('editorCanvas');
+  if (!c) return;
+  const ec = c.getContext('2d');
+  const cw = c.width / editorCols, ch = c.height / editorRows;
+  ec.fillStyle = '#08243d'; ec.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < editorRows; y++) for (let x = 0; x < editorCols; x++) {
+    if (!editorGrid[y * editorCols + x]) continue;
+    const v = Math.sin(x*.16 + y*.11);
+    ec.fillStyle = v > .45 ? '#83ad70' : v < -.5 ? '#607e68' : '#a1b77b';
+    ec.fillRect(x*cw, y*ch, cw+.25, ch+.25);
+  }
+  ec.strokeStyle = 'rgba(186,230,253,.11)'; ec.lineWidth = 1;
+  for (let x = 0; x <= editorCols; x += 15) { ec.beginPath(); ec.moveTo(x*cw,0); ec.lineTo(x*cw,c.height); ec.stroke(); }
+  for (let y = 0; y <= editorRows; y += 15) { ec.beginPath(); ec.moveTo(0,y*ch); ec.lineTo(c.width,y*ch); ec.stroke(); }
+  ec.strokeStyle = 'rgba(125,211,252,.65)'; ec.lineWidth = 2; ec.strokeRect(1,1,c.width-2,c.height-2);
+}
+function paintEditorAtEvent(e) {
+  const c = document.getElementById('editorCanvas'), rect = c.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) / rect.width * editorCols);
+  const y = Math.floor((e.clientY - rect.top) / rect.height * editorRows);
+  const radius = Math.max(1, editorBrush);
+  for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+    if (dx*dx + dy*dy > radius*radius) continue;
+    const nx=x+dx, ny=y+dy;
+    if (nx>=0 && nx<editorCols && ny>=0 && ny<editorRows) editorGrid[ny*editorCols+nx] = editorTool;
+  }
+  renderEditor();
+}
+const editorCanvasEl = document.getElementById('editorCanvas');
+editorCanvasEl.addEventListener('pointerdown', e => { editorDrawing = true; editorCanvasEl.setPointerCapture(e.pointerId); paintEditorAtEvent(e); });
+editorCanvasEl.addEventListener('pointermove', e => { if (editorDrawing) paintEditorAtEvent(e); });
+editorCanvasEl.addEventListener('pointerup', () => editorDrawing = false);
+editorCanvasEl.addEventListener('pointercancel', () => editorDrawing = false);
+document.getElementById('brushSize').addEventListener('input', e => {
+  editorBrush = Number(e.target.value); document.getElementById('brushLabel').textContent = editorBrush;
+});
+function saveCustomMap(playAfter) {
+  const name = document.getElementById('customMapName').value.trim() || 'My Custom Map';
+  const landCount = editorGrid.reduce((sum, v) => sum + v, 0);
+  if (landCount < 180) { showToast('Paint more land before saving this map'); return; }
+  const maps = getCustomMaps();
+  const id = editingMapId || ('map_' + Date.now() + '_' + Math.floor(Math.random()*10000));
+  const data = { id, name, cols: editorCols, rows: editorRows, land: Array.from(editorGrid) };
+  const existing = maps.findIndex(m => m.id === id);
+  if (existing >= 0) maps[existing] = data; else maps.push(data);
+  if (!storeCustomMaps(maps)) return;
+  editingMapId = id;
+  populateCustomMaps();
+  document.getElementById('customMapSelect').value = id;
+  document.getElementById('mapPreset').value = 'custom';
+  showToast('SAVED: ' + name.toUpperCase());
+  closeMapForge();
+  if (playAfter) startGame();
+}
+function deleteSelectedCustomMap() {
+  const selected = document.getElementById('customMapSelect').value;
+  if (!selected) { showToast('Select a saved map to delete'); return; }
+  const maps = getCustomMaps().filter(m => m.id !== selected);
+  storeCustomMaps(maps);
+  populateCustomMaps();
+  editingMapId = null;
+  showToast('CUSTOM MAP DELETED');
+}
+
+
+// 60 FPS render loop with a 25 Hz fixed simulation step. This smooths the map/UI
+// without making troop growth or attacks three times faster than the previous build.
+const TC_SIM_STEP_MS = 40;
+let tcLastFrameAt = 0, tcSimAccumulator = 0, tcLastSyncAt = 0, tcFpsFrames = 0, tcFpsStart = 0;
+let tcFpsBadge = document.getElementById('tcFpsBadge');
+if (!tcFpsBadge) { tcFpsBadge = document.createElement('div'); tcFpsBadge.id = 'tcFpsBadge'; tcFpsBadge.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:18;padding:4px 7px;border-radius:6px;background:rgba(2,8,20,.72);border:1px solid #64748b;color:#cbd5e1;font:11px monospace;pointer-events:none'; tcFpsBadge.textContent = 'FPS --'; document.body.appendChild(tcFpsBadge); }
+function tcFrame(now) {
+  requestAnimationFrame(tcFrame);
+  if (!tcLastFrameAt) { tcLastFrameAt = now; tcFpsStart = now; }
+  const deltaMs = Math.min(100, Math.max(0, now - tcLastFrameAt));
+  tcLastFrameAt = now;
+  updateCameraKeyboard(deltaMs / 1000);
+  tcSimAccumulator += deltaMs;
+  while (tcSimAccumulator >= TC_SIM_STEP_MS) {
+    tcSimAccumulator -= TC_SIM_STEP_MS;
+    if (gameStarted && !gameOver && !paused && tcNetwork.mode !== 'guest') {
+      for (let s = 0; s < gameSpeed; s++) {
+        tickCount++;
+        processAttacks();
+        processBoats();
+        if (territorialMatchMode === 'multiplayer' && tcNetwork.host) processAllyBots();
+        if (tickCount % 5 === 0) updateEconomyAndBots();
+      }
+    }
+    if (tcNetwork.host && tcNetwork.started && gameStarted && !gameOver && now - tcLastSyncAt >= TC_SIM_STEP_MS) { tcFlushSync(); tcLastSyncAt = now; }
+  }
+  draw();
+  tcFpsFrames++;
+  if (now - tcFpsStart >= 750) { tcFpsBadge.textContent = 'FPS ' + Math.round(tcFpsFrames * 1000 / Math.max(1, now - tcFpsStart)) + ' · 60 target'; tcFpsFrames = 0; tcFpsStart = now; }
+}
+requestAnimationFrame(tcFrame);
+
+document.getElementById('tcCreateRoomBtn').addEventListener('click',tcCreateRoom);
+document.getElementById('tcJoinRoomBtn').addEventListener('click',()=>tcJoinRoom(document.getElementById('tcJoinCode').value));
+document.getElementById('tcLeaveRoomBtn').addEventListener('click',tcLeaveRoom);
+document.getElementById('tcCopyRoomBtn').addEventListener('click',tcCopyRoomCode);
+document.getElementById('tcStartMatchBtn').addEventListener('click',startGame);
+document.getElementById('allyBotCount').addEventListener('input',e=>{territorialAllyBotCount=Math.max(1,Math.min(10,Math.floor(Number(e.target.value)||3)));document.getElementById('allyBotCountLabel').textContent=territorialAllyBotCount+' AI teammate'+(territorialAllyBotCount===1?'':'s');tcUpdateLobbyUI();});
+document.getElementById('tcJoinCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,6)});
+document.getElementById('tcJoinCode').addEventListener('keydown',e=>{if(e.key==='Enter')tcJoinRoom(e.target.value)});
+window.addEventListener('beforeunload',()=>{try{if(tcNetwork.peer)tcNetwork.peer.destroy()}catch(e){}});
+
+populateCustomMaps();
+editorPreset('islands');
+refreshStagePanel();
+generateMap();
+</script>
+</body>
+</html>

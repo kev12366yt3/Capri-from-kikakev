@@ -1,0 +1,1852 @@
+<!doctype html>
+<html lang="en">
+<head><script>
+(function(){
+  'use strict';
+  var seed = {};
+  try { seed = JSON.parse(window.name || '{}') || {}; } catch (_) { seed = {}; }
+  window.__SKYPORT_STARTUP = seed;
+  window.__SKYPORT_GAME_UPGRADES = seed.upgrades || { gameId: '', levels: {}, effects: {} };
+  var pending = Object.create(null), listeners = Object.create(null), nextId = 0;
+  function rpc(method, args) {
+    return new Promise(function(resolve, reject) {
+      var id = 'sp_' + (++nextId) + '_' + Date.now();
+      var timer = setTimeout(function(){ delete pending[id]; reject(new Error('Skyport connection timed out. Reopen the game and try again.')); }, 15000);
+      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      try { window.parent.postMessage({ sp: 'skyport-rpc', id: id, method: method, args: args || [] }, '*'); }
+      catch (e) { clearTimeout(timer); delete pending[id]; reject(e); }
+    });
+  }
+  window.addEventListener('message', function(event){
+    var d = event.data || {};
+    if (d.sp === 'skyport-rpc-result' && pending[d.id]) {
+      var p = pending[d.id]; clearTimeout(p.timer); delete pending[d.id];
+      if (d.ok) p.resolve(d.result); else p.reject(new Error(d.error || 'Skyport request failed.'));
+    } else if (d.sp === 'skyport-rpc-event' && listeners[d.token]) {
+      try { listeners[d.token](d.payload); } catch (_) {}
+    } else if (d.sp === 'skyport-init') {
+      seed = Object.assign(seed, d);
+      window.__SKYPORT_STARTUP = seed;
+      if (d.upgrades) window.__SKYPORT_GAME_UPGRADES = d.upgrades;
+      applySkyportStartup();
+    }
+  });
+  var bridge = {};
+    bridge.getMotorbikeState = function(){ return rpc('getMotorbikeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyMotorbikeUpgrade = function(){ return rpc('buyMotorbikeUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardMotorbikeCoins = function(){ return rpc('awardMotorbikeCoins', Array.prototype.slice.call(arguments)); };
+  bridge.getGokuUpgradeState = function(){ return rpc('getGokuUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyGokuUpgrade = function(){ return rpc('buyGokuUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.getAuraFarmShopState = function(){ return rpc('getAuraFarmShopState', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmMeditationUpgrade = function(){ return rpc('buyAuraFarmMeditationUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.buyAuraFarmSkin = function(){ return rpc('buyAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.equipAuraFarmSkin = function(){ return rpc('equipAuraFarmSkin', Array.prototype.slice.call(arguments)); };
+  bridge.saveAuraFarmProgress = function(){ return rpc('saveAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.setAuraFarmAdminMultiplier = function(){ return rpc('setAuraFarmAdminMultiplier', Array.prototype.slice.call(arguments)); };
+  bridge.resetAuraFarmProgress = function(){ return rpc('resetAuraFarmProgress', Array.prototype.slice.call(arguments)); };
+  bridge.getTerritorialUpgradeState = function(){ return rpc('getTerritorialUpgradeState', Array.prototype.slice.call(arguments)); };
+  bridge.buyTerritorialUpgrade = function(){ return rpc('buyTerritorialUpgrade', Array.prototype.slice.call(arguments)); };
+  bridge.awardTerritorialWin = function(){ return rpc('awardTerritorialWin', Array.prototype.slice.call(arguments)); };
+  bridge.submitGameLeaderboardScore = function(){ return rpc('submitGameLeaderboardScore', Array.prototype.slice.call(arguments)); };
+  bridge.send = function(){ return rpc('send', Array.prototype.slice.call(arguments)); };
+  bridge.broadcast = function(){ return rpc('broadcast', Array.prototype.slice.call(arguments)); };
+  bridge.invite = function(){ return rpc('invite', Array.prototype.slice.call(arguments)); };
+
+  bridge.user = function(){ return String(seed.username || 'Player').slice(0,16); };
+  bridge.friends = function(){ return Array.isArray(seed.friends) ? seed.friends : []; };
+  bridge.isAuraFarmAdmin = function(){ return !!seed.isAdmin; };
+  bridge.subscribe = function(fn){
+    if (typeof fn !== 'function') return function(){};
+    var token = 'sub_' + (++nextId) + '_' + Date.now();
+    listeners[token] = fn;
+    rpc('__subscribe', [token]).catch(function(){});
+    return function(){ delete listeners[token]; rpc('__unsubscribe', [token]).catch(function(){}); };
+  };
+  window.SkyportAuraFarmBridge = bridge;
+  function applySkyportStartup(){
+    var n = String(seed.username || '').slice(0,16), code = String(seed.joinCode || '').trim();
+    if (n) { var name = document.getElementById('mp-name'); if (name) name.value = n; }
+    if (!code) return;
+    var tries = 0;
+    (function joinWhenReady(){
+      if (typeof window.autoJoin === 'function') { try { window.autoJoin(code); } catch (_) {} return; }
+      if (document.getElementById('mp-room') && document.getElementById('mp-join')) {
+        var room = document.getElementById('mp-room'), join = document.getElementById('mp-join');
+        room.value = code; join.click(); return;
+      }
+      if (++tries < 60) setTimeout(joinWhenReady, 100);
+    })();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySkyportStartup, { once: true });
+  else setTimeout(applySkyportStartup, 0);
+})();
+</script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ODYSSEY 9 — Jupiter Descent 2011</title>
+<style>
+:root{--cyan:#b9f0ff;--red:#ff6657;--panel:rgba(24,27,34,.82);--line:rgba(255,218,174,.48)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#5c3b34;color:#fff4e7;font-family:Arial,Helvetica,sans-serif}canvas{display:block;width:100%;height:100%}button{font:inherit;cursor:pointer;color:inherit}#screen{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 42%,#f3c99b 0,#9b725e 28%,#364b60 62%,#101c2b 100%);z-index:10}.menu{width:min(780px,92vw);padding:34px;border:1px solid var(--line);background:linear-gradient(145deg,rgba(38,43,50,.91),rgba(13,22,34,.92));box-shadow:0 0 90px #f1b67b44, inset 0 1px 0 #fff5;position:relative}.eyebrow{font:12px monospace;letter-spacing:.28em;color:var(--cyan)}h1{font-size:clamp(34px,7vw,72px);line-height:.94;letter-spacing:.06em;margin:15px 0 10px;text-transform:uppercase;text-shadow:0 0 24px #6ed7ff66}.subtitle{font:14px/1.7 monospace;color:#e7d5c4;max-width:650px}.warning{margin:20px 0;padding:12px 14px;border-left:3px solid var(--red);background:#ff34340d;color:#ffc6c6;font:12px/1.6 monospace}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.primary,.secondary{border:1px solid var(--line);padding:13px 20px;background:#0e3448;letter-spacing:.08em;font-weight:800}.primary{background:linear-gradient(90deg,#a95732,#d18b4b);box-shadow:0 0 28px #f2b45a66}.primary:hover{filter:brightness(1.25)}.secondary{background:#101a25}.small{font:11px/1.6 monospace;color:#8298a8;margin-top:18px}#hud{position:fixed;inset:0;z-index:3;pointer-events:none;display:none}.panel{background:var(--panel);border:1px solid var(--line);padding:10px 13px;backdrop-filter:blur(5px);box-shadow:0 5px 25px #0007}.topHud{position:absolute;left:14px;top:14px;min-width:220px}.rightHud{position:absolute;right:14px;top:14px;text-align:right}.label{font:10px monospace;color:#92b8ca;letter-spacing:.15em}.value{font: bold 18px monospace;margin-top:3px}.meter{height:7px;background:#263847;margin-top:8px;width:190px}.meter>i{display:block;height:100%;background:linear-gradient(90deg,#43c9e7,#b6f1ff);width:100%}#objective{position:absolute;left:50%;top:18px;transform:translateX(-50%);text-align:center;font:12px/1.5 monospace;color:#d8f6ff;background:#05121acc;padding:8px 15px;border:1px solid var(--line);max-width:min(80vw,440px)}#reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:18px monospace;color:#bff4ff;text-shadow:0 0 8px #4edbff}#prompt{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font:12px monospace;background:#03101bdb;padding:8px 12px;border:1px solid var(--line);display:none}#toast{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);font:12px monospace;color:#bbf3ff;text-shadow:0 2px 8px #000;text-align:center}#controls{position:fixed;inset:0;z-index:15;background:#02070deF;display:none;place-items:center}.controlsBox{width:min(620px,92vw);background:#0b1723;border:1px solid var(--line);padding:24px}.controlsBox h2{margin-top:0;color:var(--cyan);letter-spacing:.1em}.controlGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font:12px/1.6 monospace}.controlGrid div{padding:8px;background:#ffffff08;border:1px solid #ffffff12}.controlGrid b{color:#fff}.close{margin-top:18px;padding:10px 18px;background:#174b63;border:1px solid var(--line)}#cutscene{position:fixed;inset:0;z-index:12;display:none;align-items:center;justify-content:center;background:linear-gradient(rgba(12,17,25,.16),rgba(10,12,18,.72));padding:10vh 10vw;text-align:center}#cutscene:before,#cutscene:after{content:'';position:absolute;left:0;right:0;height:8vh;background:#000;box-shadow:0 0 25px #000}#cutscene:before{top:0}#cutscene:after{bottom:0}.sceneText{max-width:850px;position:relative;z-index:1}.sceneTag{font:11px monospace;color:#ffd49b;letter-spacing:.3em}.sceneTitle{font-size:clamp(24px,5vw,48px);margin:18px 0;color:#fff0d8;text-shadow:0 0 22px #f6a75c88}.sceneBody{font:clamp(14px,2vw,18px)/1.8 monospace;color:#fff0df;white-space:pre-line}.sceneButtons{margin-top:28px;display:flex;gap:10px;justify-content:center}.sceneButtons button{padding:11px 20px;background:#0c3548;border:1px solid var(--line)}#endScreen{position:fixed;inset:0;z-index:14;display:none;place-items:center;background:#02060ef2;text-align:center;padding:25px}.endBox{max-width:650px}.endBox h2{font-size:clamp(30px,6vw,58px);color:var(--cyan)}
+
+.menu{max-height:94vh;overflow:auto;width:min(900px,94vw)}
+#coopPanel{margin-top:18px;padding:14px;border:1px solid rgba(131,220,255,.35);background:linear-gradient(135deg,#0b2939cc,#101b28e8);text-align:left}
+.coopTitle{font:12px monospace;letter-spacing:.2em;color:#a8efff;margin-bottom:10px}
+.coopActions{display:flex;gap:8px;flex-wrap:wrap}
+#roomInput{min-width:145px;flex:1;padding:11px 12px;border:1px solid #648397;background:#091622;color:#fff;font:13px monospace;letter-spacing:.14em;text-transform:uppercase}
+#netStatus{font:12px monospace;color:#a8efff;margin-top:10px;min-height:18px}
+.coopHint{font:10px/1.6 monospace;color:#9aabb8;margin-top:6px}
+#commsPanel{display:none;position:fixed;right:14px;bottom:14px;z-index:30;width:min(340px,calc(100vw - 28px));padding:10px;background:rgba(9,17,26,.9);border:1px solid #84d8ed88;box-shadow:0 8px 30px #0008;pointer-events:auto;backdrop-filter:blur(8px)}
+.commsHead{display:flex;justify-content:space-between;gap:8px;font:11px monospace;letter-spacing:.16em;color:#a8efff;margin-bottom:8px}
+#commsStatus{color:#f6d29b;letter-spacing:0}
+.commsButtons{display:flex;gap:6px;flex-wrap:wrap}
+.commsButtons button{background:#17465c;border:1px solid #8bdcf0;padding:8px 10px;font:11px monospace}
+.commsButtons button:disabled{opacity:.4;cursor:not-allowed}
+#videoGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
+#videoGrid video{width:100%;max-height:125px;min-height:58px;object-fit:cover;background:#05080b;border:1px solid #48606e}
+#videoGrid video.audioOnly{display:none}
+.commsHint{font:10px/1.45 monospace;color:#91a8b7;margin-top:7px}
+#keyCine{position:fixed;inset:0;z-index:40;display:none;place-items:center;text-align:center;background:radial-gradient(ellipse at center,#4d8294cc 0,#08111cf2 65%,#02060dfc 100%);overflow:hidden}
+#keyCine .cineGlow{position:absolute;width:15vmin;height:15vmin;border-radius:50%;background:#d6faff;box-shadow:0 0 9vmin 6vmin #6ceaffaa,0 0 25vmin 14vmin #ffb45a66;animation:corePulse 1.1s ease-in-out infinite alternate}
+@keyframes corePulse{to{transform:scale(2.3);opacity:.45}}
+.cineContent{position:relative;z-index:1;max-width:720px;padding:28px;text-shadow:0 3px 14px #000}
+.cineContent h2{font-size:clamp(38px,8vw,82px);line-height:.92;margin:16px 0;color:#fff}
+.cineContent h2 span{color:#9defff;text-shadow:0 0 25px #6beaff}
+.cineContent p{font:14px/1.8 monospace;color:#d0e9f3}
+.cineContent button{margin-top:16px}
+@media(max-width:620px){.coopActions button{flex:1}.coopActions input{flex-basis:100%}#commsPanel{right:8px;bottom:8px}}
+#lockHint{position:fixed;inset:0;z-index:25;display:none;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.16),transparent 55%)}#lockHint .lockHintBox{pointer-events:auto;cursor:pointer;text-align:center;padding:14px 22px;background:rgba(4,18,29,.88);border:1px solid #9deaff99;box-shadow:0 8px 32px #0009;color:#eafaff;font: bold 13px monospace;letter-spacing:.12em}#lockHint small{display:block;margin-top:7px;color:#a9c8d7;font:10px/1.5 monospace;letter-spacing:0}#lockHint:focus-visible .lockHintBox{outline:2px solid #9deaff;outline-offset:4px}
+
+#bootError{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9999;width:min(760px,calc(100vw - 24px));max-height:28vh;overflow:auto;padding:12px 15px;background:rgba(65,13,16,.96);border:1px solid #ff9589;box-shadow:0 8px 30px #000b;color:#fff0ed;font:12px/1.55 monospace;white-space:pre-wrap;overflow-wrap:anywhere}#bootError[hidden]{display:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<style id="skyport-motion-polish">
+@keyframes skyportSoftEnter{from{opacity:.0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skyportGlowBreathe{0%,100%{filter:brightness(1)}50%{filter:brightness(1.07)}}
+button{transition:transform .14s ease,filter .18s ease,box-shadow .18s ease}
+button:active{transform:translateY(1px) scale(.975)}
+#menu,#overlay,#screen,#startScreen,#titleScreen,#setupScreen{animation:skyportSoftEnter .35s ease-out both}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="bootError" role="alert" hidden></div>
+<div id="screen"><div class="menu"><div class="eyebrow">NASA DEEP SPACE ARCHIVE // RECOVERED SIMULATION</div><h1>ODYSSEY 9<br><span style="color:#8ceaff">JUPITER 2011</span></h1><p class="subtitle">ALANTO-12 CLOUD-DECK STATION HAS BEEN SILENT FOR 19 DAYS.<br>Odyssey 9 has descended through Jupiter’s amber cloud bands.<br><br>Chapter 1: land on Jupiter, investigate a missing technician, discover the living Keys, and reach the safety airlock.<br><br>Chapter 2: survive the shuttle breach, fight through the trapped crew deck, witness the Golden Blade last stand, then return five months later to discover the Keys nest.</p><div class="warning">ARCHIVE STATUS: FICTIONAL INCIDENT SIMULATION. JUPITER IS A GAS GIANT; ALANTO-12 IS A BUOYANT STATION IN ITS UPPER CLOUD DECK.</div><div class="actions"><button type="button" class="primary" id="play">▶ BEGIN MISSION</button><button class="secondary" id="missionFiles">MISSION FILES</button><button class="secondary" id="menuControls">CONTROLS</button></div><div class="small" id="chapter2StartHint">CHAPTER 2 STARTS INSIDE THE SHIP: use the orange CHAPTER 2 button above. In Part 1, follow amber console beams, press E to help, and press M for the ship map.<br>2011 HELMET-CAMERA MODE // JUPITER UPPER-ATMOSPHERE // FIRST-PERSON SURVIVAL<br>Optimised low-poly 3D scene · Pointer lock supported · Save your progress by reaching the beacon</div>
+<div id="coopPanel"><div class="coopTitle">CO-OP TRANSMISSION // MULTIPLAYER</div><div class="coopActions"><button class="secondary" id="createRoom">CREATE ROOM</button><input id="roomInput" maxlength="12" placeholder="ROOM CODE" aria-label="Room code"><button class="secondary" id="joinRoom">JOIN ROOM</button><button class="secondary" id="copyRoom" disabled>COPY CODE</button></div><div id="netStatus">OFFLINE // Create a room or join a friend's code.</div><div class="coopHint">Up to 4 explorers in one mission. The host starts the landing sequence. In Skyport, creating a room also activates the Invite Friend button.</div></div>
+</div></div>
+<div id="lockHint" role="button" tabindex="0" aria-label="Click to lock mouse and resume looking"><div class="lockHintBox"><b>CLICK TO LOCK MOUSE</b><small>Mouse look is paused. Click here or the game view to resume.</small></div></div>
+<div id="hud"><div class="panel topHud"><div class="label">SUIT INTEGRITY</div><div class="value" id="healthText">100%</div><div class="meter"><i id="healthBar"></i></div><div class="label" style="margin-top:10px">RESONANCE CHARGE</div><div class="meter"><i id="chargeBar" style="width:100%;background:linear-gradient(90deg,#e4b65b,#fff0a4)"></i></div></div><div id="objective">OBJECTIVE // DISABLE 7 KEY ENTITIES + RECOVER 3 RELAY CELLS</div><div class="panel rightHud"><div class="label">MISSION CLOCK</div><div class="value" id="clock">00:00</div><div class="label" style="margin-top:8px">SYSTEM TASKS</div><div class="value" id="cells">0 / 3</div><div class="label" style="margin-top:8px">THREAT SIGNALS</div><div class="value" id="threats">0</div></div><div id="reticle">+</div><div id="prompt"></div><div id="toast"></div></div>
+<div id="controls"><div class="controlsBox"><h2>FIELD MANUAL // CONTROLS</h2><div class="controlGrid"><div><b>W A S D</b><br>Move</div><div><b>MOUSE</b><br>Look around</div><div><b>SHIFT</b><br>Sprint</div><div><b>SPACE</b><br>Hop over debris</div><div><b>LEFT CLICK</b><br>Fire resonance bolt at a Key</div><div><b>Q</b><br>Area resonance pulse (stun nearby Keys)<br><b>E</b><br>Collect relay cells / activate beacon</div><div><b>F</b><br>Toggle helmet lamp</div><div><b>TAB</b><br>Open or close this field manual</div><div><b>ESC</b><br>Release mouse / pause</div><div><b>CREATE / JOIN ROOM</b><br>Invite up to 3 crew members<br><b>ENABLE MIC / VIDEO</b><br>Optional peer-to-peer crew call</div></div><button class="close" id="closeControls">CLOSE FIELD MANUAL</button></div></div>
+<div id="cutscene"><div class="sceneText"><div class="sceneTag" id="sceneTag">RECOVERED BLACK BOX // TAPE 01</div><div class="sceneTitle" id="sceneTitle"></div><div class="sceneBody" id="sceneBody"></div><div class="sceneButtons"><button id="sceneNext">CONTINUE ▶</button><button id="sceneSkip">SKIP LOG</button></div></div></div>
+
+<div id="commsPanel"><div class="commsHead">CREW LINK <span id="commsStatus">ROOM OFFLINE</span></div><div class="commsButtons"><button id="voiceBtn">ENABLE MIC</button><button id="videoBtn">VIDEO CALL</button><button id="hangupBtn">HANG UP</button></div><div id="videoGrid"><video id="localVideo" autoplay playsinline muted></video></div><div class="commsHint">Voice and camera are optional. Both players enable mic or camera to start a two-way call; browser permission is requested only when you click.</div></div>
+<div id="keyCine"><div class="cineGlow"></div><div class="cineContent"><div class="sceneTag">ODYSSEY 9 // RESONANCE FINISHER</div><h2>KEY NETWORK<br><span>DISASSEMBLED</span></h2><p>The final signal fractures. Metallic fragments scatter into the Jupiter cloud deck as the station falls silent.</p><button id="continueAfterKeys" class="primary">CONTINUE MISSION ▶</button></div></div>
+<div id="endScreen"><div class="endBox"><div class="eyebrow">ODYSSEY 9 // ARCHIVE CLOSED</div><h2 id="endTitle">SIGNAL RESTORED</h2><p id="endBody" class="subtitle"></p><button type="button" class="primary" id="restart">REPLAY MISSION</button><button class="secondary" id="endMenu">RETURN TO ARCHIVE</button></div></div>
+
+<style id="chapter-one-style">
+#crewHud{position:fixed;left:14px;bottom:14px;z-index:4;width:min(270px,44vw);padding:9px 12px;background:rgba(6,17,27,.82);border:1px solid #9adff077;backdrop-filter:blur(7px);pointer-events:none;font:10px/1.55 monospace;color:#d9f5ff}
+#crewHud b{color:#fff0bd;letter-spacing:.12em}#crewHud .crewLine{display:flex;justify-content:space-between;gap:8px}#crewHud .crewTask{padding:0 0 4px 8px;color:#92dfff;font:9px/1.35 monospace;opacity:.9}#crewHud .crewLine span:last-child{white-space:nowrap}
+#abilityPanel{position:fixed;right:14px;bottom:14px;z-index:5;display:grid;grid-template-columns:repeat(2,minmax(112px,1fr));gap:7px;pointer-events:auto}
+#abilityPanel button,#roomMapBtn{border:1px solid #9adff099;background:linear-gradient(145deg,#12364aee,#101a27ee);color:#eafaff;padding:9px 11px;font:11px monospace;box-shadow:0 5px 18px #0008;cursor:pointer}
+#abilityPanel button:hover,#roomMapBtn:hover{background:#1e5670}
+#abilityPanel small{display:block;color:#a8c7d5;font-size:9px;margin-top:3px}
+#roomMapBtn{position:fixed;left:14px;bottom:124px;z-index:6;pointer-events:auto}
+#roomMap{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(2,8,14,.88);backdrop-filter:blur(8px);padding:18px}
+#roomMap .mapCard{width:min(850px,96vw);max-height:92vh;overflow:auto;padding:22px;background:linear-gradient(145deg,#152b3a,#08121d);border:1px solid #9adff099;box-shadow:0 15px 70px #000b}
+#roomMap h2{margin:0 0 5px;color:#c5f4ff;letter-spacing:.12em}#roomMap .mapSub{margin:0 0 16px;color:#a4bac8;font:11px/1.6 monospace}
+#roomGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#roomGrid button{display:flex;gap:11px;align-items:center;text-align:left;padding:12px;border:1px solid #6f9caf66;background:#0d1d2a;color:#eefaff;cursor:pointer;min-height:62px}
+#roomGrid button:hover{border-color:#9deaff;background:#143549}#roomGrid button.done{border-color:#59d7a4;background:#102c2a}
+#roomGrid .num{font:18px monospace;color:#ffd19a;min-width:24px}#roomGrid strong{display:block;font-size:12px}#roomGrid small{display:block;color:#a5bece;font:10px/1.5 monospace;margin-top:3px}
+#roomMapFooter{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:15px;color:#a4bac8;font:11px monospace;flex-wrap:wrap}
+#roomMapFooter button{padding:10px 16px;background:#174b63;border:1px solid #9adff099;color:white}
+#missionCine{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;justify-content:center;padding:0 5vw 7vh;background:linear-gradient(180deg,rgba(0,0,0,.06) 25%,rgba(0,0,0,.86) 100%);pointer-events:auto}
+#missionCine:before,#missionCine:after{content:'';position:absolute;left:0;right:0;height:7vh;background:#020407;box-shadow:0 0 24px #000}#missionCine:before{top:0}#missionCine:after{bottom:0}
+#missionCine .cineBox{position:relative;z-index:1;width:min(920px,100%);padding:18px 22px;background:linear-gradient(130deg,rgba(8,20,30,.9),rgba(5,9,15,.84));border:1px solid #a6e7fa66;box-shadow:0 8px 45px #0008;backdrop-filter:blur(6px)}
+#missionCine .cineTag{font:10px monospace;letter-spacing:.25em;color:#ffd39c}#missionCine h2{font-size:clamp(22px,4vw,43px);margin:8px 0;color:#effaff;text-shadow:0 0 22px #8edfff66}#missionCine p{font:clamp(12px,1.5vw,15px)/1.7 monospace;color:#cfdfeb;white-space:pre-line;max-width:850px}
+#missionCine .cineActions{display:flex;gap:9px;justify-content:flex-end;flex-wrap:wrap}#missionCine button{padding:10px 16px;background:#174d65;border:1px solid #9adff099;color:white;cursor:pointer}#missionCine button:hover{background:#236f88}
+#cineLetterboxFlash{position:fixed;inset:0;z-index:79;pointer-events:none;background:#e7faff;opacity:0}
+@media(max-width:620px){#crewHud{bottom:108px;left:8px;width:200px;font-size:9px}#abilityPanel{right:8px;bottom:8px;grid-template-columns:repeat(2,98px)}#abilityPanel button{padding:8px;font-size:9px}#roomMapBtn{left:8px;bottom:8px}#roomGrid{grid-template-columns:1fr}#missionCine{padding:0 3vw 8vh}}
+</style>
+
+<style id="cinematic-text-layout-fix">
+/* Keep cinematic copy in a compact lower-third so it never covers the main action. */
+#cutscene{
+  align-items:flex-end !important;
+  justify-content:center !important;
+  padding:0 4vw max(3.5vh,18px) !important;
+  background:linear-gradient(180deg,rgba(4,8,13,0) 34%,rgba(4,8,13,.35) 62%,rgba(4,8,13,.86) 100%) !important;
+  text-align:left !important;
+}
+#cutscene:before,#cutscene:after{height:min(4.5vh,34px) !important;box-shadow:0 0 18px #000 !important}
+#cutscene .sceneText{
+  width:min(940px,100%) !important;
+  max-width:940px !important;
+  max-height:31vh !important;
+  overflow-y:auto !important;
+  padding:clamp(10px,1.7vw,18px) clamp(12px,2.2vw,22px) !important;
+  border:1px solid rgba(255,218,174,.28) !important;
+  background:linear-gradient(110deg,rgba(7,18,28,.88),rgba(10,15,22,.79)) !important;
+  box-shadow:0 8px 34px rgba(0,0,0,.45) !important;
+  backdrop-filter:blur(5px);
+  text-align:left !important;
+}
+#cutscene .sceneTag{font-size:9px !important;letter-spacing:.18em !important;line-height:1.4 !important}
+#cutscene .sceneTitle{font-size:clamp(18px,2.8vw,31px) !important;line-height:1.12 !important;margin:5px 0 7px !important}
+#cutscene .sceneBody{
+  font:clamp(11px,1.15vw,13px)/1.48 monospace !important;
+  max-height:6.2em !important;
+  overflow-y:auto !important;
+  white-space:pre-line !important;
+  padding-right:6px !important;
+  color:#f5eee4 !important;
+}
+#cutscene .sceneButtons{margin-top:9px !important;gap:8px !important;justify-content:flex-end !important}
+#cutscene .sceneButtons button{padding:8px 14px !important;font-size:11px !important}
+
+/* Crew task and chapter cinematics use the same unobtrusive subtitle treatment. */
+#missionCine{
+  align-items:flex-end !important;
+  justify-content:center !important;
+  padding:0 4vw max(3.5vh,18px) !important;
+  background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.38) 63%,rgba(0,0,0,.84) 100%) !important;
+}
+#missionCine:before,#missionCine:after{height:min(4.5vh,34px) !important}
+#missionCine .cineBox{
+  width:min(940px,100%) !important;
+  max-height:29vh !important;
+  overflow-y:auto !important;
+  padding:12px clamp(13px,2vw,22px) !important;
+  border-radius:3px !important;
+  background:linear-gradient(110deg,rgba(7,18,28,.9),rgba(5,9,15,.82)) !important;
+}
+#missionCine .cineTag{font-size:9px !important;letter-spacing:.18em !important}
+#missionCine h2{font-size:clamp(19px,2.8vw,32px) !important;line-height:1.1 !important;margin:5px 0 6px !important}
+#missionCine p{
+  font:clamp(11px,1.15vw,13px)/1.45 monospace !important;
+  max-height:5.8em !important;
+  overflow-y:auto !important;
+  margin:5px 0 8px !important;
+  white-space:pre-line !important;
+}
+#missionCine .cineActions{gap:7px !important}
+#missionCine button{padding:8px 13px !important;font-size:11px !important}
+
+/* The finishing cutscene title is also kept below the centre of the action. */
+#keyCine{place-items:end center !important;padding:0 4vw 8vh !important;background:linear-gradient(180deg,rgba(2,6,13,.05),rgba(2,6,13,.76)) !important}
+#keyCine .cineGlow{width:10vmin !important;height:10vmin !important;top:35% !important}
+#keyCine .cineContent{width:min(900px,100%) !important;max-width:900px !important;padding:14px 20px !important;background:rgba(5,13,22,.72) !important;border:1px solid rgba(157,234,255,.3) !important}
+#keyCine .cineContent h2{font-size:clamp(23px,4vw,42px) !important;line-height:1 !important;margin:6px 0 !important}
+#keyCine .cineContent p{font-size:12px !important;line-height:1.5 !important;margin:6px 0 !important}
+#keyCine .cineContent button{margin-top:8px !important;padding:9px 14px !important}
+
+@media(max-width:620px){
+  #cutscene{padding:0 3vw 2vh !important}
+  #cutscene .sceneText{max-height:34vh !important;padding:9px 11px !important}
+  #cutscene .sceneBody{font-size:10px !important;line-height:1.4 !important;max-height:5.3em !important}
+  #cutscene .sceneTitle{font-size:18px !important}
+  #cutscene .sceneButtons button{padding:7px 10px !important}
+  #missionCine{padding:0 3vw 2vh !important}
+  #missionCine .cineBox{max-height:32vh !important;padding:9px 11px !important}
+  #missionCine p{font-size:10px !important;max-height:4.8em !important}
+  #keyCine{padding:0 3vw 5vh !important}
+  #keyCine .cineContent{padding:10px 12px !important}
+}
+</style>
+
+
+<style id="mission-guidance-upgrade">
+#missionGuide{position:fixed;left:14px;top:176px;z-index:5;width:min(285px,38vw);padding:11px 13px;background:rgba(5,17,27,.88);border:1px solid #a9e8f588;box-shadow:0 7px 24px #0008;backdrop-filter:blur(6px);pointer-events:none;font:10px/1.55 monospace;color:#d8f4ff}
+#missionGuide b{display:block;color:#ffd89c;letter-spacing:.12em;font-size:11px;margin-bottom:5px}
+#missionGuide strong{color:#fff}
+#c2TaskHud{display:none;position:fixed;left:14px;top:176px;z-index:6;width:min(300px,40vw);padding:11px 13px;background:rgba(8,16,24,.91);border:1px solid #ffc27b88;box-shadow:0 8px 28px #0009;backdrop-filter:blur(7px);pointer-events:none;font:10px/1.5 monospace;color:#f4eee5}
+#c2TaskHud .c2head{font-weight:800;letter-spacing:.14em;color:#ffd39a;margin-bottom:7px}
+#c2TaskHud .c2task{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid #ffffff18}
+#c2TaskHud .c2task em{font-style:normal;color:#8edcff}
+#c2TaskHud .c2task.done em{color:#72efad}
+#c2TaskHud .c2hint{margin-top:7px;color:#9eb3c0;font-size:9px}
+#c2Map{position:fixed;inset:0;z-index:45;display:none;place-items:center;background:rgba(1,6,12,.9);backdrop-filter:blur(9px);padding:18px}
+#c2Map .c2mapCard{width:min(820px,96vw);max-height:90vh;overflow:auto;padding:22px;background:linear-gradient(145deg,#1a2d3a,#07111b);border:1px solid #ffce8b88;box-shadow:0 18px 70px #000b}
+#c2Map h2{margin:0 0 5px;color:#ffe0b2;letter-spacing:.12em}
+#c2Map .mapIntro{font:11px/1.6 monospace;color:#a9becb;margin:0 0 15px}
+#c2Map .c2mapGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#c2Map .c2mapItem{padding:12px;border:1px solid #6b899766;background:#0b1c29;color:#e9f5fb;font:11px/1.5 monospace}
+#c2Map .c2mapItem b{display:block;color:#ffdda9;font-size:12px}
+#c2Map .c2mapItem small{color:#91dfff}
+#c2Map .mapFoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:15px;font:10px monospace;color:#9eb7c6;flex-wrap:wrap}
+#c2Map button{padding:10px 16px;background:#194c63;border:1px solid #9edff088;color:white;cursor:pointer}
+#c2TaskHud{width:min(340px,42vw);font-size:11px;line-height:1.55;border-left:3px solid #ffbd6e}
+#c2TaskHud .c2task{padding:6px 0;font-size:10px}
+#c2TaskHud .c2task span:first-child{font-weight:700;color:#f2eee7}
+#c2TaskHud .c2task em{white-space:nowrap;font-size:9px}
+#c2TaskHud .c2hint{font-size:10px;line-height:1.5;color:#b4c7d0}
+#c2WaypointHud{position:fixed;right:14px;top:142px;z-index:7;width:min(290px,34vw);padding:12px 14px;background:linear-gradient(135deg,rgba(20,24,30,.94),rgba(6,15,23,.91));border:1px solid #ffc27b99;box-shadow:0 8px 28px #000b;pointer-events:none;font:10px/1.5 monospace;color:#fff1db}
+#c2WaypointHud[hidden]{display:none}
+#c2WaypointHud .c2wayLabel{font-size:9px;letter-spacing:.18em;color:#ffc880;margin-bottom:7px}
+#c2WaypointHud .c2wayMain{display:flex;align-items:center;gap:12px}
+#c2WaypointArrow{display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#ffb65320;border:1px solid #ffc27b99;color:#ffd28d;font-size:25px;transform-origin:center}
+#c2WaypointName{display:block;font-size:12px;color:#fff;font-weight:800;letter-spacing:.07em}
+#c2WaypointStatus{display:block;margin-top:3px;color:#a8d7e9;font-size:9px}
+#c2WaypointDistance{margin-top:8px;color:#ffd59f;font-size:11px;font-weight:800}
+#c2WaypointHud .c2wayFoot{margin-top:8px;padding-top:7px;border-top:1px solid #ffffff22;color:#9cb2bf;font-size:9px}
+.c2deckDiagram{height:230px;display:grid;grid-template-columns:1fr 1.3fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:6px;padding:10px;margin:12px 0 16px;background:#050d15;border:1px solid #86b5c866;position:relative}
+.c2deckRoom{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:7px;border:1px solid #6d8896;background:linear-gradient(145deg,#293d49,#10212c);font:700 10px/1.35 monospace;color:#ffe1b6;box-shadow:inset 0 0 20px #0006}
+.c2deckRoom small{display:block;font:8px/1.35 monospace;color:#a8d7e9;margin-top:4px}
+.c2deckRoom.bridge{grid-column:1;grid-row:1}.c2deckRoom.med{grid-column:3;grid-row:1}.c2deckRoom.eng{grid-column:1;grid-row:3}.c2deckRoom.vent{grid-column:2;grid-row:3}.c2deckRoom.pod{grid-column:3;grid-row:3;border-color:#b95a56;background:linear-gradient(145deg,#492b30,#1c1219)}.c2deckRoom.corridor{grid-column:2;grid-row:1/3;border-color:#d2a364;background:linear-gradient(90deg,#1d3038,#31424a,#1d3038)}
+.c2deckDiagram:after{content:'FORWARD / AIRLOCK 03';position:absolute;left:50%;top:3px;transform:translateX(-50%);font:8px monospace;letter-spacing:.15em;color:#82a7b7}
+@media(max-width:620px){#missionGuide,#c2TaskHud{left:8px;top:142px;width:min(235px,62vw);font-size:9px;padding:8px 9px}#c2WaypointHud{right:8px;top:auto;bottom:58px;width:min(250px,57vw);padding:8px 10px}#c2Map .c2mapGrid{grid-template-columns:1fr}#c2Map .c2mapCard{padding:14px}.c2deckDiagram{height:190px;gap:4px;padding:6px}.c2deckRoom{font-size:8px}.c2deckRoom small{font-size:7px}}
+
+</style>
+
+<div id="crewHud" aria-live="polite"><b>ODYSSEY 9 // CREW STATUS</b><div id="crewStatusLines">Crew link initializing…</div></div>
+
+<div id="missionGuide" hidden><b>MISSION ORDERS // CHAPTER 1</b><strong>1.</strong> Press <strong>M</strong> to open the station deck map.<br><strong>2.</strong> Visit Medical Bay, Engineering Core and Observatory.<br><strong>3.</strong> Find the glowing console and press <strong>E</strong>.<br><strong>4.</strong> Your crew AI also travels to assigned consoles. Restore 3 critical systems to reveal the Keys.</div>
+<div id="c2TaskHud" aria-live="polite"><div class="c2head">CHAPTER 2 · PART 1 // INSIDE THE SHIP</div><div id="c2TaskList"></div><div class="c2hint">YOUR CREW WORKS AUTOMATICALLY. Follow the amber beams, press E beside a console to help, and press M for the ship map.</div></div>
+<div id="c2WaypointHud" aria-live="polite" hidden><div class="c2wayLabel">NEXT SHIP OBJECTIVE</div><div class="c2wayMain"><span id="c2WaypointArrow">➤</span><span><b id="c2WaypointName">COMMAND BRIDGE</b><small id="c2WaypointStatus">MIKA · EN ROUTE</small></span></div><div id="c2WaypointDistance">FOLLOW AMBER MARKER</div><div class="c2wayFoot">E · HELP AT CONSOLE &nbsp; | &nbsp; M · SHIP MAP</div></div>
+<div id="c2Map" role="dialog" aria-modal="true" aria-label="Odyssey 9 ship schematic"><div class="c2mapCard"><h2>ODYSSEY 9 // SHUTTLE DECK SCHEMATIC</h2><p class="mapIntro">YOU ARE INSIDE THE ODYSSEY 9 HULL. EVERY CHAPTER 2 TASK IS ON THIS DECK. Use the floor plan to locate the amber consoles; your crew AI will travel to its assigned station automatically.</p><div class="c2deckDiagram" aria-label="Top down ship layout"><div class="c2deckRoom bridge" data-room="bridge">COMMAND BRIDGE<small>MIKA · NAVIGATION</small></div><div class="c2deckRoom med" data-room="medical">MEDICAL BAY<small>AMINA · LIFE SUPPORT</small></div><div class="c2deckRoom eng" data-room="engineering">ENGINEERING CORE<small>EZRA · POWER</small></div><div class="c2deckRoom vent" data-room="vent">VENT CONTROL<small>KAIRO · SEALS</small></div><div class="c2deckRoom pod">ESCAPE POD BAY<small>SEALED BY BLAST GATE</small></div><div class="c2deckRoom corridor">CENTRAL CREW CORRIDOR</div></div><div id="c2MapGrid" class="c2mapGrid"></div><div class="mapFoot"><span id="c2MapProgress">SHIP SYSTEMS: 0 / 4</span><button id="closeC2Map" type="button">RETURN TO MISSION</button></div></div></div>
+
+<button id="roomMapBtn" type="button">M · STATION MAP</button>
+<div id="abilityPanel">
+ <button type="button" data-ability="mika">1 · GOLDEN SWORD<small>TEAM DAMAGE ×2</small></button>
+ <button type="button" data-ability="healer">2 · MASS HEAL<small>RESTORE CREW & PLAYERS</small></button>
+ <button type="button" data-ability="archer">3 · PHOENIX VOLLEY<small>BURNING ARROWS</small></button>
+ <button type="button" data-ability="fighter">4 · AURA MINIONS<small>SUMMON 3 ALLIES</small></button>
+</div>
+<div id="roomMap" role="dialog" aria-modal="true" aria-label="Station room map">
+ <div class="mapCard"><h2>ALANTO-12 // DECK MAP</h2><p class="mapSub">TEN EXPLOREABLE LOCATIONS · SELECT A ROOM TO TRANSFER · E INTERACTS WITH THE TASK CONSOLE</p><div id="roomGrid"></div><div id="roomMapFooter"><span id="roomMapProgress">SYSTEM TASKS: 0 / 3</span><button id="closeRoomMap" type="button">RETURN TO MISSION</button></div></div>
+</div>
+<div id="cineLetterboxFlash"></div>
+<div id="missionCine" role="dialog" aria-live="polite">
+ <div class="cineBox"><div class="cineTag" id="chapterCineTag">ODYSSEY 9 // CINEMATIC RECORD</div><h2 id="chapterCineTitle"></h2><p id="chapterCineBody"></p><div class="cineActions"><button id="chapterCineSkip" type="button">SKIP SCENE</button><button id="chapterCineContinue" type="button">CONTINUE ▶</button></div></div>
+</div>
+
+<script>
+(function(){
+  const boot = window.__ODYSSEY_BOOT__ = {ready:false, started:false, error:''};
+  function report(message){
+    const text=String(message||'Unknown startup error').slice(0,1200);
+    boot.error=text;
+    const panel=document.getElementById('bootError');
+    if(panel){panel.hidden=false;panel.textContent='ODYSSEY 9 STARTUP DIAGNOSTIC\\n'+text;}
+    const status=document.getElementById('netStatus');
+    if(status)status.textContent='STARTUP ERROR // '+text.slice(0,220);
+  }
+  window.__odysseyReportBootError=report;
+  window.addEventListener('error',function(e){
+    if(!boot.ready)report((e&&e.message)||'The 3D game module failed to initialise.');
+  });
+  window.addEventListener('unhandledrejection',function(e){
+    if(!boot.ready)report((e&&e.reason&&e.reason.message)||String(e&&e.reason||'Module startup was rejected.'));
+  });
+  document.addEventListener('DOMContentLoaded',function(){
+    const play=document.getElementById('play');
+    if(play)play.addEventListener('click',function(){
+      setTimeout(function(){
+        if(!boot.ready&&!boot.error)report('The 3D engine has not finished loading. Check that your browser can load the Three.js library, then refresh this page.');
+      },5000);
+    });
+  });
+})();
+</script>
+<script type="module">
+const THREE = await (async()=>{
+  const sources=[
+    'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
+    'https://unpkg.com/three@0.160.0/build/three.module.js',
+    'https://esm.sh/three@0.160.0'
+  ];
+  const failures=[];
+  for(const url of sources){
+    try{
+      const module=await import(url);
+      console.info('ODYSSEY 9 // 3D ENGINE READY // '+url);
+      return module;
+    }catch(error){
+      failures.push(url+' → '+(error&&error.message?error.message:String(error)));
+    }
+  }
+  const message='The 3D engine could not load from the available library sources. Check your internet connection or whether your browser blocks these hosts.\\n'+failures.join('\\n');
+  window.__odysseyReportBootError?.(message);
+  throw new Error(message);
+})();
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xb6c9d2);scene.fog=new THREE.FogExp2(0xc99c7b,.0024);
+const camera=new THREE.PerspectiveCamera(78,innerWidth/innerHeight,.08,700);camera.rotation.order='YXZ';
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe8cf,0x806151,2.15));const keyLight=new THREE.DirectionalLight(0xffd8ae,2.35);keyLight.position.set(-35,90,35);keyLight.castShadow=true;keyLight.shadow.mapSize.set(1024,1024);keyLight.shadow.camera.left=-75;keyLight.shadow.camera.right=75;keyLight.shadow.camera.top=75;keyLight.shadow.camera.bottom=-75;scene.add(keyLight);
+const mat=(c,m=0,r=.75)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const rockMat=mat(0x8b7668,.08,.92),iceMat=mat(0xd2b9a1,.15,.52),metalMat=mat(0x59636a,.65,.38),darkMat=mat(0x242b31,.35,.6),glowMat=new THREE.MeshStandardMaterial({color:0x6edcff,emissive:0x1689bb,emissiveIntensity:2.1}),amberMat=new THREE.MeshStandardMaterial({color:0xffb653,emissive:0x8d350d,emissiveIntensity:1.2}),redMat=new THREE.MeshStandardMaterial({color:0xff4b42,emissive:0xa20c0c,emissiveIntensity:2});
+function box(parent,x,y,z,sx,sy,sz,material){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+// Supports both sphere(parent,x,y,z,r,material) and scaled sphere(parent,x,y,z,sx,sy,sz,material).
+function sphere(parent,x,y,z,r,material,...extra){let geometryRadius=r,finalMaterial=material,scale=[1,1,1];if(extra.length===2&&typeof material==='number'&&typeof extra[0]==='number'&&extra[1]&&typeof extra[1]==='object'){geometryRadius=1;scale=[r,material,extra[0]];finalMaterial=extra[1]}const m=new THREE.Mesh(new THREE.SphereGeometry(geometryRadius,14,10),finalMaterial);m.position.set(x,y,z);m.scale.set(scale[0],scale[1],scale[2]);m.castShadow=true;parent.add(m);return m}
+// Jupiter's banded disc in the sky.
+const texCanvas=document.createElement('canvas');texCanvas.width=1024;texCanvas.height=512;const tc=texCanvas.getContext('2d');const baseGrad=tc.createLinearGradient(0,0,0,512);baseGrad.addColorStop(0,'#d9b18d');baseGrad.addColorStop(.25,'#a97560');baseGrad.addColorStop(.48,'#e4c8a7');baseGrad.addColorStop(.72,'#9a6c5d');baseGrad.addColorStop(1,'#d5aa83');tc.fillStyle=baseGrad;tc.fillRect(0,0,1024,512);const jBands=[['#8f6259',34],['#e3c6a2',48],['#b47e67',35],['#f0d6b2',54],['#986b5d',42],['#d9b18d',56],['#805b53',34],['#e5c5a2',50],['#b57f68',42],['#d5ad8d',48],['#79574f',38],['#e6c9aa',35]];let jy=-24;jBands.forEach(([col,h],bi)=>{tc.fillStyle=col;tc.beginPath();tc.moveTo(0,jy);for(let x=0;x<=1024;x+=16)tc.lineTo(x,jy+Math.sin(x*.012+bi*1.7)*7+Math.sin(x*.034+bi)*3);for(let x=1024;x>=0;x-=16)tc.lineTo(x,jy+h+Math.sin(x*.01+bi)*5);tc.closePath();tc.fill();jy+=h});for(let i=0;i<950;i++){const y=Math.random()*512,x=Math.random()*1024;tc.strokeStyle=Math.random()>.5?'rgba(255,239,216,.20)':'rgba(72,43,38,.14)';tc.lineWidth=.6+Math.random()*2;tc.beginPath();tc.moveTo(x,y);tc.lineTo(x+12+Math.random()*52,y+(Math.random()-.5)*3);tc.stroke()}const storm=tc.createRadialGradient(720,300,8,720,300,94);storm.addColorStop(0,'#d88b69');storm.addColorStop(.48,'#bc705b');storm.addColorStop(.75,'#92584f');storm.addColorStop(1,'rgba(146,88,79,0)');tc.fillStyle=storm;tc.beginPath();tc.ellipse(720,300,145,62,-.12,0,Math.PI*2);tc.fill();for(let i=0;i<120;i++){tc.strokeStyle='rgba(245,205,168,.18)';tc.lineWidth=1;tc.beginPath();tc.ellipse(720+(Math.random()-.5)*130,300+(Math.random()-.5)*48,30+Math.random()*75,5+Math.random()*18,Math.random()*.4,0,Math.PI*2);tc.stroke()}const jtex=new THREE.CanvasTexture(texCanvas);jtex.colorSpace=THREE.SRGBColorSpace;jtex.anisotropy=4;const jupiter=new THREE.Mesh(new THREE.SphereGeometry(245,64,48),new THREE.MeshBasicMaterial({map:jtex}));jupiter.position.set(0,36,-445);jupiter.rotation.y=-.3;scene.add(jupiter);const jupiterHalo=new THREE.Mesh(new THREE.SphereGeometry(249,48,32),new THREE.MeshBasicMaterial({color:0xf0c49f,transparent:true,opacity:.10,side:THREE.BackSide,depthWrite:false}));jupiterHalo.position.copy(jupiter.position);scene.add(jupiterHalo);
+const floor= new THREE.Mesh(new THREE.PlaneGeometry(900,900,1,1),mat(0x9b8271,.08,.96));floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+// Bright cream-and-amber cloud banks make the station feel suspended in Jupiter's upper atmosphere.
+const cloudBank=new THREE.Group();scene.add(cloudBank);const cloudMat=new THREE.MeshStandardMaterial({color:0xf2d6bc,roughness:1,transparent:true,opacity:.42,depthWrite:false});for(let i=0;i<34;i++){const cg=new THREE.Group();const cx=(Math.random()-.5)*300,cz=-35-Math.random()*210,cy=-4+Math.random()*13;cg.position.set(cx,cy,cz);const pieces=3+Math.floor(Math.random()*4);for(let j=0;j<pieces;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),cloudMat);puff.position.set((Math.random()-.5)*13,(Math.random()-.5)*2,(Math.random()-.5)*10);puff.scale.set(4+Math.random()*7,1.2+Math.random()*2,3+Math.random()*5);cg.add(puff)}cloudBank.add(cg)}
+
+// Distant ridges and a traversable station approach.
+for(let i=0;i<42;i++){const a=i/42*Math.PI*2,r=100+Math.random()*65,h=9+Math.random()*25;const m=new THREE.Mesh(new THREE.ConeGeometry(10+Math.random()*15,h,5),rockMat);m.position.set(Math.cos(a)*r,h/2-1,Math.sin(a)*r);m.rotation.y=Math.random()*6;m.castShadow=true;scene.add(m)}
+// Landing pad and habitat structure.
+const habitat=new THREE.Group();scene.add(habitat);habitat.position.set(0,0,-26);box(habitat,0,4,0,26,8,17,metalMat);box(habitat,0,8.1,0,25,.5,16,darkMat);for(let x=-9;x<=9;x+=6){const w=box(habitat,x,4,8.58,3,2.5,.12,glowMat);w.material=glowMat}box(habitat,0,1.4,8.7,5,2.8,.25,darkMat);box(habitat,0,1.4,8.9,2.2,2.6,.3,amberMat);for(let x of [-13,13]){box(habitat,x,1,0,.5,2,15,iceMat);for(let y=1;y<7;y+=2)box(habitat,x,y,0,.7,.12,15,metalMat)}
+// Landing lights / antenna.
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const l=new THREE.PointLight(0x4ccaff,1.1,17);l.position.set(Math.cos(a)*18,.7,Math.sin(a)*18-26);scene.add(l);const orb=sphere(scene,l.position.x,.45,l.position.z,.22,glowMat)}
+const antenna=new THREE.Group();antenna.position.set(20,0,-43);scene.add(antenna);box(antenna,0,8,0,.7,16,.7,metalMat);box(antenna,0,15,0,7,.35,.35,iceMat);sphere(antenna,0,16,0,.6,glowMat);for(let z=-3;z<=3;z+=1.5)box(antenna,0,9,z,.18,.18,.18,amberMat);
+// Alanto-12 atmospheric landing platform and the Odyssey 9 descent shuttle.
+const landingPad=new THREE.Group();landingPad.position.set(0,0,-62);scene.add(landingPad);const padDisc=new THREE.Mesh(new THREE.CylinderGeometry(14,15,.75,48),metalMat);padDisc.position.y=.1;padDisc.receiveShadow=true;padDisc.castShadow=true;landingPad.add(padDisc);const padRing=new THREE.Mesh(new THREE.TorusGeometry(12.5,.28,10,64),amberMat);padRing.rotation.x=Math.PI/2;padRing.position.y=.55;landingPad.add(padRing);const padInner=new THREE.Mesh(new THREE.TorusGeometry(7,.13,8,48),glowMat);padInner.rotation.x=Math.PI/2;padInner.position.y=.58;landingPad.add(padInner);for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const marker=sphere(landingPad,Math.cos(a)*13,.65,Math.sin(a)*13,.34,i%2?glowMat:amberMat);marker.material=marker.material.clone()}box(landingPad,0,.52,0,4,.12,9,iceMat);
+const ship=new THREE.Group();scene.add(ship);const shipHull=mat(0xc8d0d2,.7,.32),shipEdge=mat(0x596a75,.8,.28),glassMat=new THREE.MeshStandardMaterial({color:0x7bd9ef,metalness:.35,roughness:.16,emissive:0x17627a,emissiveIntensity:.65}),shipGold=mat(0xe5a85e,.55,.35);box(ship,0,0,0,4.8,2.2,13,shipHull);box(ship,0,-.05,1.4,5.4,1.2,7,shipEdge);const nose=new THREE.Mesh(new THREE.ConeGeometry(2.4,5.6,8),shipHull);nose.rotation.x=-Math.PI/2;nose.position.set(0,0,-9.1);ship.add(nose);const cockpit=sphere(ship,0,.9,-4.2,1.8,glassMat);cockpit.scale.set(1.05,.48,1.45);for(const side of [-1,1]){const wing=box(ship,side*4.4,-.15,1.5,4.8,.38,6,shipHull);wing.rotation.y=side*.08;box(ship,side*5.8,.15,4.3,.45,1.5,1.1,shipEdge);box(ship,side*1.9,-.95,5.8,.42,1.1,.55,shipEdge);const engine=new THREE.Mesh(new THREE.CylinderGeometry(.72,.95,2.1,12),shipEdge);engine.rotation.x=Math.PI/2;engine.position.set(side*1.55,-.15,7.1);ship.add(engine)}box(ship,0,1.22,3.7,1.1,.15,3,shipGold);for(let side of [-1,1]){const fin=box(ship,side*1.7,1,5.5,.18,1.9,2.1,shipEdge);fin.rotation.z=-side*.12}const flames=[];const engineLights=[];for(let side of [-1,1]){const flame=new THREE.Mesh(new THREE.ConeGeometry(.58,3.2,12),new THREE.MeshBasicMaterial({color:0xffa64e,transparent:true,opacity:.88}));flame.rotation.x=Math.PI/2;flame.position.set(side*1.55,-.15,9.65);ship.add(flame);flames.push(flame);const light=new THREE.PointLight(0xff9a4a,4,18);light.position.set(side*1.55,.0,9.2);ship.add(light);engineLights.push(light)}const gear=[];for(let side of [-1,1]){const leg=box(ship,side*1.7,-1.55,-1.5,.18,1.2,.18,shipEdge);const foot=box(ship,side*1.7,-2.12,-1.5,.9,.14,.65,shipGold);gear.push(leg,foot)}ship.position.set(0,4,-62);ship.visible=true;ship.userData.flames=flames;ship.userData.engineLights=engineLights;ship.userData.gear=gear;ship.userData.flames.forEach(f=>f.visible=false);ship.userData.engineLights.forEach(l=>l.intensity=.15);
+
+// Crates, boulders and ice shards along a wide route.
+const deco=new THREE.Group();scene.add(deco);for(let i=0;i<110;i++){let x=(Math.random()-.5)*180,z=-Math.random()*180;const isCrate=Math.random()<.48;if(isCrate){const c=box(deco,x,.9,z,1.5+Math.random()*1.5,1.5+Math.random()*1.2,1.5+Math.random()*1.2,Math.random()<.5?metalMat:rockMat);c.rotation.y=Math.random()*3}else{const b=new THREE.Mesh(new THREE.DodecahedronGeometry(1+Math.random()*2,0),Math.random()<.35?iceMat:rockMat);b.position.set(x,.5+Math.random()*1.3,z);b.scale.y=.65+Math.random();b.rotation.set(Math.random(),Math.random(),Math.random());b.castShadow=true;deco.add(b)}}
+// Relay cells and extraction beacon.
+const relayPositions=[new THREE.Vector3(-18,0,-9),new THREE.Vector3(22,0,-53),new THREE.Vector3(-5,0,-91)];const relays=[];function makeRelay(pos){const g=new THREE.Group();g.position.copy(pos);scene.add(g);box(g,0,.65,0,1.2,1.3,1.2,metalMat);sphere(g,0,1.55,0,.48,glowMat);const ring=new THREE.Mesh(new THREE.TorusGeometry(.85,.08,8,28),amberMat);ring.rotation.x=Math.PI/2;ring.position.y=.2;g.add(ring);return {g,active:true}}relayPositions.forEach(p=>relays.push(makeRelay(p)));const beacon=new THREE.Group();beacon.position.set(20,0,-43);scene.add(beacon);const beaconRing=new THREE.Mesh(new THREE.TorusGeometry(3,.22,10,40),glowMat);beaconRing.rotation.x=Math.PI/2;beaconRing.position.y=.12;beacon.add(beaconRing);const beaconCore=sphere(beacon,0,2,0,.7,amberMat);
+// Keys: floating alien key-shaped creatures, stylised and non-graphic.
+const keys=[];function makeKey(pos,idx){const g=new THREE.Group();const dark=idx%2?mat(0x202a32,.8,.34):mat(0x34404a,.7,.32);const shaft=new THREE.Group();g.add(shaft);const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.18,10,28),dark);ring.position.y=1.55;shaft.add(ring);const inner=new THREE.Mesh(new THREE.TorusGeometry(.34,.07,8,22),amberMat);inner.position.y=1.55;shaft.add(inner);const body=box(shaft,0,.45,0,.3,1.7,.3,dark);const tooth1=box(shaft,.34,-.12,0,.55,.23,.32,dark);const tooth2=box(shaft,.25,.2,0,.38,.22,.32,dark);const eye1=sphere(shaft,-.16,.95,.19,.09,redMat),eye2=sphere(shaft,.16,.95,.19,.09,redMat);for(let s of [-1,1]){const limb=box(shaft,s*.48,.67,0,.12,.72,.12,dark);limb.rotation.z=s*.32;const leg=box(shaft,s*.2,-.65,0,.13,.55,.13,dark);leg.rotation.z=-s*.2}g.position.copy(pos);scene.add(g);const aura=new THREE.PointLight(0xff5548,.65,7);aura.position.y=1;g.add(aura);const entity={id:idx,g,shaft,hp:4,maxHp:4,stun:0,phase:Math.random()*6,speed:2.3+Math.random()*1.2,aura};keys.push(entity);return entity}const player={pos:new THREE.Vector3(0,1.7,15),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100*((window.__SKYPORT_GAME_UPGRADES?.effects?.suitIntegrity)||1),charge:100,cells:0,flash:true,grounded:true};camera.position.copy(player.pos);
+const lamp=new THREE.SpotLight(0xdaf4ff,2.2,42,Math.PI/7,.42,1.2);camera.add(lamp);lamp.position.set(0,0,0);lamp.target.position.set(0,0,-1);camera.add(lamp.target);scene.add(camera);
+let state='menu',startedAt=0,elapsed=0,toastTimer=0,pulseCooldown=0,cutIndex=0,currentScenes=[],sceneNextAction=null,firstCellLog=false,enemyHitFlash=0;const down={};let jumpVel=0,walking=0,interactTarget=null;
+const logs=[
+{tag:'ODYSSEY 9 // DESCENT CAMERA // 04:17 UTC',title:'JUPITER — ATMOSPHERIC TOUCHDOWN',body:'FLIGHT COMPUTER: Jupiter visual confirmed. Cloud-top winds increasing.\n\nPILOT: “There it is. The whole horizon is moving… look at those bands.”\n\nCOMMANDER: “Alanto-12, this is Odyssey 9. Beginning final descent to your buoyant landing platform. Heat shield is holding. Engines to vertical.”\n\nMISSION CONTROL: “Welcome to Jupiter. Set her down gently.”'},
+{tag:'RECOVERED BLACK BOX // TAPE 02',title:'THE SILENT HABITAT',body:'ENGINEER: “The relay cells are missing. The doors are cycling by themselves.”\n\nMEDIC: “Something is tapping from inside the ventilation shaft. It sounds like keys.”\n\nCOMMANDER: “Nobody goes alone. Restore the beacon. Keep your helmet lamps on.”'},
+{tag:'RECOVERED BLACK BOX // TAPE 03',title:'CONTACT EVENT',body:'PILOT: “Movement at the edge of the floodlights!”\n\nRECORDER: Three unknown entities moving against local gravity. Metallic ringing detected.\n\nCOMMANDER: “Use the suit resonance field. It disrupts their signal. Do not let them reach the relay.”'},
+{tag:'RECOVERED BLACK BOX // TAPE 04',title:'ASCENT WINDOW',body:'BEACON ONLINE. The ascent capsule is receiving the signal.\n\nFINAL CREW TRANSMISSION: “If anyone finds this recording, the Keys are still below the station. Do not answer the tapping.”'}];
+let landingStart=0,landingComplete=false;
+function showCut(idx,after){currentScenes=logs;cutIndex=idx;sceneNextAction=after;$('sceneTag').textContent=logs[idx].tag;$('sceneTitle').textContent=logs[idx].title;$('sceneBody').textContent=logs[idx].body;$('cutscene').style.display='flex';state='cutscene';document.exitPointerLock?.();if(idx===0){landingStart=performance.now();landingComplete=false;$('sceneNext').disabled=true;$('sceneNext').textContent='DESCENT IN PROGRESS…';$('sceneSkip').textContent='SKIP DESCENT';ship.visible=true;ship.position.set(0,94,-75);ship.rotation.set(.08,0,-.035);ship.userData.gear.forEach(o=>o.visible=false);ship.userData.flames.forEach(f=>f.visible=true);ship.userData.engineLights.forEach(l=>l.intensity=3.8)}}
+function advanceCut(){if(cutIndex===0&&!landingComplete)return;$('cutscene').style.display='none';$('sceneSkip').textContent='SKIP LOG';if(sceneNextAction){const f=sceneNextAction;sceneNextAction=null;f()}else state='playing';updateLockHint()}
+function updateLandingCinematic(now){const raw=Math.min(1,(now-landingStart)/11500),t=raw*raw*(3-2*raw);ship.position.set(Math.sin(raw*Math.PI)*7*(1-t),94*(1-t)+3.7*t,-75+13*t);ship.rotation.set(.10*(1-t),Math.sin(now*.00024)*.025*(1-t),Math.sin(now*.0014)*.025*(1-t));ship.userData.flames.forEach((f,i)=>{f.scale.set(1,.8+Math.sin(now*.018+i)*.18,1);f.visible=raw<.94});ship.userData.engineLights.forEach(l=>l.intensity=raw<.94?3.8+Math.sin(now*.02)*.8:.15);const camA=new THREE.Vector3(82,60,62),camB=new THREE.Vector3(32,15,-17);camera.position.lerpVectors(camA,camB,t);camera.lookAt(ship.position.x,ship.position.y-1,ship.position.z);jupiter.rotation.y+=.000015;if(raw>=1&&!landingComplete){landingComplete=true;ship.position.set(0,3.7,-62);ship.rotation.set(0,0,0);ship.userData.flames.forEach(f=>f.visible=false);ship.userData.engineLights.forEach(l=>l.intensity=.1);ship.userData.gear.forEach(o=>o.visible=true);$('sceneNext').disabled=false;$('sceneNext').textContent='ENTER ALANTO-12 ▶';$('sceneBody').textContent+='\n\nFLIGHT COMPUTER: TOUCHDOWN CONFIRMED. LANDING GEAR LOCKED.\n\nODYSSEY 9 is now secured to the Alanto-12 cloud-deck station.'}}
+$('sceneNext').onclick=advanceCut;$('sceneSkip').onclick=()=>{if(cutIndex===0&&!landingComplete){landingComplete=true;ship.position.set(0,3.7,-62);ship.rotation.set(0,0,0);ship.userData.flames.forEach(f=>f.visible=false);ship.userData.engineLights.forEach(l=>l.intensity=.1);ship.userData.gear.forEach(o=>o.visible=true);$('sceneNext').disabled=false;$('sceneBody').textContent+='\n\nFLIGHT COMPUTER: TOUCHDOWN CONFIRMED. LANDING GEAR LOCKED.'}advanceCut()};
+function startMission(){ $('screen').style.display='none';$('hud').style.display='block';firstCellLog=false;landingComplete=false;player.hp=100*((window.__SKYPORT_GAME_UPGRADES?.effects?.suitIntegrity)||1);player.charge=100;player.cells=0;player.pos.set(0,1.7,15);player.yaw=0;player.pitch=0;elapsed=0;for(const oldKey of keys)scene.remove(oldKey.g);keys.length=0;relays.forEach(r=>{r.active=true;r.g.visible=true});for(let i=0;i<7;i++){let a=i/7*Math.PI*2;makeKey(new THREE.Vector3(Math.cos(a)*22,1,-32+Math.sin(a)*25),i)}startedAt=performance.now();state='playing';showCut(0,()=>{state='playing';requestGamePointerLock()})}
+$('play').onclick=startMission;$('restart').onclick=startMission;$('endMenu').onclick=()=>{state='menu';$('endScreen').style.display='none';$('hud').style.display='none';$('screen').style.display='grid'};$('menuControls').onclick=()=>{$('controls').style.display='grid';state='controls'};$('closeControls').onclick=()=>{$('controls').style.display='none';if(startedAt)state='playing';updateLockHint()};$('missionFiles').onclick=()=>showCut(1,()=>{state='menu';$('screen').style.display='grid';$('cutscene').style.display='none'});
+function showToast(t){$('toast').textContent=t;toastTimer=2.5}
+let lockRequestPending=false,dragLookPointer=null;
+function updateLockHint(){const h=$('lockHint');if(!h)return;h.style.display=state==='playing'&&document.pointerLockElement!==renderer.domElement?'grid':'none'}
+function requestGamePointerLock(){
+  if(state!=='playing'||document.pointerLockElement===renderer.domElement||lockRequestPending){updateLockHint();return}
+  const canvas=renderer.domElement;
+  try{
+    lockRequestPending=true;
+    const result=canvas.requestPointerLock();
+    if(result&&typeof result.then==='function')result.then(()=>{lockRequestPending=false;updateLockHint()}).catch(()=>{lockRequestPending=false;updateLockHint();showToast('MOUSE LOCK WAS BLOCKED — USE THE CLICK-TO-LOCK PANEL')});
+    else {updateLockHint();setTimeout(()=>{lockRequestPending=false;updateLockHint()},700)}
+  }catch(err){lockRequestPending=false;updateLockHint();showToast('MOUSE LOCK UNAVAILABLE — DRAG TO LOOK')}
+}
+function openControls(){if($('controls').style.display==='grid'){$('controls').style.display='none';if(state==='controls')state='playing';updateLockHint()}else{$('controls').style.display='grid';state='controls';document.exitPointerLock?.();updateLockHint()}}
+$('lockHint').addEventListener('click',()=>requestGamePointerLock());$('lockHint').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();requestGamePointerLock()}});
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='tab'){e.preventDefault();openControls();return}down[k]=true;if(k==='f'&&state==='playing'){player.flash=!player.flash;lamp.visible=player.flash}if(k==='q'&&state==='playing')pulse();if(k==='e'&&state==='playing')interact();if(k==='escape'&&state==='playing'){state='paused';document.exitPointerLock?.();showToast('PAUSED — click the view to resume')} });document.addEventListener('keyup',e=>down[e.key.toLowerCase()]=false);
+const gameCanvas=renderer.domElement;gameCanvas.tabIndex=0;gameCanvas.style.outline='none';
+// The first click locks the mouse; subsequent left clicks fire. This avoids losing the first shot to a lock request.
+gameCanvas.addEventListener('mousedown',e=>{if(state!=='playing'||e.button!==0)return;if(document.pointerLockElement===gameCanvas)fireAttack();else requestGamePointerLock()});
+gameCanvas.addEventListener('contextmenu',e=>e.preventDefault());
+gameCanvas.addEventListener('click',()=>{if(state==='paused'){state='playing';requestGamePointerLock();showToast('MISSION RESUMED');return}if(state==='playing'&&document.pointerLockElement!==gameCanvas)requestGamePointerLock()});
+// Drag-to-look fallback keeps the camera usable in browsers/embeds that deny pointer lock.
+gameCanvas.addEventListener('pointerdown',e=>{if(state==='playing'&&document.pointerLockElement!==gameCanvas){dragLookPointer={id:e.pointerId,x:e.clientX,y:e.clientY};try{gameCanvas.setPointerCapture(e.pointerId)}catch(_){}requestGamePointerLock()}});
+gameCanvas.addEventListener('pointermove',e=>{if(state==='playing'&&document.pointerLockElement!==gameCanvas&&dragLookPointer&&dragLookPointer.id===e.pointerId){const dx=e.clientX-dragLookPointer.x,dy=e.clientY-dragLookPointer.y;player.yaw-=dx*.003;player.pitch=THREE.MathUtils.clamp(player.pitch-dy*.003,-Math.PI/2+.015,Math.PI/2-.015);dragLookPointer.x=e.clientX;dragLookPointer.y=e.clientY}});
+['pointerup','pointercancel','lostpointercapture'].forEach(type=>gameCanvas.addEventListener(type,()=>{dragLookPointer=null}));
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===gameCanvas&&state==='playing'){player.yaw-=e.movementX*.0022;player.pitch=THREE.MathUtils.clamp(player.pitch-e.movementY*.0022,-Math.PI/2+.015,Math.PI/2-.015)}});
+document.addEventListener('pointerlockchange',()=>{lockRequestPending=false;updateLockHint();if(document.pointerLockElement!==gameCanvas&&state==='playing')showToast('CLICK TO LOCK MOUSE OR DRAG TO LOOK')});
+document.addEventListener('pointerlockerror',()=>{lockRequestPending=false;updateLockHint();showToast('BROWSER BLOCKED MOUSE LOCK — DRAG TO LOOK INSTEAD')});
+function interact(){let best=null,dist=3.4;for(const r of relays){if(!r.active)continue;let d=r.g.position.distanceTo(new THREE.Vector3(player.pos.x,0,player.pos.z));if(d<dist){best=r;dist=d}}if(best){best.active=false;best.g.visible=false;player.cells++;showToast('RELAY CELL RECOVERED // '+player.cells+'/3');if(player.cells===1&&!firstCellLog){firstCellLog=true;showCut(1,()=>{state='playing';requestGamePointerLock()})}return}if(player.cells>=3&&keys.length===0&&player.pos.distanceTo(new THREE.Vector3(20,0,-43))<7){showCut(3,()=>finish(true));return}showToast('NO INTERACTION IN RANGE')}
+function pulse(){if(pulseCooldown>0||player.charge<22)return;player.charge-=22;pulseCooldown=1.25;const center=new THREE.Vector3(player.pos.x,player.pos.y,player.pos.z);let count=0;for(const k of keys){const d=k.g.position.distanceTo(center);if(d<13){k.stun=3.2;const v=k.g.position.clone().sub(center).setY(0).normalize();k.g.position.addScaledVector(v,5);count++}}showToast(count?'RESONANCE BURST // '+count+' SIGNALS DISRUPTED':'RESONANCE BURST // NO CONTACT');const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.09,8,32),glowMat);ring.position.copy(center);ring.position.y=.2;ring.rotation.x=Math.PI/2;scene.add(ring);let t=0;const animateRing=()=>{t+=.8;ring.scale.setScalar(1+t*2.4);ring.material=glowMat;if(t<5)requestAnimationFrame(animateRing);else{scene.remove(ring);ring.geometry.dispose()}};animateRing()}
+function finish(win){try{if(window.SkyportAuraFarmBridge&&window.SkyportAuraFarmBridge.submitGameLeaderboardScore){const missionScore=(win?1000:0)+(player.cells||0)*100+Object.keys(completedTasks||{}).length;window.SkyportAuraFarmBridge.submitGameLeaderboardScore('jupiter',missionScore).catch(()=>{});}}catch(e){}state='end';$('endTitle').textContent=win?'BEACON RESTORED':'SIGNAL LOST';$('endBody').textContent=win?'The ascent capsule has your signal. The crew archive is sealed. The Key network has been disassembled.\n\nMISSION TIME: '+formatTime(elapsed)+'\nRELAY CELLS: '+player.cells+'/3':'Your suit signal faded before the beacon could be restored. The archive records one final metallic sound.\n\nRELAY CELLS: '+player.cells+'/3';$('endScreen').style.display='grid';document.exitPointerLock?.()}
+function formatTime(s){let m=Math.floor(s/60),v=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(v).padStart(2,'0')}
+function update(dt){if(state!=='playing')return;elapsed+=dt;player.charge=Math.min(100,player.charge+8*dt);pulseCooldown=Math.max(0,pulseCooldown-dt);toastTimer-=dt;if(toastTimer<=0)$('toast').textContent='';const forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));const right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));let move=new THREE.Vector3();if(down.w)move.add(forward);if(down.s)move.sub(forward);if(down.d)move.add(right);if(down.a)move.sub(right);if(move.lengthSq()){move.normalize();const sp=(down.shift?10:6.3)*((window.__SKYPORT_GAME_UPGRADES?.effects?.mobility)||1);player.pos.addScaledVector(move,sp*dt);walking+=dt*(down.shift?13:9)}else walking=0;if(down[' ']&&player.pos.y<=1.71)jumpVel=5.3;jumpVel-=15*dt;player.pos.y=Math.max(1.7,player.pos.y+jumpVel*dt);if(player.pos.y<=1.7)jumpVel=0;camera.position.set(player.pos.x,player.pos.y+(walking?Math.sin(elapsed*10)*.035:0),player.pos.z);camera.rotation.set(player.pitch,player.yaw,0,'YXZ');lamp.visible=player.flash;
+updateKeys(dt);
+for(const r of relays)if(r.active){r.g.rotation.y+=dt*.6;r.g.children[2].rotation.z+=dt*1.3}beaconRing.rotation.z+=dt*.65;beaconCore.position.y=2+Math.sin(elapsed*2)*.25;
+$('healthText').textContent=Math.ceil(player.hp)+'%';$('healthBar').style.width=player.hp+'%';$('chargeBar').style.width=player.charge+'%';$('cells').textContent=player.cells+' / 3';$('threats').textContent=keys.length;$('clock').textContent=formatTime(elapsed);$('objective').textContent=keys.length>0?'OBJECTIVE // DISABLE KEY ENTITIES ('+keys.length+'/7) · RELAY CELLS ('+player.cells+'/3)':player.cells<3?'OBJECTIVE // RECOVER RELAY CELLS ('+player.cells+'/3)':'OBJECTIVE // REACH THE ASCENT BEACON';let near=relays.some(r=>r.active&&r.g.position.distanceTo(new THREE.Vector3(player.pos.x,0,player.pos.z))<3.4)||player.cells>=3&&keys.length===0&&player.pos.distanceTo(new THREE.Vector3(20,0,-43))<7;$('prompt').style.display=near?'block':'none';$('prompt').textContent=near?'[ E ] INTERACT':'';if(player.hp<=0)finish(false)}
+let last=performance.now(),jupiterFrame=0;function frame(now){requestAnimationFrame(frame);let dt=Math.min((now-last)/1000,.04);last=now;update(dt);updateFragments(dt);networkTick(dt,now);updateKeyCinematic(dt,now);for(let i=0;i<cloudBank.children.length;i++){const c=cloudBank.children[i];c.position.x+=Math.sin(now*.00008+i)*dt*.12}if(state==='cutscene'&&cutIndex===0)updateLandingCinematic(now);else if(state==='menu'||state==='cutscene'||state==='end'){camera.position.x=Math.sin(now*.00012)*1.8;camera.position.y=5+Math.sin(now*.00018)*.4;camera.lookAt(0,8,-28);jupiter.rotation.y+=dt*.002}if(jupiterFrame++%3===0)renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera)}requestAnimationFrame(frame);
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.25))});
+
+/* ================= ODYSSEY 9 CO-OP + KEY COMBAT ================= */
+const net={role:'solo',peer:null,peerId:'',room:'',hostId:'',hostConn:null,playerId:'solo',connections:{},remotePlayers:{},avatars:{},localStream:null,mediaCalls:{},mediaStarted:{},mediaReady:{},lastSend:0,lastWorld:0,started:false,keyClear:false,joining:false};
+const fragments=[];let attackCooldown=0,keyCineStart=0,keyCineFrom=null,keyCineTarget=null,mediaMode='';
+function netStatus(t){const el=$('netStatus');if(el)el.textContent=t;const cs=$('commsStatus');if(cs)cs.textContent=net.role==='solo'?'ROOM OFFLINE':net.role.toUpperCase()+' // '+net.room}
+function randomCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
+function parentRoomNotice(code){try{if(window.parent&&window.parent!==window)window.parent.postMessage({sp:'room',game:'jupiter',code},'*')}catch(e){}}
+function connList(){return Object.values(net.connections).filter(c=>c&&c.open)}
+function sendHost(msg){if(net.hostConn&&net.hostConn.open)net.hostConn.send(msg)}
+function broadcast(msg){for(const c of connList())try{c.send(msg)}catch(e){}}
+function roomUi(){const copy=$('copyRoom');if(copy)copy.disabled=!net.room;const inp=$('roomInput');if(inp&&net.room)inp.value=net.room;$('commsPanel').style.display=net.role==='solo'?'none':'block'}
+function createRoom(){
+  if(!window.Peer){netStatus('NETWORK LIBRARY DID NOT LOAD. CHECK INTERNET.');return}
+  shutdownNetwork(false);const code=randomCode(),id='odyssey9-'+code.toLowerCase();net.role='host';net.room=code;net.playerId='host';net.hostId=id;net.joining=true;netStatus('CREATING ROOM '+code+'…');
+  const peer=new Peer(id,{debug:1});net.peer=peer;
+  peer.on('open',()=>{net.joining=false;netStatus('ROOM '+code+' READY // SHARE THE CODE WITH YOUR CREW');$('roomInput').value=code;parentRoomNotice(code);roomUi()});
+  peer.on('connection',c=>watchDataConnection(c,true));
+  peer.on('call',call=>answerMediaCall(call));
+  peer.on('error',e=>{net.joining=false;netStatus(e.type==='unavailable-id'?'ROOM CODE COLLISION — CLICK CREATE ROOM AGAIN':'NETWORK ERROR: '+(e.type||'connection failed'))});
+  roomUi();
+}
+function joinRoom(raw){
+  if(!window.Peer){netStatus('NETWORK LIBRARY DID NOT LOAD. CHECK INTERNET.');return}
+  const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);if(!code){netStatus('ENTER A ROOM CODE FIRST.');return}
+  shutdownNetwork(false);net.role='client';net.room=code;net.hostId='odyssey9-'+code.toLowerCase();net.joining=true;netStatus('CONNECTING TO '+code+'…');
+  const peer=new Peer(undefined,{debug:1});net.peer=peer;
+  peer.on('open',id=>{net.peerId=id;net.playerId=id;const c=peer.connect(net.hostId,{reliable:true});net.hostConn=c;watchDataConnection(c,false)});
+  peer.on('call',call=>answerMediaCall(call));
+  peer.on('error',e=>{net.joining=false;netStatus(e.type==='peer-unavailable'?'ROOM NOT FOUND. CHECK THE CODE AND TRY AGAIN.':'NETWORK ERROR: '+(e.type||'connection failed'))});
+  roomUi();
+}
+function watchDataConnection(c,hostSide){
+  c.on('open',()=>{
+    if(hostSide){
+      if(Object.keys(net.connections).length>=3){c.send({t:'full'});c.close();return}
+      net.connections[c.peer]=c;net.remotePlayers[c.peer]={id:c.peer,name:'Crew '+(Object.keys(net.connections).length+1),pos:new THREE.Vector3(0,1.7,18),yaw:0,hp:100,cells:0};
+      c.send({t:'welcome',room:net.room,started:net.started,playerId:c.peer,mediaReady:net.mediaReady,chapterMode:window.__odysseyChapter2Mode||1,chapter2Part:window.__odysseyChapter2Part||1});broadcastWorld();netStatus('ROOM '+net.room+' // '+(Object.keys(net.connections).length+1)+' EXPLORERS CONNECTED');
+    }else{c.send({t:'hello',name:'Explorer'});net.joining=false;netStatus('JOINED ROOM '+net.room+' // WAITING FOR HOST TO BEGIN');roomUi()}
+  });
+  c.on('data',m=>hostSide?handleHostMessage(c,m):handleClientMessage(m));
+  c.on('close',()=>{if(hostSide){delete net.connections[c.peer];delete net.remotePlayers[c.peer];delete net.mediaReady[c.peer];closeMediaPeer(c.peer);removeAvatar(c.peer);broadcast({t:'media-status',id:c.peer,kind:''});broadcastWorld();netStatus('CREW MEMBER DISCONNECTED // '+Object.keys(net.connections).length+' REMAIN') }else{netStatus('DISCONNECTED FROM HOST');net.role='solo';net.room='';roomUi()}});
+  c.on('error',()=>{});
+}
+function handleHostMessage(c,m){
+  if(!m||typeof m!=='object')return;
+  const p=net.remotePlayers[c.peer];if(!p)return;
+  if(m.t==='hello'){p.name=String(m.name||'Explorer').slice(0,18);c.send({t:'welcome',room:net.room,started:net.started,playerId:c.peer,mediaReady:net.mediaReady,chapterMode:window.__odysseyChapter2Mode||1,chapter2Part:window.__odysseyChapter2Part||1});broadcastWorld();return}
+  if(m.t==='move'&&Array.isArray(m.p)&&m.p.length===3){p.pos.set(Number(m.p[0])||0,Math.max(1.7,Number(m.p[1])||1.7),Number(m.p[2])||0);p.yaw=Number(m.yaw)||0;updateAvatar(c.peer,p.name,p.pos,p.yaw,p.hp);return}
+  if(m.t==='attack'){const hit=resolveAttack(p.pos,Number(m.yaw)||0,Number(m.pitch)||0,1);if(hit)broadcastWorld();return}
+  if(m.t==='pulse'){resolvePulse(p.pos);return}
+  if(m.t==='interact'){if(player.cells>=3&&keys.length===0&&p.pos.distanceTo(new THREE.Vector3(20,0,-43))<7)finish(true);else activateNearestRelay(p.pos);return}
+  if(m.t==='extract'&&player.cells>=3&&keys.length===0&&p.pos.distanceTo(new THREE.Vector3(20,0,-43))<7){showCut(3,()=>finish(true));return}
+  if(m.t==='media-ready'){net.mediaReady[c.peer]=m.kind==='video'?'video':'voice';broadcast({t:'media-status',id:c.peer,kind:net.mediaReady[c.peer]});maybeStartMedia();return}
+  if(m.t==='media-off'){delete net.mediaReady[c.peer];broadcast({t:'media-status',id:c.peer,kind:''});closeMediaPeer(c.peer);return}
+  if(m.t==='leave'){delete net.connections[c.peer];delete net.remotePlayers[c.peer];removeAvatar(c.peer);broadcastWorld()}
+}
+function handleClientMessage(m){
+  if(!m||typeof m!=='object')return;
+  if(m.t==='welcome'){net.joining=false;net.mediaReady=m.mediaReady||{};netStatus('CONNECTED TO ROOM '+net.room+' // WAITING FOR HOST');roomUi();maybeStartMedia();if(m.started&&!net.started){net.started=true;startMission(true)}return}
+  if(m.t==='full'){netStatus('ROOM IS FULL. ASK THE HOST FOR ANOTHER ROOM.');return}
+  if(m.t==='start'){if(!net.started){net.started=true;startMission(true)}return}
+  if(m.t==='world'){applyWorld(m);return}
+  if(m.t==='media-status'){if(m.kind)net.mediaReady[m.id]=m.kind;else delete net.mediaReady[m.id];if(!m.kind)closeMediaPeer(m.id);else maybeStartMedia();return}
+  if(m.t==='key-clear'){applyKeyClear();return}
+  if(m.t==='finish'){finish(!!m.win);return}
+  if(m.t==='relay-log'&&!firstCellLog){firstCellLog=true;showCut(1,()=>{state='playing';requestGamePointerLock()})}
+}
+function remotePlayerList(){const out=[{id:'host',name:'Host',pos:player.pos,yaw:player.yaw,hp:player.hp}];for(const p of Object.values(net.remotePlayers))out.push(p);return out}
+function worldPacket(){return {t:'world',players:remotePlayerList().map(p=>({id:p.id,name:p.name,x:p.pos.x,y:p.pos.y,z:p.pos.z,yaw:p.yaw,hp:p.hp})),keys:keys.map(k=>({id:k.id,x:k.g.position.x,y:k.g.position.y,z:k.g.position.z,hp:k.hp,stun:k.stun,phase:k.phase})),relays:relays.map(r=>r.active),cells:player.cells,started:net.started}}
+function broadcastWorld(){if(net.role==='host')broadcast(worldPacket())}
+function applyWorld(m){
+  if(net.role!=='client')return;
+  if(!net.started&&m.started){net.started=true;startMission(true)}
+  player.cells=Number(m.cells)||0;
+  if(Array.isArray(m.relays))m.relays.forEach((a,i)=>{if(relays[i]){relays[i].active=!!a;relays[i].g.visible=!!a}});
+  const own=(m.players||[]).find(p=>p.id===net.playerId);if(own)player.hp=own.hp;
+  const seen=new Set();
+  (m.keys||[]).forEach(k=>{seen.add(k.id);let local=keys.find(x=>x.id===k.id);if(!local)local=makeKey(new THREE.Vector3(k.x,k.y,k.z),k.id);local.g.position.set(k.x,k.y,k.z);local.hp=k.hp;local.stun=k.stun;local.phase=k.phase});
+  for(let i=keys.length-1;i>=0;i--)if(!seen.has(keys[i].id)){breakKey(keys[i],false);keys.splice(i,1)}
+  (m.players||[]).forEach(p=>{if(p.id!==net.playerId)updateAvatar(p.id,p.name,new THREE.Vector3(p.x,p.y,p.z),p.yaw,p.hp)});
+  const valid=new Set((m.players||[]).filter(p=>p.id!==net.playerId).map(p=>p.id));Object.keys(net.avatars).forEach(id=>{if(!valid.has(id))removeAvatar(id)});
+  if(keys.length===0&&net.started&&!net.keyClear)applyKeyClear();
+}
+function makeAvatar(){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.9,4,8),mat(0x2e7183,.35,.55));body.position.y=1.05;g.add(body);const helmet=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xd5e0dd,.45,.28));helmet.position.y=1.85;g.add(helmet);const visor=new THREE.Mesh(new THREE.SphereGeometry(.23,12,8),new THREE.MeshStandardMaterial({color:0x80e8ff,emissive:0x145d77,emissiveIntensity:1.2}));visor.position.set(0,1.88,.22);g.add(visor);scene.add(g);return g}
+function updateAvatar(id,name,pos,yaw,hp){let g=net.avatars[id];if(!g){g=makeAvatar();net.avatars[id]=g}g.position.lerp(pos,.42);g.rotation.y=yaw;g.userData.name=name;g.userData.hp=hp}
+function removeAvatar(id){const g=net.avatars[id];if(g){scene.remove(g);net.avatars[id]=null;delete net.avatars[id]}}
+function updateKeys(dt){
+  for(const k of keys){k.phase+=dt*3;k.g.position.y=1.2+Math.sin(k.phase)*.4;k.shaft.rotation.z=Math.sin(k.phase*1.7)*.12;if(k.stun>0){k.stun=Math.max(0,k.stun-dt);k.g.rotation.z=Math.sin(elapsed*15)*.18;continue}if(net.role==='client')continue;
+    let target={id:'host',pos:player.pos,hp:player.hp},best=player.pos.distanceTo(k.g.position);
+    for(const p of Object.values(net.remotePlayers)){if(p.hp<=0)continue;const d=p.pos.distanceTo(k.g.position);if(d<best){best=d;target=p}}
+    const dir=target.pos.clone().sub(k.g.position);const dist=dir.length();if(dist>1.55){dir.normalize();k.g.position.addScaledVector(dir,k.speed*dt);k.g.rotation.y=Math.atan2(dir.x,dir.z)}
+    if(dist<2.2){if(target.id==='host')player.hp=Math.max(0,player.hp-17*dt/((window.__SKYPORT_GAME_UPGRADES?.effects?.suitIntegrity)||1));else target.hp=Math.max(0,target.hp-17*dt);enemyHitFlash=Math.min(1,enemyHitFlash+dt*2)}else enemyHitFlash=Math.max(0,enemyHitFlash-dt*2);
+  }
+  if((net.role==='host'||net.role==='solo')&&keys.length===0&&net.started&&!net.keyClear)beginKeyVictory(net.role==='host');
+}
+function addFragmentBurst(pos,count=18,scale=1){
+  const colors=[0x202a32,0x34404a,0xffb653,0x6edcff,0x59636a];
+  for(let i=0;i<count;i++){const material=mat(colors[i%colors.length],.5,.3);material.transparent=true;const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry((.09+Math.random()*.2)*scale,0),material);mesh.position.copy(pos).add(new THREE.Vector3((Math.random()-.5)*.65,(Math.random()-.5)*.65,(Math.random()-.5)*.65));mesh.castShadow=false;scene.add(mesh);const v=new THREE.Vector3((Math.random()-.5)*10,2+Math.random()*8,(Math.random()-.5)*10);fragments.push({mesh,v,spin:new THREE.Vector3(Math.random()*8,Math.random()*8,Math.random()*8),life:2.2+Math.random()*1.5,max:3.7})}
+  const flash=new THREE.Mesh(new THREE.SphereGeometry(.55*scale,12,8),new THREE.MeshBasicMaterial({color:0xb6f8ff,transparent:true,opacity:.8}));flash.position.copy(pos);scene.add(flash);fragments.push({mesh:flash,v:new THREE.Vector3(0,1,0),spin:new THREE.Vector3(),life:.45,max:.45,flash:true});
+}
+function updateFragments(dt){for(let i=fragments.length-1;i>=0;i--){const f=fragments[i];f.life-=dt;f.mesh.position.addScaledVector(f.v,dt);f.v.y-=9.8*dt;f.mesh.rotation.x+=f.spin.x*dt;f.mesh.rotation.y+=f.spin.y*dt;f.mesh.rotation.z+=f.spin.z*dt;const p=Math.max(0,f.life/(f.max||1));if(f.mesh.material)f.mesh.material.opacity=f.flash?p:f.mesh.material.opacity; if(f.life<=0){scene.remove(f.mesh);f.mesh.geometry.dispose();if(f.mesh.material.dispose)f.mesh.material.dispose();fragments.splice(i,1)}}}
+function breakKey(k,finalHit=true){if(!k||k.broken)return;k.broken=true;const pos=k.g.position.clone();pos.y+=.8;addFragmentBurst(pos,finalHit?26:16,finalHit?1.25:1);scene.remove(k.g)}
+function damageKey(k,amount=1){if(!k||k.broken)return;k.hp-=amount*((window.__SKYPORT_GAME_UPGRADES?.effects?.weaponDamage)||1);const pos=k.g.position.clone();addFragmentBurst(pos,5,.42);k.stun=.18;if(k.hp<=0){const lastPos=k.g.position.clone();breakKey(k,true);const ix=keys.indexOf(k);if(ix>=0)keys.splice(ix,1);if((net.role==='host'||net.role==='solo')&&keys.length===0&&net.started)beginKeyVictory(net.role==='host');return true}return false}
+function keyAimDirection(yaw,pitch){return new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).normalize()}
+function nearestKeyFrom(pos,yaw,pitch,range=65){const dir=keyAimDirection(yaw,pitch);let best=null,bestMiss=Infinity,bestAlong=Infinity;for(const k of keys){if(!k||k.broken)continue;const center=k.g.position.clone().add(new THREE.Vector3(0,.72,0));const to=center.sub(pos);const along=to.dot(dir);if(along<0||along>range)continue;const miss=to.addScaledVector(dir,-along).length();/* forgiving centre-mass aim assist: the resonance bolt can clip the broad key body */if(miss<=2.35&&(miss<bestMiss||Math.abs(miss-bestMiss)<.08&&along<bestAlong)){best=k;bestMiss=miss;bestAlong=along}}return best}
+function drawResonanceShot(start,end){const delta=end.clone().sub(start),len=delta.length();if(len<.05)return;const material=new THREE.MeshBasicMaterial({color:0x9beeff,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false});const beam=new THREE.Mesh(new THREE.CylinderGeometry(.035,.095,len,8),material);beam.position.copy(start).add(end).multiplyScalar(.5);beam.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());scene.add(beam);fragments.push({mesh:beam,v:new THREE.Vector3(),spin:new THREE.Vector3(),life:.16,max:.16,flash:true})}
+function resolveAttack(pos,yaw,pitch,damage=1){const origin=pos.clone().add(new THREE.Vector3(0,.05,0)),dir=keyAimDirection(yaw,pitch),k=nearestKeyFrom(origin,yaw,pitch,65),end=k?k.g.position.clone().add(new THREE.Vector3(0,.72,0)):origin.clone().addScaledVector(dir,65);drawResonanceShot(origin,end);if(k){damageKey(k,damage);return k}return null}
+function fireAttack(){if(state!=='playing'||attackCooldown>0)return;attackCooldown=.32;const origin=player.pos.clone().add(new THREE.Vector3(0,.05,0));if(net.role==='client'){const dir=keyAimDirection(player.yaw,player.pitch);drawResonanceShot(origin,origin.clone().addScaledVector(dir,45));sendHost({t:'attack',yaw:player.yaw,pitch:player.pitch});showToast('RESONANCE BOLT // FIRED');return}const hit=resolveAttack(player.pos,player.yaw,player.pitch,1);showToast(hit?'KEY CORE HIT // '+Math.max(0,hit.hp)+' HP REMAIN':'RESONANCE BOLT // AIM AT A KEY');}
+function resolvePulse(pos){let count=0;for(const k of [...keys]){if(k.g.position.distanceTo(pos)<13){k.stun=3.2;k.hp-=1;const v=k.g.position.clone().sub(pos).setY(0).normalize();k.g.position.addScaledVector(v,5);addFragmentBurst(k.g.position,6,.48);if(k.hp<=0){breakKey(k,true);const i=keys.indexOf(k);if(i>=0)keys.splice(i,1)}count++}}if(keys.length===0&&(net.role==='host'||net.role==='solo')&&net.started&&!net.keyClear)beginKeyVictory(net.role==='host');return count}
+pulse=function(){if(pulseCooldown>0||player.charge<22)return;player.charge-=22;pulseCooldown=1.25;if(net.role==='client'){sendHost({t:'pulse'});showToast('RESONANCE PULSE // SENT');return}const n=resolvePulse(player.pos.clone());showToast(n?'RESONANCE PULSE // '+n+' KEYS DISRUPTED':'RESONANCE PULSE // NO CONTACT');const ring=new THREE.Mesh(new THREE.TorusGeometry(1,.09,8,32),glowMat);ring.position.copy(player.pos);ring.position.y=.2;ring.rotation.x=Math.PI/2;scene.add(ring);fragments.push({mesh:ring,v:new THREE.Vector3(0,.1,0),spin:new THREE.Vector3(0,0,4),life:.9,max:.9,flash:true})};
+function activateNearestRelay(pos){let best=null,dist=3.8;for(const r of relays){if(!r.active)continue;const d=r.g.position.distanceTo(new THREE.Vector3(pos.x,0,pos.z));if(d<dist){best=r;dist=d}}if(best){best.active=false;best.g.visible=false;player.cells=Math.min(3,player.cells+1);if(player.cells===1&&!firstCellLog){firstCellLog=true;if(net.role==='host')broadcast({t:'relay-log'});showCut(1,()=>{state='playing';requestGamePointerLock()})}return true}return false}
+const baseInteract=interact;interact=function(){if(net.role==='client'){if(net.hostConn&&net.hostConn.open){if(player.cells>=3&&keys.length===0&&player.pos.distanceTo(new THREE.Vector3(20,0,-43))<7)sendHost({t:'extract'});else sendHost({t:'interact'})}else showToast('NOT CONNECTED TO A HOST');return}if(player.cells>=3&&keys.length===0&&player.pos.distanceTo(new THREE.Vector3(20,0,-43))<7){showCut(3,()=>finish(true));return}if(activateNearestRelay(player.pos))showToast('RELAY CELL RECOVERED // '+player.cells+'/3');else showToast('NO INTERACTION IN RANGE')};
+function beginKeyVictory(announce){if(net.keyClear||state==='keyCine')return;net.keyClear=true;if(announce&&net.role==='host')broadcast({t:'key-clear'});state='keyCine';document.exitPointerLock?.();keyCineStart=performance.now();keyCineFrom=camera.position.clone();keyCineTarget=player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw)*7,2,-Math.cos(player.yaw)*7));const center=player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw)*4,1,-Math.cos(player.yaw)*4));addFragmentBurst(center,72,1.65);$('keyCine').style.display='grid';$('continueAfterKeys').style.display='none';setTimeout(()=>{if(state==='keyCine')$('continueAfterKeys').style.display='inline-block'},3200);$('objective').textContent='OBJECTIVE // KEY NETWORK DISASSEMBLED — RECOVER RELAY CELLS'}
+function applyKeyClear(){if(net.keyClear)return;for(const k of [...keys])breakKey(k,false);keys.length=0;beginKeyVictory(false)}
+$('continueAfterKeys').onclick=()=>{if(state!=='keyCine')return;$('keyCine').style.display='none';state='playing';camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0,'YXZ');if(net.role==='host')broadcastWorld();requestGamePointerLock()};
+function updateKeyCinematic(dt,now){if(state!=='keyCine')return;const t=Math.min(1,(now-keyCineStart)/2600);const smooth=t*t*(3-2*t);const desired=player.pos.clone().add(new THREE.Vector3(-Math.sin(player.yaw)*5,2.8,-Math.cos(player.yaw)*5));camera.position.lerpVectors(keyCineFrom||camera.position,desired,smooth);camera.lookAt(player.pos.x,player.pos.y+1,player.pos.z)}
+const baseStartMission=startMission;startMission=function(fromNetwork=false){if(net.role==='client'&&!fromNetwork){netStatus('WAITING FOR THE ROOM HOST TO START THE MISSION');return}net.started=true;net.keyClear=false;baseStartMission();if(net.role==='host'&&!fromNetwork)broadcast({t:'start'});if(net.role==='host')broadcastWorld()};
+$('play').onclick=()=>startMission(false);$('restart').onclick=()=>startMission(false);
+const baseFinish=finish;finish=function(win){if(net.role==='host')broadcast({t:'finish',win:!!win});baseFinish(win)};
+function networkTick(dt,now){if(net.role==='client'&&net.hostConn&&net.hostConn.open&&state==='playing'&&now-net.lastSend>50){net.lastSend=now;sendHost({t:'move',p:[player.pos.x,player.pos.y,player.pos.z],yaw:player.yaw})}if(net.role==='host'&&now-net.lastWorld>85){net.lastWorld=now;broadcastWorld()}attackCooldown=Math.max(0,attackCooldown-dt)}
+function shutdownNetwork(updateStatus=true){try{if(net.localStream)net.localStream.getTracks().forEach(t=>t.stop())}catch(e){}net.localStream=null;Object.values(net.mediaCalls).flat().forEach(c=>{try{c.close()}catch(e){}});net.mediaCalls={};Object.values(net.connections).forEach(c=>{try{c.close()}catch(e){}});if(net.hostConn)try{net.hostConn.close()}catch(e){};if(net.peer)try{net.peer.destroy()}catch(e){};Object.keys(net.avatars).forEach(removeAvatar);net.peer=null;net.hostConn=null;net.connections={};net.remotePlayers={};net.mediaReady={};net.mediaStarted={};net.peerId='';net.playerId='solo';net.role='solo';Array.from($('videoGrid').querySelectorAll('video')).forEach(v=>{if(v.id!=='localVideo')v.remove()});$('localVideo').srcObject=null;$('localVideo').style.display='none';net.room='';net.hostId='';net.started=false;net.keyClear=false;net.joining=false;roomUi();if(updateStatus)netStatus('OFFLINE // Create a room or join a friend\'s code.')}
+function enableMedia(kind){if(net.role==='solo'){showToast('CREATE OR JOIN A ROOM BEFORE CONNECTING MEDIA');return}if(!navigator.mediaDevices?.getUserMedia){showToast('MEDIA CALLS NEED HTTPS AND CAMERA/MIC SUPPORT');return}const constraints=kind==='video'?{audio:true,video:{width:{ideal:640},height:{ideal:360},frameRate:{ideal:24,max:30}}}:{audio:true,video:false};navigator.mediaDevices.getUserMedia(constraints).then(stream=>{closeAllMediaCalls();if(net.localStream)net.localStream.getTracks().forEach(t=>t.stop());net.localStream=stream;mediaMode=kind;const local=$('localVideo');if(kind==='video'){local.srcObject=stream;local.style.display='block';local.play().catch(()=>{})}else{local.srcObject=null;local.style.display='none'}announceMediaReady(kind);$('commsStatus').textContent=kind==='video'?'CAMERA + MIC READY':'MIC READY';showToast(kind==='video'?'CAMERA READY // WAITING FOR CREW':'MIC READY // WAITING FOR CREW')}).catch(e=>showToast('MEDIA PERMISSION: '+(e.message||'NOT AVAILABLE')))}
+function announceMediaReady(kind){if(!net.peer?.id)return;net.mediaReady[net.peer.id]=kind;if(net.role==='host'){broadcast({t:'media-status',id:net.peer.id,kind});maybeStartMedia()}else sendHost({t:'media-ready',kind})}
+function maybeStartMedia(){if(!net.localStream||!net.peer?.id)return;for(const [id,kind] of Object.entries(net.mediaReady)){if(id===net.peer.id||String(net.peer.id)>String(id)||net.mediaStarted[id])continue;try{const call=net.peer.call(id,net.localStream,{metadata:{mode:mediaMode||kind,game:'jupiter'}});if(call){net.mediaStarted[id]=true;watchMediaCall(call)}}catch(e){}}}
+function closeMediaPeer(id){(net.mediaCalls[id]||[]).forEach(c=>{try{c.close()}catch(e){}});delete net.mediaCalls[id];delete net.mediaStarted[id]}
+function closeAllMediaCalls(){Object.keys(net.mediaCalls).forEach(closeMediaPeer);net.mediaCalls={};net.mediaStarted={}}
+function answerMediaCall(call){try{call.answer(net.localStream||undefined);watchMediaCall(call)}catch(e){}}
+function watchMediaCall(call){const id=call.peer;const key=id+'-'+(call.metadata?.mode||'media')+'-'+(call.open?'out':'in');net.mediaCalls[id]=net.mediaCalls[id]||[];if(net.mediaCalls[id].length>2){try{call.close()}catch(e){}return}net.mediaCalls[id].push(call);call.on('stream',stream=>{let tile=document.getElementById('tile-'+id.replace(/[^a-z0-9]/gi,''));if(!tile){tile=document.createElement('video');tile.id='tile-'+id.replace(/[^a-z0-9]/gi,'');tile.autoplay=true;tile.playsInline=true;tile.controls=false;$('videoGrid').appendChild(tile)}tile.srcObject=stream;const hasVideo=stream.getVideoTracks().length>0;tile.classList.toggle('audioOnly',!hasVideo);tile.style.display=hasVideo?'block':'none';tile.play().catch(()=>{});$('commsStatus').textContent=hasVideo?'VIDEO LINK CONNECTED':'VOICE LINK CONNECTED'});call.on('close',()=>{const arr=net.mediaCalls[id]||[];net.mediaCalls[id]=arr.filter(x=>x!==call);if(!net.mediaCalls[id].length){delete net.mediaCalls[id];delete net.mediaStarted[id];const tile=document.getElementById('tile-'+id.replace(/[^a-z0-9]/gi,''));if(tile)tile.remove()}});call.on('error',()=>{})}
+function hangupMedia(){closeAllMediaCalls();if(net.localStream)net.localStream.getTracks().forEach(t=>t.stop());net.localStream=null;if(net.peer?.id)delete net.mediaReady[net.peer.id];if(net.role==='host'){broadcast({t:'media-status',id:net.peer.id,kind:''})}else if(net.role==='client')sendHost({t:'media-off'});$('localVideo').srcObject=null;$('localVideo').style.display='none';Array.from($('videoGrid').querySelectorAll('video')).forEach(v=>{if(v.id!=='localVideo')v.remove()});$('commsStatus').textContent='MEDIA OFF';showToast('CREW MEDIA DISCONNECTED')}
+$('createRoom').onclick=createRoom;$('joinRoom').onclick=()=>joinRoom($('roomInput').value);$('roomInput').addEventListener('keydown',e=>{if(e.key==='Enter')joinRoom(e.target.value)});$('copyRoom').onclick=()=>{if(!net.room)return;const b=$('copyRoom');if(navigator.clipboard?.writeText)navigator.clipboard.writeText(net.room).then(()=>{b.textContent='COPIED';setTimeout(()=>b.textContent='COPY CODE',1200)}).catch(()=>{$('roomInput').select()});else{$('roomInput').select();showToast('ROOM CODE SELECTED — PRESS CTRL+C')}};
+$('voiceBtn').onclick=()=>enableMedia('voice');$('videoBtn').onclick=()=>enableMedia('video');$('hangupBtn').onclick=hangupMedia;$('play').onclick=()=>startMission(false);$('restart').onclick=()=>startMission(false);
+window.autoJoin=function(code){joinRoom(code)};
+window.addEventListener('beforeunload',()=>{if(net.role==='client')sendHost({t:'leave'});shutdownNetwork(false)});
+roomUi();
+/* ================= END CO-OP SYSTEM ================= */
+
+
+/* ================================================================
+   CHAPTER ONE EXPANSION — FOUR HERO CREW, TEN ROOMS, TASK CINEMATICS
+   Host-authoritative co-op state; reuses existing PeerJS voice/video.
+   ================================================================ */
+(function installChapterOne(){
+  const chapterStyle = document.getElementById('chapter-one-style');
+  if(!chapterStyle || typeof THREE==='undefined') return;
+
+  // The opening archive card and controls now identify the three story parts.
+  logs[0].tag='CHAPTER 1 · PART 1 // THE LANDING';
+  logs[0].title='ODYSSEY 9 — TOUCHDOWN ON JUPITER';
+  logs[0].body='FLIGHT COMPUTER: Jupiter confirmed. Upper-cloud winds are rising.\n\nPILOT: “There it is. The whole horizon is moving… look at those bands.”\n\nCOMMANDER: “Alanto-12, this is Odyssey 9. Beginning final descent to the buoyant landing platform.”\n\nMISSION CONTROL: “Bring the whole crew home.”';
+  const controlsGrid=document.querySelector('#controls .controlGrid');
+  if(controlsGrid){
+    const add=document.createElement('div');
+    add.innerHTML='<b>1 / 2 / 3 / 4</b><br>Golden Sword / Mass Heal / Fire Arrows / Aura Minions';
+    controlsGrid.appendChild(add);
+    const add2=document.createElement('div');
+    add2.innerHTML='<b>M</b><br>Open the 10-room station map';
+    controlsGrid.appendChild(add2);
+  }
+
+  const crewMats={
+    dark:mat(0x152230,.48,.48), navy:mat(0x263e5b,.32,.42), blue:mat(0x246eac,.3,.4),
+    gold:mat(0xe0ad4f,.68,.3), white:mat(0xece8dc,.15,.48), skin:mat(0x9a654c,.05,.8),
+    blonde:mat(0xc99b48,.12,.58), brown:mat(0x4b3029,.1,.75), red:mat(0x963d36,.2,.52),
+    purple:mat(0x40316c,.25,.36), cyan:mat(0x78dfff,.3,.2), green:mat(0x58d99b,.25,.3),
+    engineer:mat(0xc16b38,.3,.55), glass:new THREE.MeshStandardMaterial({color:0x83cce0,metalness:.35,roughness:.18,transparent:true,opacity:.25,side:THREE.DoubleSide}),
+    floor:mat(0x303c43,.45,.75), wall:mat(0x54616a,.62,.48), trim:mat(0x9da8ab,.7,.32), console:mat(0x101b25,.4,.35)
+  };
+  const crewMembers=[];
+  const auraMinions=[];
+  const roomDefs=[];
+  const roomById={};
+  const completedTasks={};
+  const chapterFlags={missingStarted:false,missingSeen:false,keysRevealed:false,discoveryStarted:false,finaleStarted:false};
+  const storyQueue=[];
+  let activeCine=null;
+  let currentRoomId='landing';
+  let teamBuffUntil=0;
+  let goldenBuffVisual=null;
+  let engineerNPC=null;
+  let abilityCooldowns={mika:0,healer:0,archer:0,fighter:0};
+  let suppressWorldBroadcast=false;
+  let lastCrewHud='';
+  let activeTaskAgent=null;
+
+  function addTextSprite(parent,text,x,y,z,color='#c8f5ff'){
+    const c=document.createElement('canvas');c.width=512;c.height=96;const ctx=c.getContext('2d');
+    ctx.fillStyle='rgba(4,13,22,.82)';ctx.fillRect(0,0,c.width,c.height);ctx.strokeStyle='rgba(162,224,240,.8)';ctx.lineWidth=4;ctx.strokeRect(3,3,c.width-6,c.height-6);
+    ctx.font='bold 35px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=12;ctx.fillText(text.toUpperCase(),256,48,470);
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));sprite.position.set(x,y,z);sprite.scale.set(10,1.9,1);parent.add(sprite);return sprite;
+  }
+  function makeCrewActor(role,name){
+    const g=new THREE.Group();g.name=name;
+    const palette={
+      mika:{cloth:crewMats.dark,armor:crewMats.navy,accent:crewMats.gold,hair:crewMats.dark,skin:crewMats.skin},
+      healer:{cloth:crewMats.white,armor:crewMats.white,accent:crewMats.gold,hair:crewMats.blonde,skin:crewMats.skin},
+      archer:{cloth:crewMats.navy,armor:crewMats.dark,accent:crewMats.cyan,hair:crewMats.brown,skin:crewMats.skin},
+      fighter:{cloth:crewMats.purple,armor:crewMats.dark,accent:crewMats.cyan,hair:crewMats.dark,skin:crewMats.skin},
+      engineer:{cloth:crewMats.engineer,armor:crewMats.dark,accent:crewMats.gold,hair:crewMats.dark,skin:crewMats.skin}
+    }[role]||{};
+    const rig={};
+    box(g,0,1.12,0,.72,.92,.42,palette.cloth);
+    box(g,0,1.28,.235,.48,.52,.065,palette.armor);
+    box(g,0,1.53,.27,.32,.18,.045,palette.accent);
+    for(const side of [-1,1]){
+      box(g,side*.43,1.48,0,.28,.29,.48,palette.armor);
+      box(g,side*.43,1.48,.25,.22,.12,.055,palette.accent);
+      const arm=new THREE.Group();arm.position.set(side*.48,1.48,0);g.add(arm);rig[side<0?'leftArm':'rightArm']=arm;
+      box(arm,0,-.27,0,.2,.52,.22,palette.cloth);box(arm,0,-.53,.04,.22,.16,.25,palette.accent);
+      const leg=new THREE.Group();leg.position.set(side*.2,.72,0);g.add(leg);rig[side<0?'leftLeg':'rightLeg']=leg;
+      box(leg,0,-.31,0,.28,.68,.3,palette.armor);box(leg,0,-.66,.12,.34,.16,.42,crewMats.dark);
+    }
+    const head=new THREE.Group();head.position.set(0,2.04,0);g.add(head);sphere(head,0,0,0,.31,palette.skin);
+    sphere(head,0,.23,-.045,.35,.21,.34,palette.hair);
+    for(const side of [-1,1]){sphere(head,side*.12,-.015,.27,.075,.055,.025,crewMats.white);sphere(head,side*.12,-.015,.295,.034,.045,.016,palette.accent);}
+    box(g,0,.93,.24,.74,.13,.08,palette.accent);
+    let weapon=null;
+    if(role==='healer'){
+      weapon=new THREE.Group();weapon.position.set(.78,.75,.02);g.add(weapon);
+      const staff=new THREE.Mesh(new THREE.CylinderGeometry(.045,.065,1.75,8),crewMats.gold);staff.position.y=.72;weapon.add(staff);
+      const halo=new THREE.Mesh(new THREE.TorusGeometry(.28,.045,8,24),crewMats.gold);halo.position.y=1.62;weapon.add(halo);sphere(weapon,0,1.62,0,.15,crewMats.green);
+      const orbit=new THREE.Mesh(new THREE.TorusGeometry(.68,.025,6,28),crewMats.green);orbit.position.y=1.12;g.add(orbit);g.userData.orbit=orbit;
+    }else if(role==='archer'){
+      weapon=new THREE.Group();weapon.position.set(.78,1.1,.08);g.add(weapon);
+      const pts=[new THREE.Vector3(0,-.72,0),new THREE.Vector3(.2,-.25,0),new THREE.Vector3(0,.15,0),new THREE.Vector3(-.2,.72,0)];
+      const curve=new THREE.CatmullRomCurve3(pts);const bow=new THREE.Mesh(new THREE.TubeGeometry(curve,18,.045,6,false),crewMats.cyan);weapon.add(bow);
+      const string=new THREE.BufferGeometry().setFromPoints([pts[0],pts[3]]);weapon.add(new THREE.Line(string,new THREE.LineBasicMaterial({color:0xffffff})));
+      for(let i=0;i<3;i++)box(g,-.36+(i-1)*.08,1.95,-.24,.045,.34,.045,crewMats.gold);
+    }else if(role==='mika'){
+      weapon=new THREE.Group();weapon.position.set(.78,1.0,.05);g.add(weapon);
+      box(weapon,0,-.17,0,.16,.34,.16,crewMats.gold);box(weapon,0,.52,0,.105,1.15,.045,crewMats.cyan);box(weapon,0,1.12,0,.2,.14,.08,crewMats.gold);
+    }else if(role==='fighter'){
+      const aura=new THREE.Mesh(new THREE.TorusGeometry(.78,.045,8,32),crewMats.cyan);aura.position.y=1.05;aura.rotation.x=Math.PI/2;g.add(aura);g.userData.orbit=aura;
+      for(const side of [-1,1])sphere(g,side*.47,1.1,.15,.18,.18,.18,crewMats.cyan);
+    }else{
+      const visor=new THREE.Mesh(new THREE.BoxGeometry(.48,.16,.12),crewMats.cyan);visor.position.set(0,2.06,.28);g.add(visor);
+      box(g,0,.1,0,.75,.17,.56,crewMats.dark);
+    }
+    g.userData.rig=rig;g.userData.role=role;g.userData.weapon=weapon;g.userData.phase=Math.random()*6.28;g.userData.name=name;
+    scene.add(g);return g;
+  }
+  const roleData=[
+    {role:'mika',name:'Mika · Golden Blade',hp:150,maxHp:150,range:3.2,damage:1.05,cooldown:1.15},
+    {role:'healer',name:'Amina · Field Healer',hp:135,maxHp:135,range:15,damage:.55,cooldown:2.25},
+    {role:'archer',name:'Ezra · Moonlit Archer',hp:120,maxHp:120,range:24,damage:.9,cooldown:1.55},
+    {role:'fighter',name:'Kairo · Aura Fighter',hp:145,maxHp:145,range:3.8,damage:1.2,cooldown:1.05}
+  ];
+  function spawnCrew(){
+    for(const u of crewMembers)scene.remove(u.g);crewMembers.length=0;
+    const offsets=[new THREE.Vector3(-2.5,0,1),new THREE.Vector3(2.5,0,2),new THREE.Vector3(-4.2,0,3),new THREE.Vector3(4.2,0,3)];
+    roleData.forEach((r,i)=>{const g=makeCrewActor(r.role,r.name);g.position.copy(player.pos).add(offsets[i]);g.rotation.y=Math.PI;crewMembers.push({...r,g,phase:Math.random()*6.28,cool:.5+i*.22,abilityCool:7+i*3,attackPose:0,downTimer:0,roomTask:null,taskHistory:[]});});
+    if(engineerNPC)scene.remove(engineerNPC.g);
+    engineerNPC={role:'engineer',name:'Orion · Station Technician',g:makeCrewActor('engineer','Orion · Station Technician'),hp:70,maxHp:70,visible:false};engineerNPC.g.visible=false;
+  }
+  function makeAuraMinion(){
+    const g=makeCrewActor('fighter','Resonance Minion');g.scale.setScalar(.56);
+    g.traverse(o=>{if(o.isMesh&&o.material===crewMats.cyan)o.material=crewMats.purple;});
+    return {id:'minion-'+Math.random().toString(36).slice(2,8),role:'minion',g,hp:65,maxHp:65,cool:.4,life:28,phase:Math.random()*6.28};
+  }
+
+  // Ten separate, explorable modules; the final two are open Jupiter cloud-deck platforms.
+  const roomRows=[
+    ['bridge','Command Bridge','SHIP','Recalibrate the navigation array','mika',false],
+    ['quarters','Crew Quarters','SHIP','Recover the missing crew roster','archer',false],
+    ['medbay','Medical Bay','SHIP','Restore the crew medical systems','healer',true],
+    ['engineering','Engineering Core','SHIP','Restart the station power core','mika',true],
+    ['cargo','Cargo Hold','SHIP','Secure the relay-cell cargo','fighter',false],
+    ['armory','Security & Armory','SHIP','Unlock the resonance equipment locker','archer',false],
+    ['observatory','Jupiter Observatory','SHIP','Scan the cloud deck for the unknown signal','healer',true],
+    ['maintenance','Maintenance Tunnels','SHIP','Trace the tapping signal in the service ducts','fighter',false],
+    ['relay','Cloud-Deck Relay Platform','JUPITER','Align the exterior communications relay','archer',false],
+    ['airlock','Emergency Safety Airlock','JUPITER','Arm the final pressure doors','mika',false]
+  ];
+  const glassMat=new THREE.MeshStandardMaterial({color:0x8ccfe2,metalness:.2,roughness:.18,transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false});
+  const roomDeckMat=mat(0x293943,.45,.68),roomWallMat=mat(0x4b5961,.62,.52),roomDarkMat=mat(0x111d28,.35,.42),roomLightMat=new THREE.MeshStandardMaterial({color:0x9deaff,emissive:0x2a8aa7,emissiveIntensity:1.5});
+  function buildRoom(row,index){
+    const id=row[0],name=row[1],zone=row[2],task=row[3],role=row[4],critical=row[5];
+    const x=-72+(index%5)*36,z=-150+Math.floor(index/5)*36;
+    const root=new THREE.Group();root.name=name;root.position.set(x,0,z);scene.add(root);
+    // Deck and modular pressure walls.
+    box(root,0,-.27,0,23,.54,20,roomDeckMat);
+    box(root,0,8.05,-9.7,23,.34,.6,roomDarkMat);
+    if(zone==='SHIP'){
+      box(root,-11.25,4,0,.5,8,20,roomWallMat);box(root,11.25,4,0,.5,8,20,roomWallMat);
+      box(root,0,4,-9.7,22.5,8,.55,roomWallMat);
+      box(root,-8.25,4,9.7,6,8,.55,roomWallMat);box(root,8.25,4,9.7,6,8,.55,roomWallMat);box(root,0,7.25,9.7,10.5,1.5,.55,roomWallMat);
+      box(root,0,8.0,0,22.5,.35,19.5,roomDarkMat);
+      const win=box(root,0,4,-9.38,12,4,.08,glassMat);win.castShadow=false;win.receiveShadow=false;
+    }else{
+      // Open pressure deck with handrails and a transparent wind shield toward Jupiter.
+      for(let side of [-1,1]){box(root,side*10.8,1.25,0,.25,2,19,roomWallMat);for(let zz=-8;zz<=8;zz+=4){box(root,side*10.8,2.2,zz,.28,.18,.28,roomLightMat);}}
+      box(root,0,2,-9.2,22,3.8,.12,glassMat);
+      for(let xx=-9;xx<=9;xx+=3)box(root,xx,2.45,-9.2,.12,4.8,.12,roomWallMat);
+      for(let zz=-8;zz<=8;zz+=4)box(root,0,2.2,zz,22,.12,.12,roomWallMat);
+    }
+    // Entry frame, glowing room signage, deck lamps.
+    box(root,-5.5,3.8,9.4,.22,7.5,.24,roomLightMat);box(root,5.5,3.8,9.4,.22,7.5,.24,roomLightMat);
+    box(root,0,7.55,9.4,11.2,.2,.24,roomLightMat);
+    addTextSprite(root,name,0,7.05,9.95,zone==='SHIP'?'#b9efff':'#ffd69b');
+    for(let lx of [-7,0,7]){const light=box(root,lx,7.72,-1,.9,.08,.42,roomLightMat);light.castShadow=false;}
+    // Central task console with a clear interact point.
+    const desk=box(root,0,1.0,1.3,4.3,1.15,1.4,roomDarkMat);box(root,0,1.64,.98,3.3,.08,.65,roomWallMat);
+    const monitor=box(root,0,2.05,.53,2.5,.75,.12,roomLightMat);monitor.rotation.x=-.12;
+    for(let side of [-1,1]){box(root,side*1.65,1.78,.85,.12,.08,.18,amberMat);}
+    // Distinct room props to make the modules readable at a glance.
+    if(id==='quarters'){
+      for(let side of [-1,1])for(let zz of [-5,0,5]){box(root,side*7,1.0,zz,5.5,.55,3.3,roomWallMat);box(root,side*7,1.36,zz,5.1,.18,2.8,crewMats.navy);box(root,side*7,1.5,zz-1.05,1.4,.3,.8,crewMats.white);}
+    }else if(id==='medbay'){
+      for(let xx of [-6,6]){box(root,xx,1.05,-3,4.2,.35,7,crewMats.white);box(root,xx,1.32,-3,3.8,.14,6.4,glassMat);}
+      const medRing=new THREE.Mesh(new THREE.TorusGeometry(1.45,.08,8,32),crewMats.green);medRing.position.set(0,3.4,-4);root.add(medRing);
+    }else if(id==='engineering'){
+      const core=new THREE.Mesh(new THREE.CylinderGeometry(1.3,1.3,4.6,12),amberMat);core.position.set(0,2.3,-5);root.add(core);
+      for(let a=0;a<8;a++){const ang=a*Math.PI/4;box(root,Math.cos(ang)*3,2.2,-5+Math.sin(ang)*3,.45,4,.45,roomWallMat);}
+    }else if(id==='cargo'){
+      for(let xx of [-7,7])for(let zz of [-5,0,5]){const c=box(root,xx,1.3,zz,3.3,2.5,3.3,roomWallMat);c.rotation.y=(xx+zz)*.02;box(root,xx,2.62,zz,3.4,.12,3.4,amberMat);}
+    }else if(id==='armory'){
+      for(let xx of [-7,7])for(let yy of [1.2,2.5,3.8])box(root,xx,yy,-4,1.1,.22,8,roomDarkMat);
+      for(let zz of [-6,-2,2,6])box(root,0,1.2,zz,.8,2.2,.8,roomWallMat);
+    }else if(id==='observatory'){
+      const dome=new THREE.Mesh(new THREE.SphereGeometry(8,20,12,0,Math.PI*2,0,Math.PI/2),glassMat);dome.position.set(0,0,-2);root.add(dome);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(8,.12,8,64),roomLightMat);ring.position.set(0,1,-2);ring.rotation.x=Math.PI/2;root.add(ring);
+    }else if(id==='maintenance'){
+      for(let zz=-7;zz<=7;zz+=3){box(root,-8,4,zz,.35,7,.35,roomWallMat);box(root,8,4,zz,.35,7,.35,roomWallMat);box(root,0,7.2,zz,16,.28,.28,roomWallMat);}
+      for(let i=0;i<5;i++){const pipe=box(root,-6+i*3,6.5,-3,.18,.18,13,amberMat);pipe.rotation.z=(i-2)*.035;}
+    }else if(id==='relay'){
+      for(let xx of [-6,6]){box(root,xx,4,-4,.55,8,.55,roomWallMat);box(root,xx,8,-4,2,.3,2,roomLightMat);}
+      const dish=new THREE.Mesh(new THREE.TorusGeometry(3,.25,10,36),amberMat);dish.position.set(0,5,-5);root.add(dish);dish.rotation.x=.6;
+    }else if(id==='airlock'){
+      box(root,0,4,-7,10,7,.6,roomDarkMat);box(root,0,4,-6.6,7,5,.18,roomLightMat);
+      for(let xx of [-4.5,4.5])box(root,xx,4,-6.3,.25,7,.3,amberMat);
+    }else if(id==='bridge'){
+      for(let xx of [-7,-3,3,7]){box(root,xx,2.2,-5,1.8,2.8,1.1,roomDarkMat);box(root,xx,3.1,-5.58,1.4,.8,.08,roomLightMat);}
+    }
+    // Small point lights are non-shadow-casting to keep the frame budget predictable.
+    const point=new THREE.PointLight(zone==='JUPITER'?0xffb96f:0x75dfff,1.25,26);point.position.set(0,5,0);point.castShadow=false;root.add(point);
+    root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
+    const pos=new THREE.Vector3(x,0,z);
+    const def={id,name,zone,task,role,critical,index,root,pos,spawn:pos.clone().add(new THREE.Vector3(0,1.72,5.4)),terminal:pos.clone().add(new THREE.Vector3(0,1.75,1.3)),outside:zone==='JUPITER'};
+    roomDefs.push(def);roomById[id]=def;
+  }
+  roomRows.forEach(buildRoom);
+  function buildRoomMap(){
+    const grid=$('roomGrid');grid.textContent='';
+    roomDefs.forEach((r,i)=>{const b=document.createElement('button');b.type='button';b.dataset.room=r.id;const owner=crewMembers.find(u=>u.role===r.role),working=owner&&owner.roomTask&&owner.roomTask.roomId===r.id;b.innerHTML='<span class="num">'+String(i+1).padStart(2,'0')+'</span><span><strong>'+r.name+'</strong><small>'+r.zone+' · '+(completedTasks[r.id]?'SYSTEM TASK COMPLETE':working?owner.name.split(' · ')[0]+' AI: '+owner.roomTask.phase.toUpperCase():r.task)+'</small></span>';if(completedTasks[r.id])b.classList.add('done');b.addEventListener('click',()=>enterRoom(r.id));grid.appendChild(b);});
+    const done=['medbay','engineering','observatory'].filter(id=>completedTasks[id]).length;$('roomMapProgress').textContent='CRITICAL SYSTEMS: '+done+' / 3 · OPTIONAL TASKS: '+Object.keys(completedTasks).filter(k=>completedTasks[k]).length+'/10';
+  }
+  function openRoomMap(){if(state!=='playing')return;document.exitPointerLock?.();buildRoomMap();$('roomMap').style.display='grid';state='roomMap';}
+  function closeRoomMap(lock){$('roomMap').style.display='none';if(state==='roomMap')state='playing';if(lock&&state==='playing')requestGamePointerLock();}
+  $('roomMapBtn').addEventListener('click',openRoomMap);$('closeRoomMap').addEventListener('click',()=>closeRoomMap(true));
+  function placeCrewAroundPlayer(){
+    const offsets=[[-2.7,0,1.8],[2.7,0,2.4],[-4.6,0,3.8],[4.6,0,3.8]];
+    crewMembers.forEach((u,i)=>{if(u.roomTask&&u.roomTask.phase!=='idle')return;u.g.position.copy(player.pos).add(new THREE.Vector3(...offsets[i]));u.g.rotation.y=Math.PI;});
+    auraMinions.forEach(u=>{u.g.position.copy(player.pos).add(new THREE.Vector3((Math.random()-.5)*4,0,(Math.random()-.5)*4));});
+  }
+  function enterRoom(id){
+    const r=roomById[id];if(!r)return;
+    currentRoomId=id;player.pos.copy(r.spawn);player.vel?.set?.(0,0,0);player.yaw=0;player.pitch=0;camera.position.copy(player.pos);camera.rotation.set(0,0,0,'YXZ');
+    placeCrewAroundPlayer();closeRoomMap(false);showToast('TRANSFER COMPLETE // '+r.name.toUpperCase());
+    if(net.role==='client')sendHost({t:'roomEnter',roomId:id});
+    else if(id==='maintenance')triggerMissingScene(true);
+    if(net.role==='host')broadcastWorld();
+    requestGamePointerLock();
+  }
+
+  function countCritical(){return ['medbay','engineering','observatory'].filter(id=>completedTasks[id]).length;}
+  function updateChapterHud(){
+    const objective=$('objective');
+    if(objective){objective.textContent=chapterFlags.keysRevealed?'CHAPTER 1 · PART 3 // DISABLE KEY ENTITIES ('+keys.length+'/7) · REACH THE SAFETY AIRLOCK':'CHAPTER 1 // RESTORE STATION SYSTEMS ('+countCritical()+'/3) · M OPENS THE DECK MAP';}
+    const crewLines=crewMembers.map(u=>{
+      const task=u.roomTask&&roomById[u.roomTask.roomId];
+      const phase=task?({transit:'IN TRANSIT',approach:'MOVING TO CONSOLE',work:'COMPLETING TASK'}[u.roomTask.phase]||'ON ASSIGNMENT'):(roomDefs.some(r=>r.role===u.role&&!completedTasks[r.id])?'READY FOR TASK':'ALL TASKS COMPLETE');
+      const taskName=task?task.name:phase;
+      return '<div class="crewLine"><span>'+u.name.split(' · ')[0]+'</span><span>'+Math.max(0,Math.ceil(u.hp))+'/'+u.maxHp+' HP</span></div><div class="crewTask">AI: '+taskName+' · '+phase+'</div>';
+    }).join('');
+    if(crewLines!==lastCrewHud){$('crewStatusLines').innerHTML=crewLines+(engineerNPC&&chapterFlags.missingSeen?'<div class="crewLine"><span>ORION · TECHNICIAN</span><span>NO SIGNAL</span></div>':'');lastCrewHud=crewLines;}
+    if($('cells'))$('cells').textContent=Object.keys(completedTasks).length+' / 10';
+    if($('threats'))$('threats').textContent=keys.length;
+  }
+  function showRoomPrompt(){
+    if(state!=='playing')return;
+    let nearest=null,dist=5.5;
+    for(const r of roomDefs){if(completedTasks[r.id])continue;const d=player.pos.distanceTo(r.terminal);if(d<dist){dist=d;nearest=r;}}
+    if(nearest){$('prompt').style.display='block';$('prompt').textContent='[ E ] '+nearest.task.toUpperCase();}
+  }
+
+  function makeCrewBeam(start,end,color,width=.055,life=.24){
+    const geo=new THREE.BufferGeometry().setFromPoints([start,end]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color,transparent:true,opacity:.95}));scene.add(line);crewBeams.push({line,life,max:life});
+  }
+  const crewBeams=[];
+  function nearestKey(pos,maxRange=80){let best=null,dist=maxRange;for(const k of keys){if(k.broken)continue;const d=pos.distanceTo(k.g.position);if(d<dist){best=k;dist=d;}}return {key:best,dist};}
+  function leaderPos(){
+    let best=player.pos,dist=Infinity;
+    for(const p of Object.values(net.remotePlayers)){if(p.hp<=0)continue;const d=p.pos.distanceTo(player.pos);if(d<dist){dist=d;best=p.pos;}}
+    return best;
+  }
+  function moveActorToward(u,target,speed,dt){
+    const d=new THREE.Vector3().subVectors(target,u.g.position);const len=d.length();
+    if(len>.3){d.normalize();u.g.position.addScaledVector(d,Math.min(len,speed*dt));u.g.rotation.y=Math.atan2(d.x,d.z);}
+    return len;
+  }
+  function playRoleVisual(role,origin){
+    const color=role==='mika'?0xffd45f:role==='healer'?0x75ffbb:role==='archer'?0xff843d:0x9a77ff;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.9,.07,8,32),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));ring.position.copy(origin);ring.rotation.x=Math.PI/2;scene.add(ring);crewBeams.push({line:ring,life:.8,max:.8,isRing:true});
+  }
+  function healTeam(amount){
+    player.hp=Math.min(100*((window.__SKYPORT_GAME_UPGRADES?.effects?.suitIntegrity)||1),player.hp+amount);
+    for(const p of Object.values(net.remotePlayers))p.hp=Math.min(100,(p.hp||100)+amount);
+    for(const u of crewMembers)u.hp=Math.min(u.maxHp,u.hp+amount);
+    for(const u of auraMinions)u.hp=Math.min(u.maxHp,u.hp+amount);
+    playRoleVisual('healer',player.pos.clone().add(new THREE.Vector3(0,.12,0)));
+    showToast('AMINA // MASS HEAL · ALL EXPLORERS AND ALLIES RESTORED');
+  }
+  function activateGoldenSword(){
+    teamBuffUntil=Math.max(teamBuffUntil,elapsed)+16;
+    if(!goldenBuffVisual){goldenBuffVisual=new THREE.Mesh(new THREE.TorusGeometry(2.4,.07,8,48),new THREE.MeshBasicMaterial({color:0xffd36b,transparent:true,opacity:.75}));goldenBuffVisual.rotation.x=Math.PI/2;scene.add(goldenBuffVisual);}
+    goldenBuffVisual.visible=true;goldenBuffVisual.position.copy(player.pos);playRoleVisual('mika',player.pos.clone().add(new THREE.Vector3(0,.2,0)));
+    showToast('MIKA // GOLDEN SWORD · TEAM DAMAGE ×2 FOR 16 SECONDS');
+  }
+  function spawnAuraMinions(origin,amount=3){
+    let made=0;for(let i=0;i<amount&&auraMinions.length<9;i++){const u=makeAuraMinion();u.g.position.copy(origin).add(new THREE.Vector3((Math.random()-.5)*5,1,(Math.random()-.5)*5));auraMinions.push(u);made++;}
+    playRoleVisual('fighter',origin.clone().add(new THREE.Vector3(0,.1,0)));showToast('KAIRO // '+made+' AURA MINIONS DEPLOYED');
+  }
+  function phoenixVolley(origin,yaw,visualOnly=false){
+    const dir=keyAimDirection(yaw,0);const targets=[...keys].map(k=>({k,d:origin.distanceTo(k.g.position)})).filter(x=>x.d<62).sort((a,b)=>a.d-b.d).slice(0,5);
+    for(let i=0;i<Math.max(1,targets.length);i++){
+      const target=targets[i]?.k;const end=target?target.g.position.clone().add(new THREE.Vector3(0,.75,0)):origin.clone().addScaledVector(dir,60).add(new THREE.Vector3((i-2)*2,0,0));
+      makeCrewBeam(origin.clone(),end,0xff873d,.075,.42);
+      if(target&&!visualOnly){damageKey(target,1.7);target.burnTimer=Math.max(target.burnTimer||0,5);target.burnTick=.35;}
+    }
+    playRoleVisual('archer',origin.clone());if(!visualOnly)showToast('EZRA // PHOENIX VOLLEY · TARGETS BURNING');
+  }
+  function useTeamAbility(role,origin=player.pos.clone(),yaw=player.yaw,remoteId='host'){
+    if(!['mika','healer','archer','fighter'].includes(role))return;
+    const now=elapsed;const cd={mika:19,healer:17,archer:12,fighter:22}[role];const key=remoteId+':'+role;
+    if((abilityCooldowns[key]||0)>now){showToast(role.toUpperCase()+' ABILITY RECHARGING');return;}
+    abilityCooldowns[key]=now+cd;
+    if(role==='mika')activateGoldenSword();
+    else if(role==='healer')healTeam(52);
+    else if(role==='archer')phoenixVolley(origin,yaw,false);
+    else if(role==='fighter')spawnAuraMinions(origin,3);
+  }
+  function requestAbility(role){
+    if(state!=='playing')return;
+    if(net.role==='client'){sendHost({t:'heroAbility',ability:role,yaw:player.yaw,p:[player.pos.x,player.pos.y,player.pos.z]});showToast('CREW ABILITY REQUEST SENT');}
+    else{useTeamAbility(role,player.pos.clone(),player.yaw,'host');if(net.role==='host')broadcast({t:'abilityFx',ability:role,p:[player.pos.x,player.pos.y,player.pos.z],yaw:player.yaw});broadcastWorld();}
+  }
+  document.querySelectorAll('#abilityPanel button').forEach(b=>b.addEventListener('click',()=>requestAbility(b.dataset.ability)));
+
+  // Every hero owns a role-specific task brain. Only one console cinematic runs at once,
+  // while the other heroes remain free to fight and protect the crew.
+  function dispatchNextCrewTask(){
+    if(activeTaskAgent||chapterFlags.finaleStarted||state!=='playing')return;
+    const pending=roomDefs.filter(r=>!completedTasks[r.id]).sort((a,b)=>Number(b.critical)-Number(a.critical)||a.index-b.index);
+    for(const r of pending){
+      const u=crewMembers.find(x=>x.role===r.role&&!x.roomTask&&x.downTimer<=0);
+      if(!u)continue;
+      activeTaskAgent=u;
+      u.roomTask={roomId:r.id,phase:'transit',timer:1.35,work:3.4,spark:0};
+      showToast(u.name.toUpperCase()+' // ASSIGNED: '+r.name.toUpperCase());
+      return;
+    }
+  }
+  function updateCrewTaskAI(u,dt){
+    const job=u.roomTask;if(!job)return false;
+    const r=roomById[job.roomId];
+    if(!r||completedTasks[job.roomId]){u.roomTask=null;if(activeTaskAgent===u)activeTaskAgent=null;return true;}
+    const rig=u.g.userData.rig;u.phase+=dt*6;
+    if(job.phase==='transit'){
+      // The station's short-range crew lift moves the assigned hero between modules.
+      job.timer-=dt;u.g.position.y=.35+Math.sin(elapsed*8)*.22;
+      if(rig.leftArm)rig.leftArm.rotation.x=-.45+Math.sin(elapsed*7)*.12;
+      if(rig.rightArm)rig.rightArm.rotation.x=-.45-Math.sin(elapsed*7)*.12;
+      if(job.timer<=0){u.g.position.copy(r.spawn);u.g.position.y=0;u.g.rotation.y=Math.PI;job.phase='approach';playRoleVisual(u.role,u.g.position.clone());showToast(u.name.split(' · ')[0].toUpperCase()+' // ENTERING '+r.name.toUpperCase());}
+      return true;
+    }
+    if(job.phase==='approach'){
+      const target=r.terminal.clone();target.y=0;
+      const dist=moveActorToward(u,target,3.65,dt);
+      if(rig.leftLeg)rig.leftLeg.rotation.x=Math.sin(u.phase)*.38;
+      if(rig.rightLeg)rig.rightLeg.rotation.x=-Math.sin(u.phase)*.38;
+      if(rig.leftArm)rig.leftArm.rotation.x=Math.sin(u.phase+Math.PI)*.2;
+      if(rig.rightArm)rig.rightArm.rotation.x=Math.sin(u.phase)*.2;
+      if(dist<1.15){job.phase='work';job.timer=job.work;job.spark=0;u.g.rotation.y=Math.PI;showToast(u.name.split(' · ')[0].toUpperCase()+' // WORKING: '+r.task.toUpperCase());playRoleVisual(u.role,r.terminal.clone());}
+      return true;
+    }
+    if(job.phase==='work'){
+      job.timer-=dt;
+      // Unique work motions for each character at the console.
+      if(u.role==='healer'){
+        if(rig.leftArm)rig.leftArm.rotation.x=-1.0+Math.sin(elapsed*5)*.18;
+        if(rig.rightArm)rig.rightArm.rotation.x=-1.05+Math.cos(elapsed*5)*.18;
+        if(u.g.userData.orbit)u.g.userData.orbit.rotation.z+=dt*3.2;
+      }else if(u.role==='archer'){
+        if(rig.leftArm)rig.leftArm.rotation.x=-.85+Math.sin(elapsed*8)*.12;
+        if(rig.rightArm)rig.rightArm.rotation.x=-.65+Math.cos(elapsed*8)*.12;
+      }else if(u.role==='fighter'){
+        if(rig.leftArm)rig.leftArm.rotation.x=-.95+Math.sin(elapsed*10)*.25;
+        if(rig.rightArm)rig.rightArm.rotation.x=-.95-Math.sin(elapsed*10)*.25;
+        u.g.position.y=Math.abs(Math.sin(elapsed*9))*.035;
+      }else{
+        if(rig.leftArm)rig.leftArm.rotation.x=-.8+Math.sin(elapsed*9)*.15;
+        if(rig.rightArm)rig.rightArm.rotation.x=-1.0+Math.cos(elapsed*9)*.15;
+      }
+      if(u.g.userData.orbit&&u.role!=='healer')u.g.userData.orbit.rotation.z+=dt*1.8;
+      if(Math.floor((job.work-job.timer)*2)>job.spark){job.spark=Math.floor((job.work-job.timer)*2);const from=u.g.position.clone().add(new THREE.Vector3(0,1.8,0));const to=r.terminal.clone().add(new THREE.Vector3(0,.8,0));makeCrewBeam(from,to,u.role==='healer'?0x70ffc1:u.role==='archer'?0xffa04b:u.role==='fighter'?0x9f83ff:0xffd36b,.035,.22);}
+      if(job.timer<=0){
+        const roomId=job.roomId;u.taskHistory.push(roomId);u.roomTask=null;if(activeTaskAgent===u)activeTaskAgent=null;
+        playRoleVisual(u.role,r.terminal.clone());
+        completeRoomTask(roomId,'crewAI',false);
+      }
+      return true;
+    }
+    return true;
+  }
+
+  // Animated, independent combat brains for the four Dragonfall-style crew members.
+  function updateCrewAI(dt){
+    if(net.role==='client')return;
+    if(!activeTaskAgent)dispatchNextCrewTask();
+    const lead=leaderPos();
+    for(let i=0;i<crewMembers.length;i++){
+      const u=crewMembers[i];u.phase+=dt*5;u.cool-=dt;u.abilityCool-=dt;
+      if(u.downTimer>0){u.downTimer-=dt;if(u.downTimer<=0){u.hp=55;u.g.visible=true;playRoleVisual('healer',u.g.position.clone());}else continue;}
+      if(activeTaskAgent===u&&u.roomTask){updateCrewTaskAI(u,dt);continue;}
+      const near=nearestKey(u.g.position,75);const target=near.key;
+      const rig=u.g.userData.rig;
+      const moving=!!target||u.g.position.distanceTo(lead)>6;
+      if(target){
+        const targetPos=target.g.position.clone();
+        const desired=targetPos.clone();
+        if(u.role==='archer'||u.role==='healer'){const away=u.g.position.clone().sub(targetPos).setY(0).normalize();desired.addScaledVector(away,u.role==='archer'?12:8);desired.y=0;}
+        else desired.add(new THREE.Vector3((i-1.5)*1.1,0,1.7));
+        const range=u.role==='archer'?18:u.role==='healer'?12:u.role==='mika'?2.7:3.2;
+        if(near.dist>range)moveActorToward(u,desired,u.role==='archer'?4.7:5.8,dt);
+        else u.g.rotation.y=Math.atan2(targetPos.x-u.g.position.x,targetPos.z-u.g.position.z);
+        if(u.cool<=0&&near.dist<(u.role==='archer'?31:u.role==='healer'?22:4.2)){
+          const from=u.g.position.clone().add(new THREE.Vector3(0,1.5,0)),to=target.g.position.clone().add(new THREE.Vector3(0,.8,0));
+          if(u.role==='archer'){makeCrewBeam(from,to,0xff8339,.055,.35);damageKey(target,u.damage);target.burnTimer=Math.max(target.burnTimer||0,4);target.burnTick=.35;u.cool=2.1;u.attackPose=.35;}
+          else if(u.role==='healer'){makeCrewBeam(from,to,0x68ffc0,.05,.3);damageKey(target,.65);u.cool=2.8;u.attackPose=.28;}
+          else{damageKey(target,u.damage);playRoleVisual(u.role,from);u.cool=u.cooldown;u.attackPose=.45;}
+        }
+      }else{
+        const offset=[new THREE.Vector3(-3,0,1),new THREE.Vector3(3,0,2),new THREE.Vector3(-5,0,3),new THREE.Vector3(5,0,3)][i];
+        moveActorToward(u,lead.clone().add(offset),5.2,dt);
+      }
+      const walk= moving && u.g.position.distanceTo(lead)>2.5;
+      if(rig.leftLeg)rig.leftLeg.rotation.x=Math.sin(u.phase*1.8)* (walk?.42:.035);
+      if(rig.rightLeg)rig.rightLeg.rotation.x=-Math.sin(u.phase*1.8)*(walk?.42:.035);
+      if(rig.leftArm)rig.leftArm.rotation.x=Math.sin(u.phase*1.8+Math.PI)* (walk?.28:.05);
+      if(rig.rightArm)rig.rightArm.rotation.x=(u.attackPose>0?-1.0:Math.sin(u.phase*1.8)*.18);
+      if(u.attackPose>0)u.attackPose=Math.max(0,u.attackPose-dt);
+      u.g.position.y=Math.sin(u.phase*1.8)*.035;
+      if(u.g.userData.orbit)u.g.userData.orbit.rotation.z+=dt*1.5;
+      // Role-specific autonomous support abilities.
+      if(u.role==='mika'&&u.abilityCool<=0&&keys.length&&teamBuffUntil<elapsed+2){activateGoldenSword();u.abilityCool=31;}
+      if(u.role==='healer'&&u.abilityCool<=0){
+        let wounded=player.hp<88||crewMembers.some(x=>x.hp<x.maxHp-20)||Object.values(net.remotePlayers).some(p=>p.hp<85);
+        if(wounded){healTeam(24);u.abilityCool=12;}
+      }
+      if(u.role==='archer'&&u.abilityCool<=0&&target&&near.dist<38){phoenixVolley(u.g.position.clone().add(new THREE.Vector3(0,1.55,0)),u.g.rotation.y,false);u.abilityCool=10;}
+      if(u.role==='fighter'&&u.abilityCool<=0&&target&&auraMinions.length<6){spawnAuraMinions(u.g.position.clone(),2);u.abilityCool=24;}
+    }
+    // Minions are independent attackers with short lives so the scene stays performant.
+    for(let i=auraMinions.length-1;i>=0;i--){const m=auraMinions[i];m.life-=dt;m.cool-=dt;m.phase+=dt*7;const target=nearestKey(m.g.position,75).key;
+      if(m.life<=0||m.hp<=0){scene.remove(m.g);auraMinions.splice(i,1);continue;}
+      if(target){const dist=moveActorToward(m,target.g.position,8,dt);if(dist<4&&m.cool<=0){damageKey(target,1.15);makeCrewBeam(m.g.position.clone().add(new THREE.Vector3(0,1,0)),target.g.position.clone(),0x9e75ff,.08,.25);m.cool=.85;}}
+      else moveActorToward(m,lead.clone().add(new THREE.Vector3((i%3-1)*2,1,4)),5,dt);
+      m.g.position.y+=Math.sin(m.phase)*.025;
+    }
+  }
+  function updateCrewVisuals(dt){
+    if(net.role!=='client')return;
+    for(const u of crewMembers){u.phase+=dt*5;const rig=u.g.userData.rig;if(rig.leftLeg)rig.leftLeg.rotation.x=Math.sin(u.phase)*.18;if(rig.rightLeg)rig.rightLeg.rotation.x=-Math.sin(u.phase)*.18;if(u.g.userData.orbit)u.g.userData.orbit.rotation.z+=dt;}
+    for(const m of auraMinions){m.phase+=dt*6;m.g.position.y+=Math.sin(m.phase)*.002;}
+  }
+  function updateCrewBeams(dt){
+    for(let i=crewBeams.length-1;i>=0;i--){const b=crewBeams[i];b.life-=dt;if(b.line.material)b.line.material.opacity=Math.max(0,b.life/b.max);if(b.isRing)b.line.scale.multiplyScalar(1+dt*2.1);if(b.life<=0){scene.remove(b.line);b.line.geometry?.dispose?.();b.line.material?.dispose?.();crewBeams.splice(i,1);}}
+    if(goldenBuffVisual){goldenBuffVisual.visible=teamBuffUntil>elapsed;goldenBuffVisual.position.copy(player.pos);goldenBuffVisual.rotation.z+=dt*.65;}
+  }
+  function updateBurningKeys(dt){
+    if(net.role==='client'||!chapterFlags.keysRevealed)return;
+    for(const k of [...keys]){if((k.burnTimer||0)<=0)continue;k.burnTimer-=dt;k.burnTick=(k.burnTick||0)-dt;if(k.burnTick<=0){k.burnTick=.55;damageKey(k,.38);makeCrewBeam(k.g.position.clone().add(new THREE.Vector3(0,1,0)),k.g.position.clone().add(new THREE.Vector3(0,1.8,0)),0xff8a38,.07,.25);}}
+  }
+
+  // Cinematics use camera keyframes and animated scene actors; no graphic imagery is shown.
+  function startCineNow(cfg){
+    activeCine={...cfg,start:performance.now(),duration:cfg.duration||4200,from:camera.position.clone(),to:cfg.cameraTo||camera.position.clone().add(new THREE.Vector3(4,2,7)),look:cfg.lookAt||player.pos.clone(),ready:false,mid:false,actorStart:cfg.actor?.g?.position?.clone?.()||null};
+    state='storyCine';document.exitPointerLock?.();$('missionCine').style.display='flex';$('chapterCineTag').textContent=cfg.tag||'CHAPTER 1 // ODYSSEY 9';$('chapterCineTitle').textContent=cfg.title||'';$('chapterCineBody').textContent=cfg.body||'';$('chapterCineContinue').disabled=true;$('chapterCineContinue').textContent='CINEMATIC IN PROGRESS…';$('chapterCineSkip').textContent='SKIP SCENE';
+  }
+  function enqueueCine(cfg){if(activeCine){storyQueue.push(cfg);return;}startCineNow(cfg);}
+  function finishCine(){
+    if(!activeCine)return;const cfg=activeCine;activeCine=null;$('missionCine').style.display='none';if(cfg.actor&&cfg.actor.g){cfg.actor.g.userData.taskAction=false;}
+    if(state==='storyCine')state='playing';
+    if(cfg.onFinish)cfg.onFinish();
+    if(storyQueue.length){const next=storyQueue.shift();setTimeout(()=>{if(!activeCine)startCineNow(next);},80);}
+    else if(state==='playing'&&document.visibilityState==='visible')requestGamePointerLock();
+  }
+  $('chapterCineContinue').addEventListener('click',finishCine);$('chapterCineSkip').addEventListener('click',finishCine);
+  function updateCineCamera(now){
+    if(!activeCine)return;
+    const raw=THREE.MathUtils.clamp((now-activeCine.start)/activeCine.duration,0,1),smooth=raw*raw*(3-2*raw);
+    camera.position.lerpVectors(activeCine.from,activeCine.to,smooth);camera.lookAt(activeCine.look);
+    if(activeCine.actor&&activeCine.actor.g){
+      const g=activeCine.actor.g;const actorEnd=activeCine.actorEnd;
+      if(actorEnd&&activeCine.actorStart)g.position.lerpVectors(activeCine.actorStart,actorEnd,smooth);
+      const rig=g.userData.rig;if(rig?.rightArm)rig.rightArm.rotation.x=-.9-Math.sin(now*.006)*.12;
+      if(rig?.leftArm)rig.leftArm.rotation.x=-.35;
+      if(activeCine.kind==='missing'&&raw>.72)g.visible=false;
+      if(activeCine.kind==='finale'&&raw>.68){g.visible=false;$('cineLetterboxFlash').style.opacity=raw>.73&&raw<.82?'.28':'0';}
+    }
+    if(activeCine.kind==='discovery'&&!activeCine.mid&&raw>.55){activeCine.mid=true;keys.forEach(k=>k.g.visible=true);}
+    if(activeCine.kind==='missing'&&raw>.5){$('cineLetterboxFlash').style.opacity=(Math.sin(now*.018)>0.75)?'.22':'0';}
+    if(raw>=1&&!activeCine.ready){activeCine.ready=true;$('chapterCineContinue').disabled=false;$('chapterCineContinue').textContent='CONTINUE ▶';$('cineLetterboxFlash').style.opacity='0';}
+  }
+  const baseUpdateKeyCinematic=updateKeyCinematic;
+  updateKeyCinematic=function(dt,now){if(activeCine){updateCineCamera(now);return;}baseUpdateKeyCinematic(dt,now);};
+
+  function playTaskScene(roomId,fromNetwork=false){
+    const r=roomById[roomId];if(!r)return;
+    const actor=crewMembers.find(u=>u.role===r.role)||crewMembers[0];
+    const target=r.terminal.clone().add(new THREE.Vector3(0,0,-.25));
+    actor.g.position.copy(r.terminal).add(new THREE.Vector3(0,0,1.2));actor.g.rotation.y=Math.PI;
+    enqueueCine({kind:'task',tag:'CHAPTER 1 // CREW TASK COMPLETED',title:r.name+' — SYSTEM RESTORED',body:actor.name.toUpperCase()+'\n\n'+r.task+'.\n\nCREW LINK: “Console is green. The system is responding.”\n\nTASK ARCHIVED // '+r.name.toUpperCase(),actor,cameraTo:target.clone().add(new THREE.Vector3(5,3,7)),lookAt:target.clone().add(new THREE.Vector3(0,1.4,0)),actorEnd:target.clone().add(new THREE.Vector3(0,0,-.4)),duration:3700,onFinish:()=>{if(!fromNetwork)maybeTriggerDiscovery();}});
+  }
+  function triggerMissingScene(sync=true,after=null,force=false){
+    if(chapterFlags.missingSeen){if(after)after();return;}
+    if(chapterFlags.missingStarted&&!force){if(after)after();return;}
+    chapterFlags.missingStarted=true;
+    const r=roomById.maintenance;const p=r.pos.clone();
+    if(sync&&net.role==='host')broadcast({t:'storyScene',kind:'missing'});
+    if(engineerNPC){engineerNPC.g.visible=true;engineerNPC.g.position.copy(p).add(new THREE.Vector3(0,0,2.1));engineerNPC.g.rotation.y=Math.PI;}
+    enqueueCine({kind:'missing',tag:'CHAPTER 1 · PART 2 // SOMEONE TAKEN BY THE KEYS',title:'THE MAINTENANCE SIGNAL',body:'ORION · STATION TECHNICIAN: “I found the tapping. It is not coming from the ventilation fan… it is answering me.”\n\nA second metallic rhythm answers from behind the bulkhead. The corridor lights fail one by one.\n\nRADIO: “Orion? Orion, report.”\n\nThe helmet camera turns toward the open service hatch. A tall key-shaped shadow crosses the light. Orion disappears from view. His suit beacon drops to zero.\n\nCREW STATUS: ONE TECHNICIAN UNACCOUNTED FOR. NO VISUAL CONTACT.',actor:engineerNPC,cameraTo:p.clone().add(new THREE.Vector3(4,3,8)),lookAt:p.clone().add(new THREE.Vector3(0,1.3,0)),actorEnd:p.clone().add(new THREE.Vector3(0,0,-5.8)),duration:5200,onFinish:()=>{chapterFlags.missingSeen=true;if(engineerNPC)engineerNPC.g.visible=false;if(net.role==='host'||net.role==='solo')broadcastWorld();if(after)after();maybeTriggerDiscovery();}});
+  }
+  function spawnKeysAt(center){
+    if(net.role==='client')return;
+    for(const old of [...keys]){scene.remove(old.g);}keys.length=0;
+    for(let i=0;i<7;i++){const a=i/7*Math.PI*2;const p=center.clone().add(new THREE.Vector3(Math.cos(a)*17,1.5+Math.random()*1.6,Math.sin(a)*15));makeKey(p,i);}
+    keys.forEach(k=>{k.hp=5;k.maxHp=5;k.speed=2.55+Math.random()*.6;k.g.visible=false;});
+    chapterFlags.keysRevealed=true;net.keyClear=false;
+    if(net.role==='host')broadcastWorld();
+  }
+  function triggerDiscovery(sync=true){
+    if(chapterFlags.discoveryStarted||chapterFlags.keysRevealed)return;
+    chapterFlags.discoveryStarted=true;
+    const center=roomById.observatory.pos.clone().add(new THREE.Vector3(0,1.5,-24));
+    spawnKeysAt(center);
+    if(sync&&net.role==='host')broadcast({t:'storyScene',kind:'discovery'});
+    const look=center.clone();const obs=roomById.observatory.pos.clone();
+    enqueueCine({kind:'discovery',tag:'CHAPTER 1 · PART 3 // FINDING THE KEYS',title:'THEY WERE NEVER TOOLS',body:'OBSERVATION ARRAY: Seven metallic forms detected beyond the glass. Their silhouettes match the objects found inside the station walls.\n\nEZRA: “Those are not keys. They are moving. They are looking back at us.”\n\nAMINA: “The missing technician’s signal is inside that cluster.”\n\nCOMMANDER: “All crew, weapons hot. We are not leaving anyone else behind.”\n\nTHREAT IDENTIFIED: THE KEYS. ENGAGE.',cameraTo:obs.clone().add(new THREE.Vector3(0,5,12)),lookAt:look,duration:5600,onFinish:()=>{keys.forEach(k=>k.g.visible=true);state='playing';updateChapterHud();if(net.role==='host')broadcastWorld();}});
+  }
+  function maybeTriggerDiscovery(){
+    if(chapterFlags.keysRevealed||countCritical()<3||!completedTasks.observatory)return;
+    if(!chapterFlags.missingSeen){triggerMissingScene(net.role==='host'||net.role==='solo',()=>triggerDiscovery(net.role==='host'||net.role==='solo'));return;}
+    triggerDiscovery(net.role==='host'||net.role==='solo');
+  }
+  function completeRoomTask(roomId,peerId='host',fromNetwork=false){
+    const r=roomById[roomId];if(!r||completedTasks[roomId])return false;
+    completedTasks[roomId]=true;
+    if(r.critical)player.cells=Math.min(3,player.cells+1);
+    buildRoomMap();updateChapterHud();
+    if(net.role==='host'&&!fromNetwork)broadcast({t:'taskDone',roomId,cells:player.cells,done:completedTasks});
+    if(net.role==='host'&&!fromNetwork)broadcast({t:'storyScene',kind:'task',roomId});
+    playTaskScene(roomId,fromNetwork);
+    if(net.role==='host'||net.role==='solo'){
+      const prior=activeCine;
+      // The task cinematic's completion callback controls when the discovery sequence follows.
+      if(roomId==='observatory'){
+        const existing=storyQueue.length;
+        const cfg=storyQueue[storyQueue.length-1];
+        // onFinish for the task scene already invokes maybeTriggerDiscovery.
+      }
+      broadcastWorld();
+    }
+    return true;
+  }
+
+  function startFinale(sync=true){
+    if(chapterFlags.finaleStarted)return;chapterFlags.finaleStarted=true;net.keyClear=true;
+    const air=roomById.airlock;player.pos.copy(air.spawn);player.yaw=0;player.pitch=0;placeCrewAroundPlayer();
+    if(engineerNPC){engineerNPC.g.visible=true;engineerNPC.g.position.copy(air.pos).add(new THREE.Vector3(0,0,1.8));engineerNPC.g.rotation.y=Math.PI;}
+    if(sync&&net.role==='host')broadcast({t:'storyScene',kind:'finale'});
+    const target=air.pos.clone().add(new THREE.Vector3(0,2,-5));
+    enqueueCine({kind:'finale',tag:'CHAPTER 1 · FINAL PART // SAFETY AIRLOCK',title:'THE LAST ONE THROUGH',body:'AIRLOCK CAMERA: The surviving crew reaches the inner hatch. Orion’s beacon reappears on the far side of the outer door.\n\nAMINA: “Orion, run! We have the lock!”\n\nThe warning lights turn red. A long shadow crosses the frosted viewport and Orion is pulled out of frame before the hatch can open. The camera cuts to static; no details are shown.\n\nCOMMANDER: “Seal it. Seal the inner door.”\n\nThe airlock cycles shut. The remaining crew are safe, but Orion does not answer the radio.\n\nCHAPTER 1 COMPLETE // ONE CREW MEMBER LOST.',actor:engineerNPC,cameraTo:target.clone().add(new THREE.Vector3(8,4,9)),lookAt:target,duration:6800,onFinish:()=>{if(engineerNPC)engineerNPC.g.visible=false;finish(true);}});
+    if(net.role==='host')broadcastWorld();
+  }
+
+  // Wrap start/reset after the existing landing cinematic and room/network initialisation.
+  const originalStartMission=startMission;
+  const originalBroadcastWorld=broadcastWorld;
+  broadcastWorld=function(){if(!suppressWorldBroadcast)originalBroadcastWorld();};
+  startMission=function(fromNetwork=false){
+    if(net.role==='client'&&!fromNetwork){originalStartMission(fromNetwork);return;}
+    chapterFlags.missingStarted=false;chapterFlags.missingSeen=false;chapterFlags.keysRevealed=false;chapterFlags.discoveryStarted=false;chapterFlags.finaleStarted=false;
+    activeTaskAgent=null;
+    Object.keys(completedTasks).forEach(k=>delete completedTasks[k]);storyQueue.length=0;activeCine=null;currentRoomId='landing';teamBuffUntil=0;abilityCooldowns={mika:0,healer:0,archer:0,fighter:0};
+    suppressWorldBroadcast=true;originalStartMission(fromNetwork);suppressWorldBroadcast=false;
+    for(const k of [...keys])scene.remove(k.g);keys.length=0;
+    player.cells=0;player.hp=100;player.charge=100;
+    spawnCrew();placeCrewAroundPlayer();if(engineerNPC)engineerNPC.g.visible=false;
+    $('missionCine').style.display='none';$('roomMap').style.display='none';
+    updateChapterHud();buildRoomMap();
+    if(net.role==='host')broadcastWorld();
+  };
+
+  // Keep the first-person mission controls, but add team abilities and the 10-room map.
+  const originalUpdate=update;
+  update=function(dt){
+    originalUpdate(dt);
+    if(state==='playing'){
+      updateCrewAI(dt);updateBurningKeys(dt);updateCrewBeams(dt);showRoomPrompt();updateChapterHud();
+      if(net.role==='client')updateCrewVisuals(dt);
+      if(teamBuffUntil<=elapsed&&goldenBuffVisual)goldenBuffVisual.visible=false;
+    }
+  };
+  const originalUpdateKeys=updateKeys;
+  updateKeys=function(dt){
+    if(!chapterFlags.keysRevealed)return;
+    originalUpdateKeys(dt);
+    if(net.role==='client')return;
+    for(const k of [...keys]){
+      let closest=null,dist=Infinity;
+      for(const u of crewMembers){if(u.hp<=0)continue;const d=u.g.position.distanceTo(k.g.position);if(d<dist){dist=d;closest=u;}}
+      if(closest&&dist<1.65){closest.hp=Math.max(0,closest.hp-10*dt);if(closest.hp<=0&&closest.downTimer<=0){closest.downTimer=7;closest.g.visible=false;showToast(closest.name.toUpperCase()+' DOWN // HEALER CAN REVIVE');}}
+    }
+  };
+  const originalDamageKey=damageKey;
+  damageKey=function(k,amount=1){const mult=teamBuffUntil>elapsed?2:1;return originalDamageKey(k,amount*mult);};
+  const originalInteract=interact;
+  interact=function(){
+    if(state!=='playing')return;
+    let best=null,dist=5.6;for(const r of roomDefs){if(completedTasks[r.id])continue;const d=player.pos.distanceTo(r.terminal);if(d<dist){dist=d;best=r;}}
+    if(best){if(net.role==='client'){sendHost({t:'task',roomId:best.id});showToast('TASK REQUEST SENT TO MISSION HOST');}else completeRoomTask(best.id,'host');return;}
+    originalInteract();
+  };
+
+  // Co-op packets: host owns Keys, crew AI, minions, story flags and task completion.
+  const originalWorldPacket=worldPacket;
+  worldPacket=function(){
+    const m=originalWorldPacket();
+    m.crew=crewMembers.map(u=>({role:u.role,x:u.g.position.x,y:u.g.position.y,z:u.g.position.z,yaw:u.g.rotation.y,hp:u.hp,maxHp:u.maxHp,downTimer:u.downTimer,roomTask:u.roomTask?{roomId:u.roomTask.roomId,phase:u.roomTask.phase}:null}));
+    m.minions=auraMinions.map(u=>({id:u.id,x:u.g.position.x,y:u.g.position.y,z:u.g.position.z,yaw:u.g.rotation.y,hp:u.hp,life:u.life}));
+    m.chapter={...chapterFlags};m.tasks={...completedTasks};m.teamBuff=Math.max(0,teamBuffUntil-elapsed);m.keyClear=!!net.keyClear;
+    return m;
+  };
+  const originalApplyWorld=applyWorld;
+  applyWorld=function(m){
+    if(net.role!=='client')return;
+    const hostKeyClear=!!m?.keyClear;
+    const needsFinale=hostKeyClear&&!chapterFlags.finaleStarted;
+    if(m?.chapter){
+      const savedFinale=chapterFlags.finaleStarted;
+      Object.assign(chapterFlags,m.chapter);
+      if(needsFinale)chapterFlags.finaleStarted=false;
+      else if(savedFinale)chapterFlags.finaleStarted=true;
+    }
+    if(m?.tasks)Object.assign(completedTasks,m.tasks);
+    if(typeof m?.teamBuff==='number')teamBuffUntil=elapsed+Math.max(0,m.teamBuff);
+    // The original client handler interprets an empty Keys array as victory. Hold that check
+    // until the host has actually revealed the Keys in Chapter 1 Part 3.
+    const oldClear=net.keyClear;
+    net.keyClear=(!chapterFlags.keysRevealed&&!hostKeyClear)||hostKeyClear;
+    originalApplyWorld(m);
+    net.keyClear=hostKeyClear;
+    if(Array.isArray(m?.crew))m.crew.forEach((p,i)=>{
+      const u=crewMembers[i];
+      if(u){u.g.position.lerp(new THREE.Vector3(p.x,p.y,p.z),.55);u.g.rotation.y=p.yaw;u.hp=p.hp;u.downTimer=p.downTimer||0;u.roomTask=p.roomTask?{roomId:p.roomTask.roomId,phase:p.roomTask.phase}:null;u.g.visible=u.downTimer<=0;}
+    });
+    if(Array.isArray(m?.minions)){
+      const existing=new Map(auraMinions.map(u=>[u.id,u]));
+      for(const p of m.minions){let u=existing.get(p.id);if(!u){u=makeAuraMinion();u.id=p.id;auraMinions.push(u);}u.g.position.lerp(new THREE.Vector3(p.x,p.y,p.z),.6);u.g.rotation.y=p.yaw;u.hp=p.hp;u.life=p.life;existing.delete(p.id);}
+      for(const u of existing.values()){scene.remove(u.g);const ix=auraMinions.indexOf(u);if(ix>=0)auraMinions.splice(ix,1);}
+    }
+    if(needsFinale&&!chapterFlags.finaleStarted)startFinale(false);
+    buildRoomMap();updateChapterHud();
+  };
+
+  const originalHandleHostMessage=handleHostMessage;
+  handleHostMessage=function(c,m){
+    const p=net.remotePlayers[c.peer];
+    if(m?.t==='task'&&p){const r=roomById[m.roomId];if(r&&p.pos.distanceTo(r.terminal)<9){completeRoomTask(r.id,c.peer);return;}return;}
+    if(m?.t==='roomEnter'&&p){if(m.roomId==='maintenance')triggerMissingScene(true);return;}
+    if(m?.t==='heroAbility'&&p){const a=String(m.ability||'');const pos=Array.isArray(m.p)?new THREE.Vector3(+m.p[0]||0,+m.p[1]||0,+m.p[2]||0):p.pos.clone();useTeamAbility(a,pos,Number(m.yaw)||0,c.peer);broadcast({t:'abilityFx',ability:a,p:[pos.x,pos.y,pos.z],yaw:Number(m.yaw)||0});broadcastWorld();return;}
+    originalHandleHostMessage(c,m);
+  };
+  const originalHandleClientMessage=handleClientMessage;
+  handleClientMessage=function(m){
+    if(m?.t==='taskDone'){Object.assign(completedTasks,m.done||{});player.cells=Number(m.cells)||player.cells;buildRoomMap();updateChapterHud();return;}
+    if(m?.t==='storyScene'){
+      if(m.kind==='task')playTaskScene(m.roomId,true);
+      else if(m.kind==='missing'){chapterFlags.missingStarted=false;triggerMissingScene(false,null,true);}
+      else if(m.kind==='discovery'){chapterFlags.discoveryStarted=true;chapterFlags.keysRevealed=true;enqueueCine({kind:'discovery',tag:'CHAPTER 1 · PART 3 // FINDING THE KEYS',title:'THEY WERE NEVER TOOLS',body:'OBSERVATION ARRAY: Seven metallic forms detected beyond the glass. Their silhouettes match the objects found inside the station walls.\n\nEZRA: “Those are not tools. They are moving. They are looking back at us.”\n\nCOMMANDER: “All crew, weapons hot. We are not leaving anyone else behind.”\n\nTHREAT IDENTIFIED: THE KEYS. ENGAGE.',cameraTo:roomById.observatory.pos.clone().add(new THREE.Vector3(0,5,12)),lookAt:roomById.observatory.pos.clone().add(new THREE.Vector3(0,1,-24)),duration:5600,onFinish:()=>{keys.forEach(k=>k.g.visible=true);state='playing';}});}
+      else if(m.kind==='finale')startFinale(false);
+      return;
+    }
+    if(m?.t==='abilityFx'){
+      const pos=Array.isArray(m.p)?new THREE.Vector3(+m.p[0]||0,+m.p[1]||0,+m.p[2]||0):player.pos.clone();playRoleVisual(m.ability||'mika',pos);if(m.ability==='archer')phoenixVolley(pos,Number(m.yaw)||0,true);return;
+    }
+    originalHandleClientMessage(m);
+  };
+  const originalBeginKeyVictory=beginKeyVictory;
+  beginKeyVictory=function(announce){
+    if(chapterFlags.finaleStarted||!chapterFlags.keysRevealed)return;
+    net.keyClear=true;if(announce&&net.role==='host')broadcast({t:'key-clear'});startFinale(false);
+  };
+  const originalFinish=finish;
+  finish=function(win){
+    originalFinish(win);
+    if(win){$('endTitle').textContent='CHAPTER 1 COMPLETE';$('endBody').textContent='The Key network is silent. The inner safety airlock is sealed. The surviving crew made it through, but Orion’s beacon never returned.\n\nMISSION TIME: '+formatTime(elapsed)+'\nSYSTEM TASKS: '+countCritical()+'/3\nKEY ENTITIES DISABLED: 7 / 7\nCREW STATUS: ONE TECHNICIAN MISSING';}
+  };
+
+  // Task and story flow. Critical tasks are the med bay, engineering core, and observatory scan.
+  function afterTaskCinematic(roomId){
+    if(roomId==='observatory'){
+      if(!chapterFlags.missingSeen&&!chapterFlags.missingStarted)triggerMissingScene(net.role==='host'||net.role==='solo',()=>triggerDiscovery(net.role==='host'||net.role==='solo'));
+      else maybeTriggerDiscovery();
+    }
+  }
+  // Replace each task scene's callback so the host advances the chapter only after the crew action is shown.
+  const oldPlayTaskScene=playTaskScene;
+  playTaskScene=function(roomId,fromNetwork=false){
+    const r=roomById[roomId];if(!r)return;const actor=crewMembers.find(u=>u.role===r.role)||crewMembers[0];const target=r.terminal.clone().add(new THREE.Vector3(0,0,-.25));
+    actor.g.position.copy(r.terminal).add(new THREE.Vector3(0,0,1.2));actor.g.rotation.y=Math.PI;
+    enqueueCine({kind:'task',tag:'CHAPTER 1 // CREW TASK COMPLETED',title:r.name+' — SYSTEM RESTORED',body:actor.name.toUpperCase()+'\n\n'+r.task+'.\n\nCREW LINK: “Console is green. The system is responding.”\n\nTASK ARCHIVED // '+r.name.toUpperCase(),actor,cameraTo:target.clone().add(new THREE.Vector3(5,3,7)),lookAt:target.clone().add(new THREE.Vector3(0,1.4,0)),actorEnd:target.clone().add(new THREE.Vector3(0,0,-.4)),duration:3700,onFinish:()=>{if(!fromNetwork)afterTaskCinematic(roomId);}});
+  };
+  // When a client requests the missing-crew event, the host broadcasts the same chapter scene.
+  const oldRoomEnter=enterRoom;
+  enterRoom=function(id){oldRoomEnter(id);};
+  // A crew member who vanished in Part 2 is the station technician; the four Dragonfall heroes stay with the player.
+
+  // Enemy damage and ability-driven victory events remain host-authoritative in co-op.
+  function spawnKeysFromStory(){
+    if(net.role==='client'||keys.length)return;
+    const center=roomById.observatory.pos.clone().add(new THREE.Vector3(0,1.5,-24));spawnKeysAt(center);
+  }
+  // Keep the first-person attack but scale team damage while the golden sword field is active.
+  function applyStoryWorldAfterFlags(){updateChapterHud();buildRoomMap();}
+  // Custom map hotkey and ability shortcuts; Tab remains the original field manual.
+  document.addEventListener('keydown',e=>{
+    if(e.repeat)return;const k=e.key.toLowerCase();
+    if(k==='m'){e.preventDefault();if(state==='playing')openRoomMap();else if(state==='roomMap')closeRoomMap(true);return;}
+    if(state==='playing'&&['1','2','3','4'].includes(k)){e.preventDefault();requestAbility(({1:'mika',2:'healer',3:'archer',4:'fighter'})[k]);}
+  });
+
+  // Ensure the story flags/crew exist on new starts, and clean up on return to archive.
+  const originalEndMenu=$('endMenu').onclick;
+  $('endMenu').addEventListener('click',()=>{activeCine=null;storyQueue.length=0;$('missionCine').style.display='none';$('roomMap').style.display='none';});
+  const originalShutdownNetwork=shutdownNetwork;
+  shutdownNetwork=function(updateStatus=true){originalShutdownNetwork(updateStatus);chapterFlags.missingStarted=false;chapterFlags.missingSeen=false;chapterFlags.keysRevealed=false;chapterFlags.discoveryStarted=false;chapterFlags.finaleStarted=false;};
+
+  // Show a task prompt even when the base game has no relay nearby.
+  const oldShowToast=showToast;
+  function heartbeat(){if(state==='playing'){showRoomPrompt();updateChapterHud();}}
+  buildRoomMap();updateChapterHud();
+
+
+  /* ================================================================
+     CHAPTER TWO — THE BREACH / THE LAST STAND / FIVE MONTHS LATER
+     Adds a second playable campaign while preserving Chapter One.
+     ================================================================ */
+  let chapter2Mode=false,chapter2Part=0,chapter2Transition=false,chapter2CineStep=0;
+  const c2Origin=new THREE.Vector3(168,0,-205);
+  const c2World=new THREE.Group();c2World.position.copy(c2Origin);c2World.visible=false;scene.add(c2World);
+  const c2NestWorld=new THREE.Group();c2NestWorld.position.copy(c2Origin).add(new THREE.Vector3(37,0,-8));c2NestWorld.visible=false;scene.add(c2NestWorld);
+  const c2RedLights=[],c2VentKeys=[],c2Door=new THREE.Group(),c2Shadow=new THREE.Group(),c2VentCover=new THREE.Group(),c2EscapeGate=new THREE.Group();
+  const c2SpawnPositions=[];
+  let c2IntroCrewStarts=[],c2FinisherBroken=0,c2FinisherTotal=0,c2FinishButton=null,c2ReplayButton=null;
+
+  // A complete enclosed Odyssey 9 shuttle/base interior: central operations deck, side bays, bulkheads and ceiling structure.
+  const c2FloorMat=mat(0x283640,.42,.62),c2WallMat=mat(0x53616a,.62,.48),c2TrimMat=mat(0xaeb9bd,.72,.3),c2DarkMat=mat(0x101a22,.4,.52);
+  const c2PanelMat=mat(0x172833,.62,.38),c2AmberGlow=new THREE.MeshStandardMaterial({color:0xffb85c,emissive:0x8b3d12,emissiveIntensity:.75,metalness:.3,roughness:.4});
+  box(c2World,0,-.28,0,70,.56,58,c2FloorMat);
+  box(c2World,0,9.2,0,70,.5,58,c2DarkMat);
+  for(const side of [-1,1]){
+    box(c2World,side*34,4.5,0,.65,9,58,c2WallMat);
+    for(let z=-24;z<=24;z+=6){box(c2World,side*33.45,7.8,z,.24,.22,3.2,c2TrimMat);}
+    // Hull ribs and protected cable trays run the full length of the deck.
+    for(let z=-24;z<=24;z+=8){if(Math.abs(z)>5){const rib=box(c2World,side*31.9,4.55,z,.42,8.9,.5,c2TrimMat);rib.material=c2TrimMat;}box(c2World,side*31.55,8.45,z,.8,.22,.9,c2DarkMat);}
+  }
+  box(c2World,0,4.5,28,69,9,.65,c2WallMat);
+  box(c2World,0,4.5,-28,69,9,.65,c2WallMat);
+  for(let x=-30;x<=30;x+=6){box(c2World,x,8.9,0,.22,.25,57,c2TrimMat);box(c2World,x,.08,0,.15,.13,56,amberMat);}
+  // Central runway markings, grated service strips and overhead light panels.
+  for(let z=-24;z<=24;z+=4){box(c2World,0,.012,z,2.3,.025,.055,c2AmberGlow);}
+  for(const side of [-1,1]){
+    for(let z=-21;z<=21;z+=7){box(c2World,side*20.5,8.72,z,5.4,.12,1.8,c2AmberGlow);}
+    box(c2World,side*25.2,8.5,0,.5,.3,52,c2PanelMat);
+    box(c2World,side*24.6,8.18,0,.22,.2,52,c2AmberGlow);
+  }
+  // Internal bulkheads outline real rooms without sealing off the main transit corridors.
+  for(const side of [-1,1]){
+    box(c2World,side*20,4.2,8,.42,8.4,.55,c2WallMat);
+    box(c2World,side*20,4.2,23,.42,8.4,.55,c2WallMat);
+    box(c2World,side*27,4.2,15.5,.42,8.4,15.5,c2WallMat);
+    // Wide service-door frames into each compartment.
+    box(c2World,side*20,7.95,15.5,.7,.28,4.8,c2TrimMat);
+    box(c2World,side*20,2.0,15.5,.7,.25,4.8,c2TrimMat);
+  }
+  // Airlock bulkhead with two sliding doors and a frosted observation window.
+  c2Door.position.set(0,0,-15.7);c2World.add(c2Door);
+  box(c2Door,-3.45,4.4,0,6.5,8.2,.65,c2WallMat);
+  box(c2Door,3.45,4.4,0,6.5,8.2,.65,c2WallMat);
+  const doorL=box(c2Door,-1.72,4.25,.42,3.35,7.35,.32,c2TrimMat);
+  const doorR=box(c2Door,1.72,4.25,.42,3.35,7.35,.32,c2TrimMat);
+  box(c2Door,0,4.5,.64,.18,7.5,.18,redMat);
+  const doorGlass=box(c2Door,0,4.9,.62,2.0,2.6,.07,crewMats.glass);
+  // Shadow silhouette behind the frosted pane.
+  c2Shadow.position.set(0,0,-16.25);c2World.add(c2Shadow);
+  const shadowMat=new THREE.MeshBasicMaterial({color:0x03080d});
+  box(c2Shadow,0,3.2,0,.5,4.8,.32,shadowMat);
+  const shadowRing=new THREE.Mesh(new THREE.TorusGeometry(1.1,.2,7,18),shadowMat);shadowRing.position.set(0,5.3,0);c2Shadow.add(shadowRing);
+  box(c2Shadow,-.72,2.7,0,.18,2.5,.18,shadowMat);box(c2Shadow,.72,2.7,0,.18,2.5,.18,shadowMat);
+  // Vent bank and hinged cover.
+  const ventFrame=box(c2World,-15.8,7.55,-1.5,7.3,.5,4.8,c2TrimMat);
+  c2VentCover.position.set(-15.8,7.15,-1.5);c2World.add(c2VentCover);
+  box(c2VentCover,0,0,0,6.7,.28,4.2,c2WallMat);
+  for(let z=-1.55;z<=1.55;z+=.62)box(c2VentCover,0,.18,z,6.3,.12,.1,c2TrimMat);
+  // Escape pod, with a blast gate that drops and cuts off the route during Part 1.
+  const podGroup=new THREE.Group();podGroup.position.set(13,0,-14);c2World.add(podGroup);
+  const podBody=new THREE.Mesh(new THREE.CapsuleGeometry(2.15,4.8,5,12),mat(0xd5dadd,.68,.28));podBody.rotation.x=Math.PI/2;podBody.position.y=2.6;podGroup.add(podBody);
+  box(podGroup,0,2.9,2.25,3.4,2.2,.28,crewMats.glass);box(podGroup,0,.5,0,4.8,.32,7.4,c2DarkMat);
+  for(let side of [-1,1]){const fin=box(podGroup,side*2.4,1.2,-1.6,.35,2.2,2.5,c2TrimMat);fin.rotation.z=side*.2;}
+  c2EscapeGate.position.set(7.5,0,-8.3);c2World.add(c2EscapeGate);
+  box(c2EscapeGate,0,4.5,0,1.0,9.2,12,c2DarkMat);
+  box(c2EscapeGate,0,8.9,.2,1.4,.3,12,redMat);
+  // Red emergency lighting pulses during the breach.
+  for(const pt of [[-19,7,-13],[19,7,-13],[-18,7,7],[18,7,7]]){
+    const l=new THREE.PointLight(0xff342b,0,24);l.position.set(...pt);l.castShadow=false;c2World.add(l);c2RedLights.push(l);
+    const beaconLight=sphere(c2World,pt[0],pt[1],pt[2],.28,redMat);beaconLight.userData.baseY=pt[1];
+  }
+  // Station labels and directional strips.
+  const c2Sign=addTextSprite(c2World,'ODYSSEY 9 // SHUTTLE DECK',0,8.1,10,'#ffd8aa');
+  addTextSprite(c2World,'AIRLOCK 03',0,7.5,-13,'#ff8175');
+  addTextSprite(c2World,'ESCAPE POD',13,6.2,-14,'#a9efff');
+  addTextSprite(c2World,'COMMAND / FLIGHT DECK',-25,7.4,17,'#9ceaff');
+  addTextSprite(c2World,'MEDICAL BAY',25,7.4,17,'#a8ffcb');
+  addTextSprite(c2World,'ENGINEERING / POWER',-25,7.4,-12,'#ffd48b');
+  addTextSprite(c2World,'CARGO / SERVICE BAY',25,7.4,-12,'#c7d7e8');
+  // Command consoles and monitor banks.
+  for(let i=0;i<4;i++){
+    const x=-29+i*2.6;box(c2World,x,1.15,18.8,2.1,1.8,.85,c2PanelMat);
+    box(c2World,x,2.12,18.34,1.82,.58,.12,c2TrimMat);
+    box(c2World,x,2.18,18.25,1.52,.38,.035,i%2?c2AmberGlow:crewMats.glass);
+    for(let j=0;j<3;j++)sphere(c2World,x-.48+j*.48,.38,18.25,.075,j===1?redMat:greenMat);
+  }
+  // Medical beds, supply lockers and a scanning arch in the starboard compartment.
+  for(let i=0;i<3;i++){
+    const z=10+i*4;box(c2World,27,1.0,z,5.8,.35,2.1,c2TrimMat);
+    box(c2World,27,1.35,z-.45,5.2,.5,.18,c2PanelMat);
+    box(c2World,27,2.0,z+1.25,5.5,2.0,.28,c2WallMat);
+  }
+  const medArch=new THREE.Mesh(new THREE.TorusGeometry(2.25,.16,8,28),greenMat);medArch.position.set(30,3,15.3);medArch.rotation.y=Math.PI/2;c2World.add(medArch);
+  // Engineering racks, power conduits and cooling cylinders.
+  for(let i=0;i<5;i++){
+    const z=-19+i*3.7;box(c2World,-28,2.2,z,5.3,4.4,1.5,c2PanelMat);
+    for(let y=0;y<3;y++)box(c2World,-28,0.8+y*1.15,z+.82,4.6,.1,.1,i%2?c2AmberGlow:redMat);
+    const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,4.8,8),c2TrimMat);pipe.rotation.z=Math.PI/2;pipe.position.set(-28,5.0,z);c2World.add(pipe);
+  }
+  for(let i=0;i<4;i++){const tank=new THREE.Mesh(new THREE.CylinderGeometry(.65,.65,3.2,10),c2TrimMat);tank.position.set(-23,1.6,-19+i*3.2);c2World.add(tank);box(c2World,-23,3.1,-19+i*3.2,.9,.18,.9,c2AmberGlow);}
+  // Cargo crates and tie-down rails.
+  for(let i=0;i<8;i++){const x=23+(i%2)*6,z=-22+Math.floor(i/2)*4.5;box(c2World,x,1.1,z,3.2,2.2,3.1,i%2?c2PanelMat:c2WallMat);box(c2World,x,2.27,z,3.35,.12,3.25,c2TrimMat);box(c2World,x,1.1,z+1.58,2.7,1.65,.07,c2DarkMat);}
+  // Wide reinforced viewports: hand-painted Jupiter cloud bands appear outside the hull.
+  const planetCanvas=document.createElement('canvas');planetCanvas.width=512;planetCanvas.height=256;
+  const pc=planetCanvas.getContext('2d');const pg=pc.createLinearGradient(0,0,0,256);pg.addColorStop(0,'#9d5636');pg.addColorStop(.25,'#e6b67a');pg.addColorStop(.45,'#bd764c');pg.addColorStop(.66,'#f0d2a1');pg.addColorStop(1,'#8b4936');pc.fillStyle=pg;pc.fillRect(0,0,512,256);
+  for(let i=0;i<18;i++){pc.fillStyle=i%2?'rgba(255,226,174,.28)':'rgba(79,38,32,.22)';pc.fillRect(0,i*15+Math.sin(i)*5,512,7+((i*7)%9));}
+  pc.fillStyle='#a84c39';pc.beginPath();pc.ellipse(348,148,48,22,-.15,0,Math.PI*2);pc.fill();
+  const planetTex=new THREE.CanvasTexture(planetCanvas);planetTex.colorSpace=THREE.SRGBColorSpace;
+  const planetGlass=new THREE.MeshBasicMaterial({map:planetTex,side:THREE.DoubleSide});
+  for(const side of [-1,1]){const win=new THREE.Mesh(new THREE.PlaneGeometry(8.5,4.7),planetGlass);win.position.set(side*33.57,4.8,0);win.rotation.y=side<0?Math.PI/2:-Math.PI/2;c2World.add(win);for(const z of [-4.65,4.65])box(c2World,side*33.5,4.8,z,.28,5.25,.28,c2TrimMat);for(const y of [2.15,7.45])box(c2World,side*33.5,y,0,.28,.28,9.5,c2TrimMat);}
+  // Ceiling ducts, cables and repeating floor grates sell the enclosed ship scale.
+  for(let z=-23;z<=23;z+=5.75){const duct=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,62,8),c2DarkMat);duct.rotation.z=Math.PI/2;duct.position.set(0,8.45,z);c2World.add(duct);}
+  for(let x=-16;x<=16;x+=8){box(c2World,x,.015,-2,1.6,.03,45,c2DarkMat);}
+  addTextSprite(c2World,'ODYSSEY 9 // DECK 02 // INTERNAL SHUTTLE BASE',0,8.35,4,'#b8eaff');
+  addTextSprite(c2World,'QUARANTINE // DO NOT OPEN',-15.8,6.4,-1.4,'#ff8b78');
+  addTextSprite(c2World,'EMERGENCY POD ACCESS',13,5.7,-14,'#a8eaff');
+  const c2AlarmStrips=[];
+  for(const side of [-1,1]){const strip=box(c2World,side*33.3,7.95,-13, .16,.12,7.5,redMat);c2AlarmStrips.push(strip);}
+  const c2Dust=[];
+  for(let i=0;i<26;i++){
+    const dust=new THREE.Mesh(new THREE.SphereGeometry(.035+(i%4)*.012,6,5),new THREE.MeshBasicMaterial({color:i%3?0xb5c8ca:0xffc78b,transparent:true,opacity:.22,depthWrite:false}));
+    dust.position.set((Math.random()-.5)*54,1.5+Math.random()*6,(Math.random()-.5)*43);c2World.add(dust);c2Dust.push({mesh:dust,phase:Math.random()*6.28,speed:.12+Math.random()*.25});
+  }
+
+  // The nest is a dense mechanical structure, not a graphic creature model.
+  const nestCore=new THREE.Mesh(new THREE.IcosahedronGeometry(2.1,1),new THREE.MeshStandardMaterial({color:0x30252c,metalness:.75,roughness:.28,emissive:0x6d1717,emissiveIntensity:1.15}));nestCore.position.set(0,4,0);c2NestWorld.add(nestCore);
+  const nestRings=[];
+  for(let i=0;i<13;i++){
+    const a=i/13*Math.PI*2,r=3.4+(i%3)*.55;
+    const keyRod=box(c2NestWorld,Math.cos(a)*r,2.3+(i%4)*.65,Math.sin(a)*r,.3,3.6,.3,i%2?c2TrimMat:c2DarkMat);
+    keyRod.rotation.z=(Math.random()-.5)*.65;keyRod.rotation.x=(Math.random()-.5)*.65;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.55+(i%3)*.12,.11,7,18),i%2?amberMat:redMat);ring.position.set(Math.cos(a)*r,4+(i%4)*.65,Math.sin(a)*r);ring.rotation.set(a*.5,a,0);c2NestWorld.add(ring);nestRings.push(ring);
+  }
+  for(let i=0;i<9;i++){
+    const cable=new THREE.Mesh(new THREE.TorusGeometry(4.5+i*.22,.09,6,50),i%2?c2TrimMat:darkMat);cable.rotation.set(i*.38,i*.7,Math.PI/2);cable.position.y=2.2+(i%3)*.55;c2NestWorld.add(cable);nestRings.push(cable);
+  }
+  const nestLight=new THREE.PointLight(0xff563c,2.8,35);nestLight.position.set(0,5,0);c2NestWorld.add(nestLight);
+  const nestFloor=new THREE.Mesh(new THREE.CylinderGeometry(10,12,.55,40),c2DarkMat);nestFloor.position.y=-.15;c2NestWorld.add(nestFloor);
+  addTextSprite(c2NestWorld,'SIGNAL SOURCE // NEST',0,8.5,0,'#ffb3a1');
+
+  function c2ClearKeys(){for(const k of [...keys]){scene.remove(k.g);k.g.traverse(o=>{if(o.geometry&&o.geometry.dispose)o.geometry.dispose();});}keys.length=0;}
+  function c2SpawnBreachKeys(){
+    c2ClearKeys();c2VentKeys.length=0;
+    const points=[[-15,5,-3],[-12,3.5,-1],[-9,2.2,-4],[-17,2.1,2],[-6,3.2,-8],[-3,2,-4],[1,2,-10],[7,2,-5],[13,2,-2],[16,2,3],[-2,2,5],[5,2,7]];
+    points.forEach((v,i)=>{const from=c2Origin.clone().add(new THREE.Vector3(v[0]*.8,v[1]+5,v[2]));const to=c2Origin.clone().add(new THREE.Vector3(v[0],v[1],v[2]));const k=makeKey(from,300+i);k.hp=4;k.maxHp=4;k.speed=2.7+(i%4)*.18;k.g.visible=false;k.g.userData.c2From=from;k.g.userData.c2To=to;c2VentKeys.push(k);});
+  }
+  function c2PlaceCrewForBreach(){
+    const offsets=[[-3,0,2],[3,0,2],[-5,0,4],[5,0,4]];
+    crewMembers.forEach((u,i)=>{u.roomTask=null;u.hp=u.maxHp;u.downTimer=0;u.g.visible=true;u.g.position.copy(player.pos).add(new THREE.Vector3(...offsets[i]));u.g.rotation.y=Math.PI;});
+  }
+  function c2Cinematic(tag,title,body,opts={}){
+    enqueueCine({kind:opts.kind||'c2-generic',tag,title,body,duration:opts.duration||7000,
+      cameraTo:opts.cameraTo||camera.position.clone().add(new THREE.Vector3(5,3,8)),
+      lookAt:opts.lookAt||player.pos.clone(),actor:opts.actor,actorEnd:opts.actorEnd,
+      onFinish:opts.onFinish||(()=>{})});
+  }
+
+  function startChapter2(fromNetwork=false,initialPart=1){
+    if(net.role==='client'&&!fromNetwork){netStatus('THE ROOM HOST MUST START CHAPTER 2.');return;}
+    chapter2Mode=true;chapter2Part=initialPart;chapter2Transition=false;chapter2CineStep=0;net.started=true;net.keyClear=initialPart>1;$('c2Map').style.display='none';$('missionGuide').style.display='none';$('restart').style.display='inline-block';
+    window.__odysseyChapter2Mode=2;window.__odysseyChapter2Part=initialPart;
+    chapterFlags.missingStarted=false;chapterFlags.missingSeen=true;chapterFlags.keysRevealed=true;chapterFlags.discoveryStarted=true;chapterFlags.finaleStarted=false;
+    Object.keys(completedTasks).forEach(k=>completedTasks[k]=true);activeTaskAgent=null;storyQueue.length=0;activeCine=null;
+    for(const m of auraMinions){scene.remove(m.g);}auraMinions.length=0;
+    spawnCrew();crewMembers.forEach(u=>{u.hp=u.maxHp;u.downTimer=0;u.roomTask=null;u.g.visible=true;});
+    if(engineerNPC)engineerNPC.g.visible=false;
+    c2World.visible=true;c2NestWorld.visible=false;
+    c2Door.position.set(0,0,-15.7);c2Door.rotation.set(0,0,0);c2VentCover.position.set(-15.8,7.15,-1.5);c2VentCover.rotation.set(0,0,0);c2EscapeGate.position.set(7.5,0,-8.3);c2Shadow.position.set(0,0,-16.25);
+    for(const k of c2RedLights)k.intensity=0;
+    c2NestWorld.position.copy(c2Origin).add(new THREE.Vector3(37,0,-8));
+    player.hp=100;player.charge=100;player.cells=0;player.flash=true;player.yaw=0;player.pitch=0;elapsed=0;startedAt=performance.now();
+    player.pos.copy(c2Origin).add(new THREE.Vector3(0,1.7,7));camera.position.copy(player.pos);camera.rotation.set(0,0,0,'YXZ');
+    c2World.visible=true;$('screen').style.display='none';$('endScreen').style.display='none';$('hud').style.display='block';$('roomMap').style.display='none';$('keyCine').style.display='none';$('missionCine').style.display='none';$('cutscene').style.display='none';
+    state='playing';c2PlaceCrewForBreach();c2SpawnBreachKeys();
+    if(net.role==='host'&&!fromNetwork)broadcast({t:'chapter2-start'});
+    if(initialPart===1){
+      c2KeysCleared=false;
+      c2TaskSpecs.forEach(t=>{t.done=false;t.progress=0;t.phase='WAITING';t.marker.visible=true;t.screen.material=t.screenBase;t.light.color.setHex(0xffad55);t.light.intensity=1.25;t.ring.material.color.setHex(0xffbd6e);});
+      $('roomMapBtn').textContent='M · SHIP MAP';$('c2TaskHud').style.display='block';c2UpdateTaskHud();
+      showToast('SHIP RECOVERY // FOUR INTERNAL SYSTEMS MUST BE RESTORED');
+      const starts=crewMembers.map(u=>u.g.position.clone());c2IntroCrewStarts=starts;
+      const airLook=c2Origin.clone().add(new THREE.Vector3(0,3.7,-14));camera.position.copy(c2Origin).add(new THREE.Vector3(8,5.6,10));camera.lookAt(airLook);
+      c2Cinematic('CHAPTER 2 · PART 1 // THE BREACH','SOMETHING IS AT THE AIRLOCK',
+        'ODYSSEY 9 · CAMERA 04 · INSIDE THE SHUTTLE\n\nYou are inside the Odyssey 9 shuttle deck. The command bridge is port-side, the medical bay is starboard, engineering is behind the vent bank, and the escape pod is beyond the sealed bulkhead.\n\nThree heavy impacts shake the inner airlock. A tall shadow presses against the frosted window.\n\nMIKA: “That is not one of ours. Get away from the door!”\n\nThe ventilation cover tears free. Keys spill from the ceiling ducts and rush into the shuttle.\n\nAMINA: “Escape pod! Move!”\n\nThe crew runs for the pod—but a blast gate slams down between them and the launch bay. The pod is sealed off. There is nowhere left to run.\n\nCOMMANDER: “Form up. We fight through.”',
+        {kind:'c2-opening',duration:16000,cameraTo:c2Origin.clone().add(new THREE.Vector3(5,5,4)),lookAt:airLook,onFinish:()=>{
+          chapter2Part=1;window.__odysseyChapter2Part=1;state='playing';keys.forEach(k=>{k.g.visible=true;if(k.g.userData.c2To)k.g.position.copy(k.g.userData.c2To);});
+          c2PlaceCrewForBreach();player.pos.copy(c2Origin).add(new THREE.Vector3(0,1.7,5));camera.position.copy(player.pos);camera.rotation.set(0,0,0,'YXZ');
+          $('objective').textContent='CHAPTER 2 · PART 1 // RESTORE 4 SHIP SYSTEMS · KEYS: '+keys.length;
+          c2UpdateTaskHud();c2UpdateNavigation();showToast('SHIP TASKS // FOLLOW AMBER MARKERS · PRESS E AT A CONSOLE · M FOR MAP');if(net.role==='host')broadcastWorld();requestGamePointerLock();
+        }});
+    }else if(initialPart===2){startChapter2Part2(true);}else{startChapter2Part3(true);}
+    if(net.role==='host')broadcastWorld();
+  }
+
+  function startChapter2Part2(fromNetwork=false){
+    if(!chapter2Mode||chapter2Part>=2&&chapter2Transition)return;
+    chapter2Part=2;chapter2Transition=true;net.keyClear=true;window.__odysseyChapter2Part=2;$('c2TaskHud').style.display='none';$('c2WaypointHud').hidden=true;$('c2Map').style.display='none';$('roomMapBtn').textContent='M · STATION MAP';
+    c2ClearKeys();
+    const mika=crewMembers.find(u=>u.role==='mika')||crewMembers[0];
+    const center=c2Origin.clone().add(new THREE.Vector3(0,1.4,-8));
+    mika.g.position.copy(center).add(new THREE.Vector3(0,0,5));mika.g.rotation.y=Math.PI;
+    for(let i=0;i<9;i++){const a=i/9*Math.PI*2;const k=makeKey(center.clone().add(new THREE.Vector3(Math.cos(a)*7,1.4+Math.sin(i*2)*.6,Math.sin(a)*5)),500+i);k.hp=1;k.maxHp=1;k.speed=0;k.g.visible=true;}
+    c2FinisherBroken=0;c2FinisherTotal=keys.length;
+    if(!fromNetwork&&net.role==='host')broadcast({t:'storyScene',kind:'c2-part2'});
+    const look=center.clone();
+    c2Cinematic('CHAPTER 2 · PART 2 // THE LAST STAND','THE GOLDEN BLADE',
+      'The crew is trapped behind the fallen blast gate. The Keys close in from every side.\n\nMIKA: “Amina, get behind me.”\n\nMika steps forward. The gold edge of his sword ignites. One sweeping strike fractures the first Key; a second arc breaks the rest of the swarm into scattered metal pieces.\n\nThe ringing stops. For the first time since the breach, the shuttle is silent.',
+      {kind:'c2-sword',duration:9200,actor:mika,actorEnd:center.clone().add(new THREE.Vector3(0,0,-1.8)),cameraTo:center.clone().add(new THREE.Vector3(9,4,11)),lookAt:center,onFinish:()=>{
+        c2ClearKeys();chapter2Transition=false;net.keyClear=true;if(net.role==='host')broadcastWorld();startChapter2Part3(false);
+      }});
+  }
+
+  function startChapter2Part3(fromNetwork=false){
+    if(!chapter2Mode||chapter2Part===3&&chapter2Transition)return;
+    chapter2Part=3;chapter2Transition=true;window.__odysseyChapter2Part=3;net.keyClear=true;c2ClearKeys();$('c2TaskHud').style.display='none';$('c2WaypointHud').hidden=true;$('c2Map').style.display='none';$('roomMapBtn').textContent='M · STATION MAP';
+    const healer=crewMembers.find(u=>u.role==='healer')||crewMembers[0];
+    c2NestWorld.visible=true;c2World.visible=true;
+    const nestPos=c2NestWorld.position.clone();
+    healer.g.position.copy(nestPos).add(new THREE.Vector3(0,0,9));healer.g.rotation.y=Math.PI;healer.g.visible=true;
+    if(!fromNetwork&&net.role==='host')broadcast({t:'storyScene',kind:'c2-part3'});
+    player.pos.copy(nestPos).add(new THREE.Vector3(0,1.7,11));camera.position.copy(player.pos);camera.rotation.set(0,0,0,'YXZ');
+    c2Cinematic('CHAPTER 2 · PART 3 // FIVE MONTHS LATER','THE NEST',
+      'FIVE MONTHS AFTER THE KEYS WERE DESTROYED\n\nThe station is silent. Amina returns alone, following a faint signal beneath the sealed shuttle deck. The rest of the crew are listed as lost.\n\nAMINA: “The Keys are gone… so why is the signal getting stronger?”\n\nHer lamp reveals a vast nest of interlocked key forms, cables and dormant metal shells. The central core gives one slow pulse.\n\nAMINA: “We destroyed the swarm. We never found where it came from.”\n\nARCHIVE UPDATE: THE NEST IS STILL ACTIVE.',
+      {kind:'c2-epilogue',duration:9800,actor:healer,actorEnd:nestPos.clone().add(new THREE.Vector3(0,0,3.2)),cameraTo:nestPos.clone().add(new THREE.Vector3(9,5,14)),lookAt:nestPos.clone().add(new THREE.Vector3(0,3,0)),onFinish:()=>finishChapterTwo()});
+  }
+
+  function finishChapterTwo(){
+    try{if(window.SkyportAuraFarmBridge&&window.SkyportAuraFarmBridge.submitGameLeaderboardScore)window.SkyportAuraFarmBridge.submitGameLeaderboardScore('jupiter',3000+Object.keys(completedTasks||{}).length).catch(()=>{});}catch(e){}
+    chapter2Transition=false;state='end';document.exitPointerLock?.();$('missionCine').style.display='none';$('keyCine').style.display='none';$('c2TaskHud').style.display='none';$('c2WaypointHud').hidden=true;$('c2Map').style.display='none';
+    $('endTitle').textContent='CHAPTER 2 COMPLETE // THE NEST';
+    $('endBody').textContent='Five months after the shuttle breach, Amina found the source of the Keys beneath the abandoned deck. The crew defeated the swarm, but the nest is still active.\n\nODYSSEY 9 ARCHIVE // CHAPTER 2 CLOSED\nNEXT SIGNAL: UNKNOWN';
+    $('endScreen').style.display='grid';$('restart').style.display='none';if(c2FinishButton)c2FinishButton.style.display='none';if(c2ReplayButton)c2ReplayButton.style.display='inline-block';
+    if(net.role==='host')broadcast({t:'chapter2-finished'});
+  }
+
+  // Cinematic motion: the door is struck, vents rupture, crew sprints, the gate drops,
+  // Mika performs a sequence of clean non-graphic disassembly strikes, and Amina finds the nest.
+  const previousUpdateCineC2=updateKeyCinematic;
+  updateKeyCinematic=function(dt,now){
+    previousUpdateCineC2(dt,now);
+    if(!activeCine||!chapter2Mode)return;
+    const raw=THREE.MathUtils.clamp((now-activeCine.start)/activeCine.duration,0,1);
+    if(activeCine.kind==='c2-opening'){
+      const slam=raw<.39?Math.sin(now*.035)*(.08+raw*.2):0;
+      c2Door.rotation.z=slam;c2Door.position.x=Math.sin(now*.027)*(.08+raw*.16);
+      c2Shadow.position.z=-16.25+Math.sin(now*.012)*.22;
+      c2Shadow.scale.set(1,1+Math.max(0,Math.sin(now*.035))*.13,1);
+      c2RedLights.forEach((l,i)=>l.intensity=raw>.12&&raw<.93?(Math.sin(now*.012+i*1.7)>-.15?4.2:.12):.08);
+      // A four-shot camera sequence keeps every story beat visibly inside the ship.
+      const shots=[
+        {a:0,b:.24,cam:[0,3.8,-7.8],look:[0,4.1,-15.8],tag:'ODYSSEY 9 // INTERNAL CAM 04 · AIRLOCK 03',title:'THREE IMPACTS',body:'Three heavy impacts shake the inner airlock. Something tall moves behind the frosted glass.'},
+        {a:.24,b:.47,cam:[-10.5,7.2,4.5],look:[-15.8,7.1,-1.5],tag:'ODYSSEY 9 // INTERNAL CAM 11 · VENT BANK',title:'THE VENTS FAIL',body:'The vent bolts shear. The cover tears open above the engineering corridor.'},
+        {a:.47,b:.73,cam:[4.5,4.3,8.8],look:[1,2.4,-5.5],tag:'ODYSSEY 9 // INTERNAL CAM 02 · CREW CORRIDOR',title:'THE KEYS ARE INSIDE',body:'Metallic shapes spill from the ductwork. The crew runs for the escape pod.'},
+        {a:.73,b:1,cam:[15,5.8,-3.5],look:[8,3.5,-13],tag:'ODYSSEY 9 // INTERNAL CAM 09 · POD BULKHEAD',title:'ROUTE SEALED',body:'The blast gate slams down. The escape pod is cut off. There is nowhere left to run.'}
+      ];
+      const shot=shots.find(q=>raw>=q.a&&raw<=q.b)||shots[shots.length-1];
+      const st=THREE.MathUtils.clamp((raw-shot.a)/(shot.b-shot.a),0,1),smooth=st*st*(3-2*st);
+      const next=shots[Math.min(shots.indexOf(shot)+1,shots.length-1)];
+      const camA=c2Origin.clone().add(new THREE.Vector3(...shot.cam)),camB=c2Origin.clone().add(new THREE.Vector3(...next.cam));
+      const lookA=c2Origin.clone().add(new THREE.Vector3(...shot.look)),lookB=c2Origin.clone().add(new THREE.Vector3(...next.look));
+      camera.position.lerpVectors(camA,camB,smooth);camera.lookAt(lookA.clone().lerp(lookB,smooth));
+      if(activeCine.__shot!==shots.indexOf(shot)){activeCine.__shot=shots.indexOf(shot);$('chapterCineTag').textContent=shot.tag;$('chapterCineTitle').textContent=shot.title;$('chapterCineBody').textContent=shot.body;}
+      if(raw>.34){const t=THREE.MathUtils.clamp((raw-.34)/.18,0,1);c2VentCover.rotation.z=-t*1.2;c2VentCover.position.y=7.15-t*2.1;}
+      if(raw>.43){
+        const t=THREE.MathUtils.clamp((raw-.43)/.28,0,1);
+        for(let i=0;i<c2VentKeys.length;i++){const k=c2VentKeys[i],from=k.g.userData.c2From,to=k.g.userData.c2To;k.g.visible=true;k.g.position.lerpVectors(from,to,t);k.g.rotation.z=Math.sin(now*.009+i)*.12;}
+      }
+      if(raw>.48&&c2IntroCrewStarts.length){
+        const t=THREE.MathUtils.clamp((raw-.48)/.27,0,1);
+        crewMembers.forEach((u,i)=>{const end=c2Origin.clone().add(new THREE.Vector3((i-1.5)*1.5,0,-7.4));u.g.position.lerpVectors(c2IntroCrewStarts[i],end,t);u.phase+=dt*12;const rig=u.g.userData.rig;if(rig.leftLeg)rig.leftLeg.rotation.x=Math.sin(now*.012+i)*.55;if(rig.rightLeg)rig.rightLeg.rotation.x=-Math.sin(now*.012+i)*.55;if(rig.leftArm)rig.leftArm.rotation.x=-.35+Math.sin(now*.014)*.2;if(rig.rightArm)rig.rightArm.rotation.x=.25;});
+      }
+      if(raw>.69){const t=THREE.MathUtils.clamp((raw-.69)/.12,0,1);c2EscapeGate.position.y=-8.8*t;}
+    }else if(activeCine.kind==='c2-sword'){
+      const mika=activeCine.actor;const rig=mika?.g?.userData?.rig;
+      if(rig?.rightArm){rig.rightArm.rotation.x=-1.25-Math.abs(Math.sin(now*.009))*1.1;rig.rightArm.rotation.z=Math.sin(now*.008)*.9;}
+      if(rig?.leftArm)rig.leftArm.rotation.x=-.45-Math.sin(now*.008)*.35;
+      if(mika?.g){mika.g.rotation.y=Math.sin(raw*Math.PI*4)*.6; mika.g.position.y=Math.abs(Math.sin(now*.009))*.16;}
+      const targetCount=Math.min(c2FinisherTotal,Math.floor(raw*c2FinisherTotal*1.42));
+      while(c2FinisherBroken<targetCount&&keys.length){const k=keys.pop();if(k){breakKey(k,true);c2FinisherBroken++;const flash=new THREE.PointLight(0xffd46b,2,8);flash.position.copy(k.g.position);scene.add(flash);setTimeout(()=>scene.remove(flash),180);}}
+    }else if(activeCine.kind==='c2-task'){
+      const actor=activeCine.actor;const rig=actor?.g?.userData?.rig;
+      if(rig?.rightArm)rig.rightArm.rotation.x=-.95-Math.sin(now*.014)*.22;
+      if(rig?.leftArm)rig.leftArm.rotation.x=-.42+Math.sin(now*.012)*.16;
+      const task=c2TaskSpecs.find(t=>t.role===actor?.role&&!t.done) || c2TaskSpecs.find(t=>t.done&&t.agent===actor);
+      if(task){task.light.intensity=1.6+Math.sin(now*.01)*.7;task.ring.scale.setScalar(1+Math.sin(now*.008)*.08);}
+    }else if(activeCine.kind==='c2-epilogue'){
+      const healer=activeCine.actor;if(healer?.g){const rig=healer.g.userData.rig;if(rig?.rightArm)rig.rightArm.rotation.x=-.7-Math.sin(now*.003)*.18;if(rig?.leftArm)rig.leftArm.rotation.x=-.45+Math.sin(now*.0025)*.12;healer.g.rotation.y=Math.sin(raw*Math.PI)*.22;}
+      nestCore.rotation.y+=dt*.32;nestCore.rotation.x+=dt*.12;nestLight.intensity=2.3+Math.sin(now*.002)*1.2;
+      nestRings.forEach((r,i)=>{r.rotation.y+=dt*(i%2?.13:-.09);});
+    }
+  };
+
+
+  /* ================================================================
+     CHAPTER 2 SHIP SYSTEM OBJECTIVES
+     All four tasks live inside c2World, inside the Odyssey 9 hull.
+     Every crew member receives an independent route/work animation.
+     ================================================================ */
+  const c2TaskSpecs=[
+    {id:'bridge',title:'COMMAND BRIDGE',task:'Authorise emergency pod launch',role:'mika',local:new THREE.Vector3(-25,0,17),work:5.0},
+    {id:'medical',title:'MEDICAL BAY',task:'Stabilise pressure and crew life support',role:'healer',local:new THREE.Vector3(25,0,17),work:5.8},
+    {id:'engineering',title:'ENGINEERING CORE',task:'Reroute reactor power to the pod',role:'archer',local:new THREE.Vector3(-25,0,-10),work:6.2},
+    {id:'vent',title:'VENT CONTROL',task:'Seal the damaged ventilation trunk',role:'fighter',local:new THREE.Vector3(-14,0,-3),work:5.4}
+  ];
+  let c2KeysCleared=false;
+  let c2ManualTaskLock=false;
+  const c2TaskById={};
+  function c2BuildTaskConsole(spec,index){
+    const g=new THREE.Group();g.position.copy(spec.local);c2World.add(g);
+    const frameMat=mat(0x263b48,.72,.35),screenMat=new THREE.MeshStandardMaterial({color:0x72cce8,emissive:0x176b91,emissiveIntensity:1.55,metalness:.25,roughness:.25});
+    box(g,0,.68,0,2.55,1.35,1.45,frameMat);
+    box(g,0,1.43,-.14,2.25,.14,1.22,c2TrimMat);
+    const screen=box(g,0,1.92,-.32,1.85,.72,.12,screenMat);screen.rotation.x=-.12;
+    for(let side of [-1,1]){box(g,side*.92,1.12,.75,.12,.23,.12,c2AmberGlow);}
+    const light=new THREE.PointLight(0xffad55,1.25,9);light.position.set(0,2.2,.25);g.add(light);
+    const marker=new THREE.Group();marker.position.set(0,3.0,0);g.add(marker);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.0,.055,8,32),new THREE.MeshBasicMaterial({color:0xffbd6e,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;marker.add(ring);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,2.7,7),new THREE.MeshBasicMaterial({color:0xffb85c,transparent:true,opacity:.28,depthWrite:false}));beam.position.y=1.55;marker.add(beam);
+    addTextSprite(c2World,spec.title,spec.local.x,5.0,spec.local.z+.15,'#ffd69f');
+    const world= c2Origin.clone().add(spec.local);
+    const task={...spec,g,screen,screenBase:screenMat,light,marker,ring,beam,world,approach:world.clone().add(new THREE.Vector3(0,0,2.5)),done:false,progress:0,phase:'WAITING',agent:null};
+    c2TaskById[task.id]=task;return task;
+  }
+  c2TaskSpecs.forEach((spec,i)=>c2BuildTaskConsole(spec,i));
+  function c2CompletedCount(){return c2TaskSpecs.filter(t=>t.done).length;}
+  function c2UpdateTaskHud(){
+    const hud=$('c2TaskHud');if(!hud)return;
+    const show=chapter2Mode&&chapter2Part===1&&state!=='menu'&&state!=='end';hud.style.display=show?'block':'none';
+    const grid=$('c2TaskList');if(!grid)return;grid.textContent='';
+    for(const t of c2TaskSpecs){const row=document.createElement('div');row.className='c2task'+(t.done?' done':'');const left=document.createElement('span');left.textContent=t.title+' · '+t.role.toUpperCase();const right=document.createElement('em');right.textContent=t.done?'✓ COMPLETE':t.phase==='WORKING'?'WORKING '+Math.min(99,Math.floor(t.progress/t.work*100))+'%':t.phase;row.append(left,right);grid.appendChild(row);}
+    const p=$('c2MapProgress');if(p)p.textContent='SHIP SYSTEMS: '+c2CompletedCount()+' / '+c2TaskSpecs.length+' · KEYS CLEARED: '+(c2KeysCleared?'YES':'NO');
+  }
+  function c2UpdateNavigation(){
+    const hud=$('c2WaypointHud');if(!hud)return;
+    const show=chapter2Mode&&chapter2Part===1&&state==='playing';hud.hidden=!show;if(!show)return;
+    const pending=c2TaskSpecs.filter(t=>!t.done).sort((a,b)=>player.pos.distanceTo(a.world)-player.pos.distanceTo(b.world));
+    const arrow=$('c2WaypointArrow'),name=$('c2WaypointName'),status=$('c2WaypointStatus'),dist=$('c2WaypointDistance');
+    if(!pending.length){name.textContent=c2KeysCleared?'ALL SHIP SYSTEMS RESTORED':'CLEAR THE KEY SWARM';status.textContent=c2KeysCleared?'PREPARING THE GOLDEN BLADE':'COMBAT OBJECTIVE';dist.textContent=c2KeysCleared?'NEXT: MIKA’S LAST STAND':'KEYS REMAINING: '+keys.length;arrow.style.opacity='.55';return;}
+    const t=pending[0],d=player.pos.distanceTo(t.world),actor=crewMembers.find(u=>u.role===t.role);
+    name.textContent=t.title;status.textContent=t.role.toUpperCase()+' · '+(actor&&actor.hp>0?(t.phase==='WORKING'?'AI WORKING':'AI '+t.phase):'NEEDS ASSISTANCE');
+    const bearing=Math.atan2(-(t.world.x-player.pos.x),-(t.world.z-player.pos.z));arrow.style.transform='rotate('+(bearing-player.yaw)+'rad)';arrow.style.opacity='1';
+    dist.textContent=d<5?'[ E ] HELP AT THIS CONSOLE': 'FOLLOW AMBER MARKER · '+Math.round(d)+' METRES';
+  }
+  function c2MapRefresh(){
+    const grid=$('c2MapGrid');if(!grid)return;grid.textContent='';
+    for(const t of c2TaskSpecs){const item=document.createElement('div');item.className='c2mapItem';const title=document.createElement('b');title.textContent=t.title;const owner=document.createElement('small');owner.textContent=t.role.toUpperCase()+' CREW AI · '+(t.done?'SYSTEM RESTORED':t.phase);const desc=document.createElement('div');desc.textContent=t.task;item.append(title,owner,desc);grid.appendChild(item);}
+    c2UpdateTaskHud();
+  }
+  function c2OpenMap(){if(!chapter2Mode||state!=='playing')return;document.exitPointerLock?.();c2MapRefresh();$('c2Map').style.display='grid';state='c2Map';}
+  function c2CloseMap(){if(state!=='c2Map')return;$('c2Map').style.display='none';state='playing';requestGamePointerLock();}
+  $('closeC2Map').addEventListener('click',c2CloseMap);
+  document.addEventListener('keydown',e=>{
+    if(!chapter2Mode)return;
+    if(e.key.toLowerCase()==='m'){e.preventDefault();e.stopImmediatePropagation();if(state==='playing')c2OpenMap();else if(state==='c2Map')c2CloseMap();}
+    if(e.key==='Escape'&&state==='c2Map'){e.preventDefault();e.stopImmediatePropagation();c2CloseMap();}
+  },true);
+  $('roomMapBtn').addEventListener('click',e=>{if(chapter2Mode){e.preventDefault();e.stopImmediatePropagation();if(state==='playing')c2OpenMap();else if(state==='c2Map')c2CloseMap();}},true);
+  function c2MaybeAdvance(){
+    if(net.role==='client'||!chapter2Mode||chapter2Part!==1||chapter2Transition)return;
+    if(c2KeysCleared&&c2CompletedCount()===c2TaskSpecs.length){
+      chapter2Transition=true;
+      showToast('SHIP SYSTEMS RESTORED // GOLDEN BLADE LAST STAND');
+      setTimeout(()=>{if(chapter2Mode&&chapter2Part===1)startChapter2Part2(false);},350);
+    }
+  }
+  function c2PlayTaskScene(id,fromNetwork=false){
+    const t=c2TaskById[id];if(!t)return;
+    const actor=crewMembers.find(u=>u.role===t.role)||crewMembers[0];
+    actor.g.position.copy(t.approach);actor.g.rotation.y=Math.atan2(t.world.x-actor.g.position.x,t.world.z-actor.g.position.z);
+    const target=t.world.clone().add(new THREE.Vector3(0,1.3,0));
+    c2Cinematic('CHAPTER 2 // INTERNAL SECURITY CAM · '+t.title,t.title+' — TASK COMPLETE',
+      actor.name.split(' · ')[0].toUpperCase()+' // '+t.task.toUpperCase()+'.\n\nThe crew member finishes the repair at the physical console inside the ship. Amber status turns green; relays click into place behind the wall.\n\nCREW COMMS: “System is stable. One step closer to the escape pod.”',
+      {kind:'c2-task',duration:4600,actor,cameraTo:t.world.clone().add(new THREE.Vector3(4.2,2.8,5.2)),lookAt:target,actorEnd:t.world.clone().add(new THREE.Vector3(0,0,1.25)),onFinish:()=>{if(!fromNetwork)c2MaybeAdvance();c2UpdateTaskHud();}});
+  }
+  function c2CompleteTask(id,fromNetwork=false){
+    const t=c2TaskById[id];if(!t||t.done)return false;
+    t.done=true;t.progress=t.work;t.phase='COMPLETE';t.screen.material=crewMats.green;t.light.color.setHex(0x63ffae);t.light.intensity=2.1;t.ring.material.color.setHex(0x61ffad);t.beam.material.color.setHex(0x61ffad);t.marker.visible=false;
+    if(!fromNetwork&&net.role==='host'){
+      broadcast({t:'c2-task-done',taskId:id});
+      broadcast({t:'storyScene',kind:'c2-task',taskId:id});
+      broadcastWorld();
+    }
+    c2UpdateTaskHud();c2PlayTaskScene(id,fromNetwork);return true;
+  }
+  function c2UpdateTasks(dt,now){
+    if(!chapter2Mode||chapter2Part!==1||state!=='playing'||net.role==='client')return;
+    for(const t of c2TaskSpecs){
+      if(t.done)continue;
+      const actor=crewMembers.find(u=>u.role===t.role);
+      if(!actor||actor.hp<=0||actor.downTimer>0){t.phase='WAITING FOR '+t.role.toUpperCase();continue;}
+      t.agent=actor;
+      const distance=moveActorToward(actor,t.approach,4.7,dt);
+      const rig=actor.g.userData.rig;
+      actor.phase+=dt*7;
+      const walking=distance>1.25;
+      if(walking){t.phase='EN ROUTE';if(rig.leftLeg)rig.leftLeg.rotation.x=Math.sin(actor.phase)*.4;if(rig.rightLeg)rig.rightLeg.rotation.x=-Math.sin(actor.phase)*.4;}
+      else{
+        t.phase='WORKING';actor.g.rotation.y=Math.atan2(t.world.x-actor.g.position.x,t.world.z-actor.g.position.z);
+        if(rig.rightArm)rig.rightArm.rotation.x=-.85-Math.sin(now*.012)*.32;
+        if(rig.leftArm)rig.leftArm.rotation.x=-.48+Math.sin(now*.014)*.17;
+        t.progress+=dt;t.ring.rotation.z+=dt*1.8;t.light.intensity=1.4+Math.sin(now*.009)*.55;
+        if(t.progress>=t.work){c2CompleteTask(t.id,false);break;}
+      }
+    }
+    for(const t of c2TaskSpecs){if(!t.done){t.marker.visible=true;t.ring.rotation.z+=dt*.6;t.marker.position.y=3+Math.sin(now*.002+t.local.x)*.12;}}
+    c2UpdateTaskHud();
+  }
+  const priorInteractC2Tasks=interact;
+  interact=function(){
+    if(chapter2Mode&&chapter2Part===1&&state==='playing'){
+      let best=null,dist=4.8;for(const t of c2TaskSpecs){if(t.done)continue;const d=player.pos.distanceTo(t.world);if(d<dist){best=t;dist=d;}}
+      if(best){showToast('INTERACT // '+best.title+' // SENDING REPAIR');if(net.role==='client')sendHost({t:'c2-task',taskId:best.id,p:[player.pos.x,player.pos.y,player.pos.z]});else c2CompleteTask(best.id,false);return;}
+      const next=c2TaskSpecs.filter(t=>!t.done).sort((a,b)=>player.pos.distanceTo(a.world)-player.pos.distanceTo(b.world))[0];
+      showToast(next?'FOLLOW AMBER BEAM // '+next.title+' // '+Math.round(player.pos.distanceTo(next.world))+'M':'ALL CONSOLES RESTORED // CLEAR REMAINING KEYS');return;
+    }
+    priorInteractC2Tasks();
+  };
+  c2TaskSpecs.forEach(t=>{t.done=false;t.progress=0;t.phase='WAITING';});
+  c2UpdateTaskHud();
+
+  // The normal Chapter 1 Play button remains unchanged. Chapter 2 has a separate launch route.
+  const menuActions=$('play')?.parentElement;
+  const chapter2MenuButton=document.createElement('button');chapter2MenuButton.type='button';chapter2MenuButton.className='primary';chapter2MenuButton.id='chapter2MenuButton';chapter2MenuButton.textContent='▶ START CHAPTER 2: THE SHIP BREACH';chapter2MenuButton.title='Begin inside the Odyssey 9 ship. Watch the airlock and vent breach cutscene, then restore four ship systems.';chapter2MenuButton.addEventListener('click',()=>startChapter2Safely(false));
+  if(menuActions)menuActions.appendChild(chapter2MenuButton);
+  function startChapter2Safely(fromNetwork=false){try{startChapter2(fromNetwork);}catch(err){console.error('Chapter 2 startup failed',err);const p=$('bootError');if(p){p.hidden=false;p.textContent='CHAPTER 2 START ERROR // '+(err?.message||String(err));}state='menu';$('screen').style.display='grid';$('hud').style.display='none';$('missionCine').style.display='none';$('c2Map').style.display='none';}}
+  const endBox=$('endScreen').querySelector('.endBox');
+  c2FinishButton=document.createElement('button');c2FinishButton.type='button';c2FinishButton.className='primary';c2FinishButton.textContent='CONTINUE TO CHAPTER 2 ▶';c2FinishButton.style.display='none';c2FinishButton.style.margin='8px';c2FinishButton.addEventListener('click',()=>startChapter2Safely(false));endBox.insertBefore(c2FinishButton,$('restart'));
+  c2ReplayButton=document.createElement('button');c2ReplayButton.type='button';c2ReplayButton.className='primary';c2ReplayButton.textContent='REPLAY CHAPTER 2';c2ReplayButton.style.display='none';c2ReplayButton.style.margin='8px';c2ReplayButton.addEventListener('click',()=>startChapter2Safely(false));endBox.insertBefore(c2ReplayButton,$('restart'));
+
+  const previousFinishC2=finish;
+  finish=function(win){
+    if(chapter2Mode){if(win)finishChapterTwo();else{state='end';document.exitPointerLock?.();$('endTitle').textContent='CREW SIGNAL LOST';$('endBody').textContent='The shuttle deck was overwhelmed. The archive has marked this attempt as lost.';$('endScreen').style.display='grid';$('restart').style.display='none';if(c2FinishButton)c2FinishButton.style.display='none';if(c2ReplayButton)c2ReplayButton.style.display='inline-block';}return;}
+    previousFinishC2(win);
+    if(win){if(c2FinishButton)c2FinishButton.style.display='inline-block';if(c2ReplayButton)c2ReplayButton.style.display='none';}
+  };
+  const previousBeginKeyVictoryC2=beginKeyVictory;
+  beginKeyVictory=function(announce){
+    if(!chapter2Mode){previousBeginKeyVictoryC2(announce);return;}
+    if(chapter2Part===1&&!chapter2Transition){
+      if(net.keyClear)return;
+      net.keyClear=true;c2KeysCleared=true;
+      if(announce&&net.role==='host')broadcast({t:'c2-keys-cleared'});
+      showToast(c2CompletedCount()===c2TaskSpecs.length?'KEY SWARM CLEARED // PREPARING THE LAST STAND':'KEY SWARM CLEARED // FINISH THE FOUR SHIP SYSTEM TASKS');
+      c2UpdateTaskHud();if(net.role==='host')broadcastWorld();c2MaybeAdvance();
+    }
+  };
+  const previousStartMissionC2=startMission;
+  startMission=function(fromNetwork=false){chapter2Mode=false;chapter2Part=0;window.__odysseyChapter2Mode=1;window.__odysseyChapter2Part=0;c2World.visible=false;c2NestWorld.visible=false;$('restart').style.display='inline-block';if(c2FinishButton)c2FinishButton.style.display='none';if(c2ReplayButton)c2ReplayButton.style.display='none';return previousStartMissionC2(fromNetwork);};
+  const previousUpdateC2=update;
+  update=function(dt){
+    previousUpdateC2(dt);
+    if(chapter2Mode&&state==='playing'){
+      if(chapter2Part===1){
+        // Keep the player inside the physical shuttle hull during the breach mission.
+        player.pos.x=THREE.MathUtils.clamp(player.pos.x,c2Origin.x-31,c2Origin.x+31);
+        player.pos.z=THREE.MathUtils.clamp(player.pos.z,c2Origin.z-25,c2Origin.z+25);
+        camera.position.x=player.pos.x;camera.position.z=player.pos.z;
+        const alarmTime=performance.now();
+        c2RedLights.forEach((light,i)=>light.intensity=.24+Math.max(0,Math.sin(alarmTime*.004+i*1.8))*.72);
+        c2AlarmStrips.forEach((strip,i)=>{strip.material.emissive=redMat.emissive;strip.material.emissiveIntensity=.18+Math.max(0,Math.sin(alarmTime*.006+i*2))*.8;});
+        for(const d of c2Dust){d.phase+=dt*d.speed;d.mesh.position.y+=Math.sin(d.phase)*dt*.08;d.mesh.position.x+=Math.cos(d.phase*.7)*dt*.04;}
+        c2UpdateTasks(dt,alarmTime);c2UpdateNavigation();
+        $('objective').textContent='CHAPTER 2 · PART 1 // RESTORE SHIP SYSTEMS '+c2CompletedCount()+'/4 · KEYS '+keys.length;
+        $('threats').textContent=keys.length;
+        $('missionGuide').style.display='none';$('c2TaskHud').style.display='block';c2UpdateNavigation();
+      }else{
+        $('c2WaypointHud').hidden=true;$('objective').textContent='CHAPTER 2 · PART '+chapter2Part+' // '+(chapter2Part===2?'MIKA’S LAST STAND':'THE FIVE-MONTH NEST');
+        $('threats').textContent=keys.length;
+      }
+      if(net.role==='host'&&performance.now()-(window.__c2LastSync||0)>130){window.__c2LastSync=performance.now();broadcastWorld();}
+    }else if(state==='playing'&&!chapter2Mode){
+      $('missionGuide').style.display='block';$('c2TaskHud').style.display='none';$('roomMapBtn').textContent='M · STATION MAP';
+    }else if(state==='menu'||state==='end'){$('missionGuide').style.display='none';$('c2TaskHud').style.display='none';$('c2WaypointHud').hidden=true;}
+  };
+
+  // Host starts the Chapter 2 campaign; story beats and enemy state are sent to every joined explorer.
+  const previousHandleHostMessageC2=handleHostMessage;
+  handleHostMessage=function(c,m){
+    if(m?.t==='c2-task'){
+      const task=c2TaskById[m.taskId],remote=net.remotePlayers[c.peer];
+      if(task&&remote&&remote.pos.distanceTo(task.world)<6.5&&!task.done)c2CompleteTask(task.id,false);
+      return;
+    }
+    previousHandleHostMessageC2(c,m);
+  };
+  const previousClientMessageC2=handleClientMessage;
+  handleClientMessage=function(m){
+    if(m?.t==='chapter2-start'){startChapter2(true,1);return;}
+    if(m?.t==='chapter2-finished'){finishChapterTwo();return;}
+    if(m?.t==='c2-keys-cleared'){c2KeysCleared=true;c2UpdateTaskHud();return;}
+    if(m?.t==='c2-task-done'){const t=c2TaskById[m.taskId];if(t&&!t.done){t.done=true;t.phase='COMPLETE';t.marker.visible=false;t.screen.material=crewMats.green;t.light.color.setHex(0x63ffae);t.ring.material.color.setHex(0x61ffad);c2UpdateTaskHud();}return;}
+    if(m?.t==='storyScene'&&m.kind==='c2-task'){const t=c2TaskById[m.taskId];if(t&&!t.done){t.done=true;t.phase='COMPLETE';t.marker.visible=false;t.screen.material=crewMats.green;t.light.color.setHex(0x63ffae);t.ring.material.color.setHex(0x61ffad);c2UpdateTaskHud();}c2PlayTaskScene(m.taskId,true);return;}
+    if(m?.t==='storyScene'&&m.kind==='c2-part2'){startChapter2Part2(true);return;}
+    if(m?.t==='storyScene'&&m.kind==='c2-part3'){startChapter2Part3(true);return;}
+    if(m?.t==='welcome'&&m.started&&m.chapterMode===2){net.joining=false;net.mediaReady=m.mediaReady||{};netStatus('CONNECTED TO ROOM '+net.room+' // CHAPTER 2 IN PROGRESS');roomUi();maybeStartMedia();startChapter2(true,m.chapter2Part||1);return;}
+    previousClientMessageC2(m);
+  };
+  const previousWorldPacketC2=worldPacket;
+  worldPacket=function(){const m=previousWorldPacketC2();m.c2={mode:chapter2Mode?2:1,part:chapter2Part,transition:chapter2Transition,keysCleared:c2KeysCleared,tasks:c2TaskSpecs.map(t=>({id:t.id,done:t.done,phase:t.phase,progress:t.progress}))};return m;};
+  const previousApplyWorldC2=applyWorld;
+  applyWorld=function(m){
+    if(net.role==='client'&&m?.c2?.mode===2&&!chapter2Mode){startChapter2(true,m.c2.part||1);}
+    // In Chapter 2, key-clear means the ship encounter is over, not Chapter 1's airlock finale.
+    const safePacket=m?.c2?.mode===2?{...m,keyClear:false}:m;
+    previousApplyWorldC2(safePacket);
+    if(net.role==='client'&&m?.c2?.mode===2){chapter2Mode=true;chapter2Part=m.c2.part||chapter2Part;chapter2Transition=!!m.c2.transition;c2KeysCleared=!!m.c2.keysCleared;if(Array.isArray(m.c2.tasks))m.c2.tasks.forEach(p=>{const t=c2TaskById[p.id];if(t){t.done=!!p.done;t.phase=p.phase||t.phase;t.progress=Number(p.progress)||0;if(t.done){t.marker.visible=false;t.screen.material=crewMats.green;t.light.color.setHex(0x63ffae);t.ring.material.color.setHex(0x61ffad);}}});window.__odysseyChapter2Mode=2;window.__odysseyChapter2Part=chapter2Part;c2UpdateTaskHud();}
+  };
+  const previousEndMenuC2=$('endMenu').onclick;
+  $('endMenu').addEventListener('click',()=>{
+    chapter2Mode=false;chapter2Part=0;chapter2Transition=false;c2KeysCleared=false;$('c2WaypointHud').hidden=true;window.__odysseyChapter2Mode=1;window.__odysseyChapter2Part=0;
+    c2World.visible=false;c2NestWorld.visible=false;c2ClearKeys();$('c2TaskHud').style.display='none';$('c2WaypointHud').hidden=true;$('c2Map').style.display='none';$('missionGuide').style.display='none';$('roomMapBtn').textContent='M · STATION MAP';if(c2FinishButton)c2FinishButton.style.display='none';if(c2ReplayButton)c2ReplayButton.style.display='none';
+  });
+  $('missionGuide').style.display='none';$('c2TaskHud').style.display='none';$('c2WaypointHud').hidden=true;
+  console.info('ODYSSEY 9 CHAPTER 2 READY · INTERNAL SHIP TASKS · FOUR AUTONOMOUS CREW AGENTS · THREE STORY PARTS');
+
+  console.info('ODYSSEY 9 CHAPTER 1 READY · 10 ROOMS · FOUR AUTONOMOUS TASK BRAINS · TASK CINEMATICS');
+})();
+
+// Final, guarded mission-start binding: keeps the menu responsive and reports startup errors.
+function beginMissionSafely(fromNetwork=false){
+  try{
+    if(typeof startMission!=='function')throw new Error('Mission engine did not finish loading. Refresh the page and check the Three.js connection.');
+    startMission(fromNetwork);
+    if(state==='playing'||state==='cutscene'||state==='storyCine'){ $('screen').style.display='none'; $('hud').style.display='block'; }
+  }catch(err){
+    console.error('ODYSSEY 9 mission start failed:',err);
+    state='menu';$('screen').style.display='grid';$('hud').style.display='none';$('cutscene').style.display='none';$('missionCine').style.display='none';
+    const message='MISSION START ERROR // '+(err&&err.message?err.message:'Unknown startup error');
+    if(window.__odysseyReportBootError)window.__odysseyReportBootError(message);
+    else {const status=$('netStatus');if(status)status.textContent=message;}
+  }
+}
+window.__beginJupiterMission=beginMissionSafely;
+$('play').onclick=e=>{e.preventDefault();beginMissionSafely(false)};
+$('restart').onclick=e=>{e.preventDefault();beginMissionSafely(false)};
+window.addEventListener('error',e=>{if(state==='menu'&&e&&e.message){const status=$('netStatus');if(status)status.textContent='GAME INITIALISATION ERROR // '+e.message;}});
+if(window.__ODYSSEY_BOOT__){window.__ODYSSEY_BOOT__.ready=true;window.__ODYSSEY_BOOT__.error='';const panel=document.getElementById('bootError');if(panel)panel.hidden=true;const status=document.getElementById('netStatus');if(status&&status.textContent.startsWith('STARTUP ERROR'))status.textContent='3D ENGINE READY // CLICK BEGIN MISSION.';}
+
+</script>
+</body></html>
