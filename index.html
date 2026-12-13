@@ -3,10 +3,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"/>
-<meta name="skyport-homepage-version" content="lite-plus-left-v2"/>
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"/>
-<meta http-equiv="Pragma" content="no-cache"/>
-<meta http-equiv="Expires" content="0"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <title>Skyport – Sky Battle</title>
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700;800&amp;display=swap" rel="stylesheet"/>
@@ -117,7 +113,7 @@ main h3.fs{margin:26px 0 10px}
 .bub{max-width:75%;padding:9px 12px;border-radius:14px;background:var(--panel2);align-self:flex-start;overflow-wrap:anywhere}.bub.mine{align-self:flex-end;background:var(--pink)}
 .bub small{display:block;opacity:.7;font-size:11px;margin-top:3px}.bub .btn{margin-top:6px}
 .cin{display:flex;gap:8px}.cin input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}.cin input:focus{border-color:var(--pink);outline:0}
-.cin .file-plus{order:-1;flex:none!important;width:42px!important;min-width:42px!important;height:42px;padding:7px 8px!important;font-size:23px!important;line-height:1;border:1px solid rgba(255,255,255,.16);background:linear-gradient(135deg,#38466d,#252e4e)}.file-transfer-status{min-height:18px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.file-attachment{display:grid;gap:6px;min-width:0}.file-attachment strong{overflow-wrap:anywhere}.file-attachment .file-meta{font-size:11px;color:inherit;opacity:.78}.file-download{display:inline-flex;align-items:center;justify-content:center;width:max-content;max-width:100%;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.14);color:inherit;text-decoration:none;font-size:12px;font-weight:800}.file-download:hover{background:rgba(255,255,255,.24)}
+.file-plus{flex:none;width:42px;min-width:42px;padding:7px 8px!important;font-size:23px!important;line-height:1;border:1px solid rgba(255,255,255,.16);background:linear-gradient(135deg,#38466d,#252e4e)}.file-transfer-status{min-height:18px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.file-attachment{display:grid;gap:6px;min-width:0}.file-attachment strong{overflow-wrap:anywhere}.file-attachment .file-meta{font-size:11px;color:inherit;opacity:.78}.file-download{display:inline-flex;align-items:center;justify-content:center;width:max-content;max-width:100%;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,.14);color:inherit;text-decoration:none;font-size:12px;font-weight:800}.file-download:hover{background:rgba(255,255,255,.24)}
 @media(max-width:700px){.pc{grid-template-columns:1fr;height:auto}.pchat{min-height:380px}}
 #invitePanel{position:absolute;top:52px;right:10px;z-index:20;width:min(340px,calc(100% - 20px));max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--pink);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 #invitePanel .frow{max-width:none;margin:0}.rc{flex:1;min-width:0;padding:9px;border-radius:8px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit;letter-spacing:2px;user-select:text;-webkit-user-select:text}
@@ -224,6 +220,7 @@ html.mobile-friendly button,html.mobile-friendly input,html.mobile-friendly sele
 @media(max-width:640px){#gameView .bar{gap:6px;padding:0 8px}#gameView .bar button{font-size:10px;padding:7px 8px}#gameView .bar b{font-size:12px;min-width:60px}.lb-box{padding:14px}}
 .bar #gameUpgradesBtn{white-space:nowrap}
 @media(max-width:640px){.upgrade-overlay{padding:8px}.upgrade-overlay-box{padding:12px;max-height:94vh}.upgrade-grid{grid-template-columns:1fr}.upgrade-card{min-height:0}.bar #gameUpgradesBtn{font-size:11px;padding:8px}}
+.file-preview-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.file-preview-area{margin-top:8px;max-width:100%;overflow:hidden}.file-preview-area[hidden]{display:none}.file-preview-media{display:block;max-width:min(100%,520px);max-height:360px;object-fit:contain;border-radius:10px;background:#080b14}.file-preview-audio{display:block;width:min(100%,420px)}.file-preview-pdf{display:block;width:min(100%,620px);height:420px;border:1px solid rgba(255,255,255,.2);border-radius:10px;background:white}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style id="skyport-global-motion">
@@ -1358,7 +1355,24 @@ async function skySendPeerFile(k,file,onProgress){
 function skyRenderAttachment(d,g){
   var box=el('div','file-attachment');box.append(el('strong','','📎 '+skyFileName(g.fileName)),el('span','file-meta',skyFileSize(Number(g.fileSize)||0)+' · '+(g.fileMime||'file')));
   var saved=P.fileBlobs[g.fileId];
-  if(saved&&saved.url){var a=el('a','file-download','Download file');a.href=saved.url;a.download=skyFileName(g.fileName);a.rel='noopener';box.append(a)}
+  if(saved&&saved.url){
+    var actions=el('div','file-preview-actions');
+    var preview=el('button','btn','Preview');preview.type='button';
+    var a=el('a','file-download','Download file');a.href=saved.url;a.download=skyFileName(g.fileName);a.rel='noopener';
+    var area=el('div','file-preview-area');area.hidden=true;
+    preview.onclick=function(){
+      var opening=area.hidden;area.hidden=!opening;preview.textContent=opening?'Hide preview':'Preview';
+      if(!opening||area.childNodes.length)return;
+      var mime=saved.mime||g.fileMime||'',node;
+      if(mime.indexOf('image/')===0){node=el('img','file-preview-media');node.src=saved.url;node.alt='Preview of '+skyFileName(g.fileName)}
+      else if(mime.indexOf('video/')===0){node=el('video','file-preview-media');node.src=saved.url;node.controls=true;node.playsInline=true}
+      else if(mime.indexOf('audio/')===0){node=el('audio','file-preview-audio');node.src=saved.url;node.controls=true}
+      else if(mime==='application/pdf'||/\.pdf$/i.test(g.fileName||'')){node=el('iframe','file-preview-pdf');node.src=saved.url;node.title='PDF preview'}
+      else{node=el('p','file-meta','Preview is not available for this file type. You can still download it.');}
+      area.append(node);
+    };
+    actions.append(preview,a);box.append(actions,area);
+  }
   else box.append(el('span','file-meta','This attachment is from an earlier session and is no longer cached. Ask your friend to send it again.'));
   d.append(box);
 }
@@ -1967,7 +1981,7 @@ function renderPeerFriends(m){
       if(!psend(a,inv?{type:'invite',code:v.slice(0,60),game:gameOfCode(v)}:{type:'chat',text:v})){P.err='They are offline or not connected yet. You both need this page open at the same time. Press Reconnect, then try again.';pref();return}
       P.err='';P.codeMode=false;P.fileNotice='';padd(a,{text:inv?v.slice(0,60):v,invite:inv,mine:true,time:Date.now()});
     };
-    cf.append(ci,plus,sb,gb,fi);chat.append(cf);chat.append(el('p','psub','＋ sends files up to 25 MB directly to your friend. Both people must be online and connected; attachments are temporary and are not stored on a Skyport server.'));
+    cf.append(ci,sb,plus,gb,fi);chat.append(cf);chat.append(el('p','psub','＋ sends files up to 25 MB directly to your friend. Both people must be online and connected; attachments are temporary and are not stored on a Skyport server.'));
     var fileStatus=el('div','file-transfer-status',P.fileNotice||'');fileStatus.setAttribute('role','status');fileStatus.setAttribute('aria-live','polite');chat.append(fileStatus);
     if(P.codeMode)chat.append(el('p','psub','Sky Battle: press G in the game and create a room. Nextbot and Motorbike Tag: choose 2 Players, Separately, Create room. Then paste the code here.'));
     if(P.err)chat.append(el('div','err',P.err));
