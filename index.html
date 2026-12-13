@@ -1210,7 +1210,24 @@ function renderFriendsDb(m){
 }
 
 /* ---------- friends (peer-to-peer chat) ---------- */
-var P={peer:null,state:'off',msg:'',err:'',chatNotice:'',conns:{},tried:{},call:null,stream:null,inCall:null,callSt:'',active:'',codeMode:false,fr:{},out:{},inc:{},chats:{},offlineOutbox:{},timer:0,ringOut:null,ringIn:null,miss:[],missNew:null,wantMedia:null,wantMediaMode:'audio',callWith:null,callMode:'audio',callT0:0,callT1:0,callTimer:0,fileTransfers:{},fileAcks:{},fileBlobs:{},fileNotice:'',inboxUnsub:null,inboxSnapshot:null},PFX='skyport-';
+var P={peer:null,state:'off',msg:'',err:'',chatNotice:'',conns:{},tried:{},call:null,stream:null,inCall:null,callSt:'',active:'',codeMode:false,fr:{},out:{},inc:{},chats:{},offlineOutbox:{},timer:0,ringOut:null,ringIn:null,miss:[],missNew:null,wantMedia:null,wantMediaMode:'audio',callWith:null,callMode:'audio',callT0:0,callT1:0,callTimer:0,fileTransfers:{},fileAcks:{},fileBlobs:{},fileNotice:'',inboxUnsub:null,inboxSnapshot:null,messageAudio:null},PFX='skyport-';
+function primeMessageAudio(){
+  var AudioContextType=window.AudioContext||window.webkitAudioContext;if(!AudioContextType)return;
+  try{if(!P.messageAudio||P.messageAudio.state==='closed')P.messageAudio=new AudioContextType();if(P.messageAudio.state==='suspended')P.messageAudio.resume().catch(function(err){console.warn('Message notification sound could not start:',err)})}catch(err){console.warn('Message notification sound could not start:',err)}
+}
+function playMessageAlert(){
+  primeMessageAudio();var audio=P.messageAudio;if(!audio)return;
+  function play(){
+    if(audio.state!=='running')return;
+    [880,1175,1397,1047,1568].forEach(function(frequency,index){
+      var start=audio.currentTime+index*0.16,oscillator=audio.createOscillator(),gain=audio.createGain();
+      oscillator.type='triangle';oscillator.frequency.value=frequency;
+      gain.gain.setValueAtTime(0.0001,start);gain.gain.linearRampToValueAtTime(0.88,start+0.012);gain.gain.exponentialRampToValueAtTime(0.0001,start+0.27);
+      oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(start);oscillator.stop(start+0.29);
+    });
+  }
+  if(audio.state==='suspended')audio.resume().then(play,function(err){console.warn('Message notification sound was blocked:',err)});else play();
+}
 function pkey(){var n=me();return n?'skyport_peer_'+n.toLowerCase():null}
 function pload(){var d={};try{d=JSON.parse(sget(pkey())||'{}')}catch(e){}P.fr=d.fr||{};P.out=d.out||{};P.inc=d.inc||{};P.chats=d.chats||{};P.offlineOutbox=d.offlineOutbox||{};P.miss=d.miss||[];P.active=''}
 function psave(){var k=pkey();if(k)sset(k,JSON.stringify({fr:P.fr,out:P.out,inc:P.inc,chats:P.chats,offlineOutbox:P.offlineOutbox,miss:P.miss}))}
@@ -1252,7 +1269,7 @@ function pwatch(c){
   c.on('error',function(){});
 }
 function pmake(k,nm){P.fr[k]=nm;delete P.out[k];delete P.inc[k];if(!P.active)P.active=k;psave();if(P.inboxSnapshot)processOfflineInboxSnapshot(P.inboxSnapshot);pref()}
-function padd(k,msg){var l=P.chats[k]=P.chats[k]||[];if(msg&&msg.id&&l.some(function(x){return x.id===msg.id}))return;l.push(msg);if(l.length>200)l.shift();psave();pref()}
+function padd(k,msg){var l=P.chats[k]=P.chats[k]||[];if(msg&&msg.id&&l.some(function(x){return x.id===msg.id}))return false;l.push(msg);if(l.length>200)l.shift();psave();pref();return true}
 function flushOfflineOutbox(k,c){
   var pending=P.offlineOutbox[k]||[];
   pending.forEach(function(message){
@@ -1269,7 +1286,7 @@ function processOfflineInboxSnapshot(snapshot){
     var message=doc.data()||{},from=String(message.from||'').toLowerCase(),text=String(message.text||'');
     if(message.to!==key||!P.fr[from]||!from||text.length<1||text.length>300)return;
     var sentAt=Number(message.sentAt)||Date.now();
-    padd(from,{id:doc.id,text:text,mine:false,time:sentAt});
+    if(padd(from,{id:doc.id,text:text,mine:false,time:sentAt}))playMessageAlert();
     doc.ref.delete().catch(function(err){console.warn('Could not acknowledge an offline friend message:',err)});
   });
 }
@@ -1453,7 +1470,7 @@ function pdata(k,c,m){
   else if(P.fr[k]&&(m.type==='chat'||m.type==='invite')){
     var tx=m.type==='invite'?m.code:m.text;
     if(typeof tx==='string'&&tx){
-      padd(k,{id:typeof m.id==='string'?m.id:'',text:tx.slice(0,300),invite:m.type==='invite',game:GAMES[m.game]?m.game:'sky',mine:false,time:Number(m.time)||Date.now()});
+      if(padd(k,{id:typeof m.id==='string'?m.id:'',text:tx.slice(0,300),invite:m.type==='invite',game:GAMES[m.game]?m.game:'sky',mine:false,time:Number(m.time)||Date.now()}))playMessageAlert();
       if(m.type==='chat'&&m.offline&&typeof m.id==='string')c.send({type:'chat-ack',id:m.id});
     }
   }
@@ -2234,7 +2251,7 @@ var Music=(function(){
 
 /* ---------- wiring ---------- */
 document.documentElement.classList.toggle('reduce-motion',sget('skyport_reduce_motion')==='on');
-$('enterBtn').onclick=function(){$('enter').hidden=true;$('app').hidden=false;renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime()};
+$('enterBtn').onclick=function(){$('enter').hidden=true;$('app').hidden=false;renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime();primeMessageAudio()};
 document.querySelectorAll('.side button').forEach(function(b){b.onclick=function(){view=b.dataset.go;render()}});
 $('q').oninput=function(){view='home';render()};
 
