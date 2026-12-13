@@ -1146,6 +1146,7 @@ async function initDb(){
   try{db=await Promise.race([claude.use('db'),new Promise(function(r){setTimeout(function(){r(null)},10000)})])}catch(e){db=null}
   if(!db){dbState='off';mergeCoinRequestLists([]);if(view==='friends'||view==='admin')refresh();syncWallet();return}
   dbState='on';
+  startOfflineInbox();
   watchCurrentPlayerModeration();
   db.collection('reqs').onSnapshot(function(s){reqs=s.docs.map(function(x){return x.data()});if(view==='friends')refresh()},function(){dbState='off';if(view==='friends')refresh()});
   db.collection('coinRequests').onSnapshot(function(s){mergeCoinRequestLists(s.docs.map(function(x){var d=x.data()||{};d.id=x.id;return d}));if(view==='admin')refresh()},function(){coinRequestsState='ready';mergeCoinRequestLists([]);if(view==='admin')refresh()});
@@ -1209,15 +1210,16 @@ function renderFriendsDb(m){
 }
 
 /* ---------- friends (peer-to-peer chat) ---------- */
-var P={peer:null,state:'off',msg:'',err:'',conns:{},tried:{},call:null,stream:null,inCall:null,callSt:'',active:'',codeMode:false,fr:{},out:{},inc:{},chats:{},timer:0,ringOut:null,ringIn:null,miss:[],missNew:null,wantMedia:null,wantMediaMode:'audio',callWith:null,callMode:'audio',callT0:0,callT1:0,callTimer:0,fileTransfers:{},fileAcks:{},fileBlobs:{},fileNotice:''},PFX='skyport-';
+var P={peer:null,state:'off',msg:'',err:'',chatNotice:'',conns:{},tried:{},call:null,stream:null,inCall:null,callSt:'',active:'',codeMode:false,fr:{},out:{},inc:{},chats:{},timer:0,ringOut:null,ringIn:null,miss:[],missNew:null,wantMedia:null,wantMediaMode:'audio',callWith:null,callMode:'audio',callT0:0,callT1:0,callTimer:0,fileTransfers:{},fileAcks:{},fileBlobs:{},fileNotice:'',inboxUnsub:null,inboxSnapshot:null},PFX='skyport-';
 function pkey(){var n=me();return n?'skyport_peer_'+n.toLowerCase():null}
 function pload(){var d={};try{d=JSON.parse(sget(pkey())||'{}')}catch(e){}P.fr=d.fr||{};P.out=d.out||{};P.inc=d.inc||{};P.chats=d.chats||{};P.miss=d.miss||[];P.active=''}
 function psave(){var k=pkey();if(k)sset(k,JSON.stringify({fr:P.fr,out:P.out,inc:P.inc,chats:P.chats,miss:P.miss}))}
 function pref(){if(view==='friends'||view==='social')refresh()}
-function stopPeer(){clearInterval(P.timer);clearInterval(P.callTimer);endCall();P.ringOut=null;P.ringIn=null;P.missNew=null;callUI();if(P.peer){try{P.peer.destroy()}catch(e){}}P.peer=null;P.conns={};P.tried={};P.state='off';P.msg=''}
+function stopPeer(){clearInterval(P.timer);clearInterval(P.callTimer);endCall();P.ringOut=null;P.ringIn=null;P.missNew=null;P.inboxSnapshot=null;callUI();if(P.inboxUnsub){try{P.inboxUnsub()}catch(e){}P.inboxUnsub=null}if(P.peer){try{P.peer.destroy()}catch(e){}}P.peer=null;P.conns={};P.tried={};P.state='off';P.msg=''}
 function syncPeer(){
   stopPeer();var n=me();if(!n)return;
   pload();
+  startOfflineInbox();
   if(typeof Peer==='undefined'){P.state='fail';return}
   P.state='connecting';
   var t=setTimeout(function(){if(P.state==='connecting'){P.state='fail';pref()}},8000);
@@ -1249,8 +1251,39 @@ function pwatch(c){
   c.on('close',function(){if(P.conns[k]===c)delete P.conns[k];Object.keys(P.fileAcks).forEach(function(key){if(key.indexOf(k+'::')===0&&P.fileAcks[key]){P.fileAcks[key].error='Your friend disconnected during the file transfer.';skyNotifyFileWaiters(key)}});Object.keys(P.fileTransfers).forEach(function(key){if(key.indexOf(k+'::')===0)skyCleanupIncoming(key)});if(P.ringIn&&P.ringIn.k===k)missIn();if(P.ringOut&&P.ringOut.k===k&&P.ringOut.state==='ringing'){P.ringOut.state='waiting';callUI()}pref()});
   c.on('error',function(){});
 }
-function pmake(k,nm){P.fr[k]=nm;delete P.out[k];delete P.inc[k];if(!P.active)P.active=k;psave();pref()}
-function padd(k,msg){var l=P.chats[k]=P.chats[k]||[];l.push(msg);if(l.length>200)l.shift();psave();pref()}
+function pmake(k,nm){P.fr[k]=nm;delete P.out[k];delete P.inc[k];if(!P.active)P.active=k;psave();if(P.inboxSnapshot)processOfflineInboxSnapshot(P.inboxSnapshot);pref()}
+function padd(k,msg){var l=P.chats[k]=P.chats[k]||[];if(msg&&msg.id&&l.some(function(x){return x.id===msg.id}))return;l.push(msg);if(l.length>200)l.shift();psave();pref()}
+function offlineInboxCollection(username){return 'skyportOfflineMessages_'+String(username||'').toLowerCase()}
+function processOfflineInboxSnapshot(snapshot){
+  if(!snapshot)return;
+  var key=String(me()||'').toLowerCase();
+  snapshot.docs.forEach(function(doc){
+    var message=doc.data()||{},from=String(message.from||'').toLowerCase(),text=String(message.text||'');
+    if(message.to!==key||!P.fr[from]||!from||text.length<1||text.length>300)return;
+    var sentAt=Number(message.sentAt)||Date.now();
+    padd(from,{id:doc.id,text:text,mine:false,time:sentAt});
+    doc.ref.delete().catch(function(err){console.warn('Could not acknowledge an offline friend message:',err)});
+  });
+}
+function startOfflineInbox(){
+  var n=me();if(!db||dbState!=='on'||!n||P.inboxUnsub)return;
+  var key=n.toLowerCase(),collectionName=offlineInboxCollection(key);
+  try{
+    P.inboxUnsub=db.collection(collectionName).onSnapshot(function(snapshot){
+      P.inboxSnapshot=snapshot;processOfflineInboxSnapshot(snapshot);
+    },function(err){P.inboxUnsub=null;P.inboxSnapshot=null;console.warn('Offline friend message inbox unavailable:',err)});
+  }catch(err){P.inboxUnsub=null;console.warn('Offline friend message inbox could not start:',err)}
+}
+async function queueOfflineFriendMessage(k,text){
+  var n=me();
+  if(!n||!P.fr[k])throw new Error('You can only message an accepted friend.');
+  if(!db||dbState!=='on')throw new Error('Offline delivery needs the shared Skyport database. Check your connection and try again.');
+  var sender=n.toLowerCase(),fromRef=db.doc('reqs/'+sender+'__'+k),toRef=db.doc('reqs/'+k+'__'+sender),friendship=await Promise.all([fromRef.get(),toRef.get()]);
+  if(!friendship[0].exists||!friendship[1].exists)throw new Error('Offline messages are available only for accepted Skyport friends.');
+  var id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,12),message={from:sender,fromName:n,to:k,text:String(text).slice(0,300),sentAt:Date.now()};
+  await db.collection(offlineInboxCollection(k)).doc(id).set(message);
+  return {id:id,time:message.sentAt};
+}
 /* ---------- direct friend file sharing (PeerJS data channel) ---------- */
 var SKY_FILE_MAX=25000000,SKY_FILE_CHUNK=48*1024,SKY_FILE_BATCH=8;
 function skyFileKey(k,id){return k+'::'+id}
@@ -1396,7 +1429,7 @@ function pdata(k,c,m){
   else if(m.type==='hangup'&&P.callWith===k){endCall();callUI();pref()}
   else if(P.fr[k]&&(m.type==='chat'||m.type==='invite')){
     var tx=m.type==='invite'?m.code:m.text;
-    if(typeof tx==='string'&&tx)padd(k,{text:tx.slice(0,300),invite:m.type==='invite',game:GAMES[m.game]?m.game:'sky',mine:false,time:Date.now()});
+    if(typeof tx==='string'&&tx)padd(k,{id:typeof m.id==='string'?m.id:'',text:tx.slice(0,300),invite:m.type==='invite',game:GAMES[m.game]?m.game:'sky',mine:false,time:Number(m.time)||Date.now()});
   }
   else if(P.fr[k]&&m.type==='aurafarm'&&m.payload&&typeof m.payload==='object'){
     auraFarmListeners.slice().forEach(function(fn){try{fn({from:k,name:nm,payload:m.payload})}catch(e){}});
@@ -1898,7 +1931,7 @@ function callUI(){
 }
 function renderFriends(m){
   var n=me();
-  if(n&&P.state==='on'){renderPeerFriends(m);return}
+  if(n&&(P.state==='on'||Object.keys(P.fr).length)){renderPeerFriends(m);return}
   if(n&&(P.state==='connecting'||P.msg)){m.textContent='';m.append(el('h2','','Friends'),el('p','sub',P.msg||'Connecting to the chat network...'));return}
   renderFriendsDb(m);
 }
@@ -1909,7 +1942,7 @@ function renderPeerFriends(m){
   var f=el('form','addf'),i=el('input'),ab=el('button','btn pink','Add'),er=el('div','err','');
   i.placeholder='Friend username';i.maxLength=16;i.setAttribute('aria-label','Friend username');ab.type='submit';f.append(i,ab);
   f.onsubmit=function(e){e.preventDefault();er.textContent=paddFriend(i.value);if(!er.textContent)i.value=''};
-  side.append(f,er,el('p','psub','Type their username. When they type yours, you are friends. Both of you need to be online at the same time.'));
+  side.append(f,er,el('p','psub','Both people need to be online to add each other. Accepted friends can leave messages for offline friends; queued messages arrive when they reconnect.'));
   Object.keys(P.inc).forEach(function(k){
     var r=el('div','frow'),t=el('span','fn',P.inc[k]),b=el('button','btn pink','Add back');
     t.append(el('small','','Added you'));b.onclick=function(){paddFriend(P.inc[k])};
@@ -1975,13 +2008,32 @@ function renderPeerFriends(m){
       finally{plus.disabled=false}
     };
     gb.onclick=function(){P.codeMode=!P.codeMode;P.fileNotice='';pref()};
-    cf.onsubmit=function(e){
+    cf.onsubmit=async function(e){
       e.preventDefault();var v=ci.value.trim();if(!v)return;
       var inv=P.codeMode;
-      if(!psend(a,inv?{type:'invite',code:v.slice(0,60),game:gameOfCode(v)}:{type:'chat',text:v})){P.err='They are offline or not connected yet. You both need this page open at the same time. Press Reconnect, then try again.';pref();return}
-      P.err='';P.codeMode=false;P.fileNotice='';padd(a,{text:inv?v.slice(0,60):v,invite:inv,mine:true,time:Date.now()});
+      sb.disabled=true;P.err='';P.chatNotice='';
+      try{
+        if(inv){
+          if(!psend(a,{type:'invite',code:v.slice(0,60),game:gameOfCode(v)})){P.err='Game codes can only be sent while your friend is online.';pref();return}
+          P.chatNotice='Game code sent.';
+          padd(a,{text:v.slice(0,60),invite:true,game:gameOfCode(v),mine:true,time:Date.now()});
+        }else{
+          var msgId='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,12),sentAt=Date.now();
+          if(psend(a,{type:'chat',id:msgId,time:sentAt,text:v})){
+            P.chatNotice='Message sent.';
+            padd(a,{id:msgId,text:v,mine:true,time:sentAt});
+          }else{
+            var queued=await queueOfflineFriendMessage(a,v);
+            P.chatNotice='Message queued for delivery when '+P.fr[a]+' is online.';
+            padd(a,{id:queued.id,text:v,mine:true,time:queued.time});
+          }
+        }
+        P.codeMode=false;P.fileNotice='';
+      }catch(err){P.err=err&&err.message?err.message:'Could not send this message.';pref()}
+      finally{sb.disabled=false}
     };
     cf.append(ci,sb,plus,gb,fi);chat.append(cf);chat.append(el('p','psub','＋ sends files up to 25 MB directly to your friend. Both people must be online and connected; attachments are temporary and are not stored on a Skyport server.'));
+    if(P.chatNotice){var notice=el('p','psub',P.chatNotice);notice.setAttribute('role','status');chat.append(notice)}
     var fileStatus=el('div','file-transfer-status',P.fileNotice||'');fileStatus.setAttribute('role','status');fileStatus.setAttribute('aria-live','polite');chat.append(fileStatus);
     if(P.codeMode)chat.append(el('p','psub','Sky Battle: press G in the game and create a room. Nextbot and Motorbike Tag: choose 2 Players, Separately, Create room. Then paste the code here.'));
     if(P.err)chat.append(el('div','err',P.err));
