@@ -33,6 +33,8 @@ FEATURES
   leaderboards use browser storage unless a shared database is configured.
 - Browser rooms and PeerJS are supported for peer-to-peer play. Voice and
   video require HTTPS, internet access and camera/microphone permission.
+- Message sound alerts ask on first visit and can be changed anytime in
+  Settings.
 - Accepted friends can receive queued text messages. A configured shared
   database delivers them when the recipient returns; otherwise the sender's
   browser keeps an outbox and delivers when both friends are online. File

@@ -36,6 +36,10 @@ button{font:inherit;cursor:pointer;border:0;color:inherit}
 .coin-request .coin-request-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 .coin-request input{width:110px;max-width:100%;padding:8px;border-radius:8px;border:1px solid var(--grey);background:var(--bg);color:var(--text);font:inherit}
 .coin-empty{color:var(--muted);font-size:13px}
+.message-sound-prompt{z-index:160}
+.message-sound-prompt .coin-box{border-color:rgba(255,45,149,.55)}
+.message-sound-actions{display:flex;gap:10px;flex-wrap:wrap}
+.message-sound-actions .btn{flex:1}
 @media(max-width:700px){.top{gap:7px}#walletSlot{margin-left:auto}.wallet-label{display:none}.wallet-pill{gap:5px;padding-left:8px}.wallet-add{width:25px;height:25px}.logo{font-size:17px}#authSlot .chip{font-size:12px}#authSlot .ava{width:28px;height:28px}}
 
 /* enter screen */
@@ -315,6 +319,16 @@ button:active{transform:translateY(1px) scale(.98)}
 <p class="daily-note">Rewards start at 10 coins, then multiply by 10 every 7 consecutive days until they reach 100,000,000,000 coins. The reward stays at 100 billion for every later week. If you miss a day, restart at day 1 or pay coins to restore your streak. The restore fee is also capped at 100 billion coins.</p>
 </div>
 </div>
+<div class="coin-overlay message-sound-prompt" hidden="" id="messageSoundPrompt">
+<section aria-labelledby="messageSoundTitle" aria-modal="true" class="coin-box" role="dialog">
+<h2 id="messageSoundTitle">Message sound alerts</h2>
+<p>Play a loud sound when a friend sends you a message? You can change this anytime in Settings.</p>
+<div class="message-sound-actions">
+<button class="btn pink" id="enableMessageSound" type="button">Enable sound</button>
+<button class="btn" id="disableMessageSound" type="button">Keep it off</button>
+</div>
+</section>
+</div>
 <audio autoplay="" id="pAudio"></audio>
 
 
@@ -329,6 +343,8 @@ var mem={};
 function sget(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}}
 function sset(k,v){try{localStorage.setItem(k,v)}catch(e){mem[k]=v}}
 function sdel(k){try{localStorage.removeItem(k)}catch(e){delete mem[k]}}
+var MESSAGE_SOUND_KEY='skyport_message_sound';
+function messageSoundEnabled(){return sget(MESSAGE_SOUND_KEY)==='on'}
 document.documentElement.classList.toggle('mobile-friendly',sget('skyport_mobile_friendly')==='on');
 function users(){try{return JSON.parse(sget('skyport_users')||'{}')}catch(e){return{}}}
 function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return('0'+b.toString(16)).slice(-2)}).join('')}
@@ -655,6 +671,14 @@ function renderSettings(m){
   musicBtn.type='button';musicBtn.setAttribute('aria-pressed',musicOn?'true':'false');
   musicBtn.onclick=function(){var mute=$('muteBtn');if(mute)mute.click();renderSettings(m)};
   music.append(musicText,musicBtn);page.append(music);
+
+  var messageSoundOn=messageSoundEnabled();
+  var messageSound=el('div','settings-card'),messageSoundText=el('div');
+  messageSoundText.append(el('h3','','Message sound alerts'),el('p','','Play a loud chime when a friend sends you a new message.'));
+  var messageSoundBtn=el('button','settings-control'+(messageSoundOn?' on':''),messageSoundOn?'ON':'OFF');
+  messageSoundBtn.type='button';messageSoundBtn.setAttribute('aria-pressed',messageSoundOn?'true':'false');
+  messageSoundBtn.onclick=function(){sset(MESSAGE_SOUND_KEY,messageSoundOn?'off':'on');if(!messageSoundOn)primeMessageAudio();renderSettings(m)};
+  messageSound.append(messageSoundText,messageSoundBtn);page.append(messageSound);
 
   var reduce=sget('skyport_reduce_motion')==='on';
   var motion=el('div','settings-card'),motionText=el('div');
@@ -1216,6 +1240,7 @@ function primeMessageAudio(){
   try{if(!P.messageAudio||P.messageAudio.state==='closed')P.messageAudio=new AudioContextType();if(P.messageAudio.state==='suspended')P.messageAudio.resume().catch(function(err){console.warn('Message notification sound could not start:',err)})}catch(err){console.warn('Message notification sound could not start:',err)}
 }
 function playMessageAlert(){
+  if(!messageSoundEnabled())return;
   primeMessageAudio();var audio=P.messageAudio;if(!audio)return;
   function play(){
     if(audio.state!=='running')return;
@@ -2251,7 +2276,7 @@ var Music=(function(){
 
 /* ---------- wiring ---------- */
 document.documentElement.classList.toggle('reduce-motion',sget('skyport_reduce_motion')==='on');
-$('enterBtn').onclick=function(){$('enter').hidden=true;$('app').hidden=false;renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime();primeMessageAudio()};
+$('enterBtn').onclick=function(){$('enter').hidden=true;$('app').hidden=false;renderAuth();render();renderWallet();initDb();syncPeer();Music.start();Ring.prime()};
 document.querySelectorAll('.side button').forEach(function(b){b.onclick=function(){view=b.dataset.go;render()}});
 $('q').oninput=function(){view='home';render()};
 
@@ -2259,6 +2284,14 @@ $('dailyRewardClose').onclick=closeDailyRewardModal;
 $('dailyRewardModal').onclick=function(e){if(e.target===$('dailyRewardModal'))closeDailyRewardModal()};
 $('dailyClaimButton').onclick=claimDailyRewardFromUI;
 $('dailyRestoreButton').onclick=restoreDailyRewardFromUI;
+function chooseMessageSound(enabled){
+  sset(MESSAGE_SOUND_KEY,enabled?'on':'off');
+  $('messageSoundPrompt').hidden=true;
+  if(enabled)primeMessageAudio();
+}
+$('enableMessageSound').onclick=function(){chooseMessageSound(true)};
+$('disableMessageSound').onclick=function(){chooseMessageSound(false)};
+if(sget(MESSAGE_SOUND_KEY)===null){$('messageSoundPrompt').hidden=false;$('enableMessageSound').focus()}
 })();
 </script>
 
