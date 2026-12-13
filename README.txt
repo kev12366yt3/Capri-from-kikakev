@@ -33,8 +33,9 @@ FEATURES
   leaderboards use browser storage unless a shared database is configured.
 - Browser rooms and PeerJS are supported for peer-to-peer play. Voice and
   video require HTTPS, internet access and camera/microphone permission.
-- Accepted friends can receive queued text messages when they come back
-  online. Offline delivery requires the shared Skyport database; file
+- Accepted friends can receive queued text messages. A configured shared
+  database delivers them when the recipient returns; otherwise the sender's
+  browser keeps an outbox and delivers when both friends are online. File
   attachments and game invites still require both friends online.
 
 BACKEND LIMITATIONS
