@@ -1,7 +1,7 @@
 SKYPORT
 
 This repository is ready for static hosting on GitHub Pages. Open index.html
-to use the homepage. All nine games are separate HTML files inside the
+to use the homepage. All ten games are separate HTML files inside the
 games/ folder:
 
 - games/sky-battle.html
@@ -13,6 +13,7 @@ games/ folder:
 - games/territorial-conquest.html
 - games/goku-vs-jiren.html
 - games/candy-clicker.html
+- games/mae-hulkbuster.html
 
 GITHUB PAGES
 1. Push this repository to GitHub.
@@ -26,11 +27,12 @@ A ZIP file is not required. GitHub Pages serves index.html and the games/
 folder directly. Relative game paths are case-sensitive.
 
 FEATURES
-- Nine games remain available on the homepage.
+- Ten games remain available on the homepage.
 - Settings, Owner tag, Admin Panel, SkyChat key entry and Mobile Friendly
   mode remain available.
-- Sky Coins, unlimited upgrade halls, Candy Clicker upgrades and game
-  leaderboards use browser storage unless a shared database is configured.
+- Sky Coins, unlimited upgrade halls, Candy Clicker and MAE Hulkbuster upgrades,
+  round rewards and game leaderboards use browser storage unless a shared
+  database is configured.
 - Browser rooms and PeerJS are supported for peer-to-peer play. Voice and
   video require HTTPS, internet access and camera/microphone permission.
 - Message sound alerts ask on first visit and can be changed anytime in
